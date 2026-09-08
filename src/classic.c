@@ -32,6 +32,7 @@ void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
 	g->board.player[0].index = 0;
 	g->state = SH_CL_BUILDUP;
 	g->build_i = SH_GRID_ORIGIN;
+	g->rate = 1;
 	// The cursor (sub_0604F0A8 from GameMain's registration): style 0,
 	// port 1 connected, parked off-screen at (-0x20, 0x6C) with input
 	// disabled (sub_0604FFEC(2, 4, 0)); it slides home when the mode's
@@ -66,8 +67,10 @@ void sh_classic_register(sh_classic_t *g)
 	// refill and a stop.
 	if (g->score)
 		sh_score_op(g->score, 1, g->score->value);
+	if (g->top)
+		g->top_start = sh_topscore_op(g->top, 0, 0);   // +0x9AD0: 0x060A0DA4[mode]
 	if (g->timer) {
-		sh_timer_op(g->timer, 1, 1);
+		sh_timer_op(g->timer, 1, g->rate);
 		sh_timer_op(g->timer, 2, 0);
 		sh_timer_op(g->timer, 5, 0);
 	}
@@ -121,6 +124,9 @@ static void BuildUp(sh_classic_t *g)
 	// The slide's end enables input (PlCur state 0 -> sub_0604FFEC(p, 4, 1)).
 	g->state = SH_CL_PLAY;
 	g->changed = 1;
+	g->hint_req = 0;
+	g->hint_lit = 0;
+	g->snapshots = 0;
 	if (g->go == 1) {
 		g->go = 2;
 		sh_cursor_slide_home(&g->cursor);
@@ -271,10 +277,11 @@ static void Picks(sh_classic_t *g, const sh_cursor_in_t *in)
 					return;
 				}
 				if (Over(&g->lamp_rect, x, y)) {
-					// TimerLamp op 1 (the flash), ResetBoard (state 4),
-					// timer stop: reported; the board is not ported yet.
+					// TimerLamp op 1 (the flash), ResetBoard (state 4:
+					// sub_06036942, the platform's board), timer stop.
 					if (g->timer)
 						sh_timer_op(g->timer, 5, 0);
+					g->state = SH_CL_RESET;
 					Event(g, SH_EV_RESET, 0, -1);
 					return;
 				}
@@ -338,6 +345,29 @@ void sh_classic_go(sh_classic_t *g)
 		g->go = 1;
 }
 
+void sh_classic_debug_stuck(sh_classic_t *g)
+{
+	unsigned f, kept = 0;
+
+	for (f = 0; f < SH_TILES; ++f) {
+		int16_t c = g->board.tile[f].cell;
+
+		if (c >= 0 && !kept) {
+			kept = 1;
+			continue;
+		}
+		if (c >= 0) {
+			g->board.cell[c].face = 0;
+			g->board.cell[c].state = 0;
+			g->board.tile[f].cell = -1;
+			g->board.tile[f].death = -1;
+		}
+	}
+	g->board.left = 1;
+	g->board.player[0].selected = 0;
+	g->changed = 1;
+}
+
 void sh_classic_debug_clear(sh_classic_t *g)
 {
 	unsigned f;
@@ -357,14 +387,137 @@ void sh_classic_debug_clear(sh_classic_t *g)
 	g->changed = 1;
 }
 
-void sh_classic_unpause(sh_classic_t *g, int result)
+// A restart's common tail (0x0603F1B2.., 0x0603F27E.., 0x0603F300..): the
+// timer's rate back to 1, refilled and stopped, both boxes refilled (op
+// 2: to the max), the message off, the stage's song, both scores 0 and
+// the top score as the stage started (+0x9AC8/CC zeroed, +0x9AD0 kept).
+static void RestartHud(sh_classic_t *g)
 {
-	if (g->state != SH_CL_PAUSED)
+	g->rate = 1;
+	if (g->timer) {
+		sh_timer_op(g->timer, 1, g->rate);
+		sh_timer_op(g->timer, 2, 0);
+		sh_timer_op(g->timer, 5, 0);
+	}
+	if (g->boxes_on) {
+		g->help = g->box_max;
+		g->back = g->box_max;
+	}
+	Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
+	Event(g, SH_EV_STAGE_BGM, 0, -1);
+	if (g->score)
+		sh_score_op(g->score, 1, 0);
+	if (g->top)
+		sh_topscore_op(g->top, 1, g->top_start);
+	g->face_down = 0;
+}
+
+// sub_0604045C: the cell grid (sub_06040204) and the tile records' cell
+// side (sub_0604023A) cleared, the build-up's scan and the selection
+// reset; the face grid survives, so state 0 rebuilds the same deal.
+static void SameDeal(sh_classic_t *g)
+{
+	sh_board_t *b = &g->board;
+	unsigned i;
+
+	memset(b->cell, 0, sizeof b->cell);
+	for (i = 0; i < SH_TILES; ++i) {
+		b->tile[i].death = 0;
+		b->tile[i].cell = -1;
+		b->tile[i].vis = 0;
+	}
+	b->left = 0;
+	b->player[0].selected = 0;
+	g->build_i = SH_GRID_ORIGIN;
+	g->placed = 0;
+}
+
+void sh_classic_board_result(sh_classic_t *g, int result)
+{
+	if (result == 0)
 		return;
-	if (result == 1 || result == -1)
-		g->state = SH_CL_PLAY;      // the timer restarts on the next playing frame (op 4)
-	else
-		g->state = SH_CL_DONE;
+	switch (g->state) {
+	case SH_CL_PAUSED:
+		// 0x0603F402: 1 / -1 -> state 1 (the timer restarts on the next
+		// playing frame, op 4); 2 -> sub_06033148 (game over), state 8;
+		// 3 -> sub_0603348E(3), the free mode (a scene change).
+		if (result == 1 || result == -1) {
+			g->state = SH_CL_PLAY;
+			g->face_down = 0;
+		} else {
+			if (result == 2) {
+				Event(g, SH_EV_BGM, 0x17, -1);
+				Event(g, SH_EV_GAMEOVER, 0, -1);
+			}
+			g->state = SH_CL_DONE;
+		}
+		break;
+	case SH_CL_RESET:
+		// 0x0603F18C: 1 -> state 1 with the rewind request (+0x56 = 0x48),
+		// the rate + 1 (max 16), the timer refilled and stopped; -1 / 2 ->
+		// state 1.
+		g->state = SH_CL_PLAY;
+		g->face_down = 0;
+		if (result == 1) {
+			g->undo_req = 0x48;
+			if (++g->rate > 16)
+				g->rate = 16;
+			if (g->timer) {
+				sh_timer_op(g->timer, 1, g->rate);
+				sh_timer_op(g->timer, 2, 0);
+				sh_timer_op(g->timer, 5, 0);
+			}
+		}
+		break;
+	case SH_CL_CONTINUE:
+		// 0x0603F25E: 1 -> the timer ran out (0x0603F1A6): state 1 on the
+		// same board with the restart's HUD; a no-moves stop -> state 6,
+		// TryAgainBoard (0x06033116). 2 -> sub_06033148, state 8.
+		if (result == 1) {
+			if (g->timer && sh_timer_op(g->timer, 0, 0) == 0) {
+				g->state = SH_CL_PLAY;
+				RestartHud(g);
+			} else {
+				g->state = SH_CL_TRYAGAIN;
+				Event(g, SH_EV_TRYAGAIN, 0, -1);
+			}
+		} else if (result == 2) {
+			Event(g, SH_EV_BGM, 0x17, -1);
+			Event(g, SH_EV_GAMEOVER, 0, -1);
+			g->state = SH_CL_DONE;
+		}
+		break;
+	case SH_CL_TRYAGAIN:
+		// 0x0603F38E: -1 -> state 5, ContinueBoard again (sub_060330F0);
+		// 1 -> state 0 with the same deal (0x0603F274); 2 -> state 0 with a
+		// new deal (0x0603F2F8, sub_0604026C); both with the restart's HUD
+		// and +0x59 (draw the board).
+		if (result == -1) {
+			g->state = SH_CL_CONTINUE;
+			Event(g, SH_EV_BGM, 0x1A, -1);
+			Event(g, SH_EV_CONTINUE, 0, -1);
+		} else if (result == 1 || result == 2) {
+			g->state = SH_CL_BUILDUP;
+			if (result == 1)
+				SameDeal(g);
+			else {
+				sh_board_deal(&g->board, g->layout, g->rng, g->shuffle_option);
+				memset(g->board.cell, 0, sizeof g->board.cell);
+				g->board.left = 0;
+				g->build_i = SH_GRID_ORIGIN;
+				g->placed = 0;
+			}
+			g->hint_req = 0;
+			g->hint_lit = 0;
+			g->undo_req = 0;
+			g->snapshots = 0;
+			RestartHud(g);
+			Event(g, SH_EV_RESTART, result, -1);
+		}
+		break;
+	default:
+		break;
+	}
 }
 
 void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_frame)
@@ -446,11 +599,18 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 		// platform calls sh_classic_unpause with the result).
 		break;
 	case SH_CL_NOMOVES:
-		// 300 frames, then ContinueBoard (state 5).
+		// 300 frames, then ContinueBoard (state 5; sub_060330F0: BGM 0x1A
+		// and the board, whose result comes through sh_classic_board_result).
 		if (--g->countdown <= 0) {
+			Event(g, SH_EV_BGM, 0x1A, -1);
 			Event(g, SH_EV_CONTINUE, 0, -1);
-			g->state = SH_CL_DONE;
+			g->state = SH_CL_CONTINUE;
 		}
+		break;
+	case SH_CL_RESET:
+	case SH_CL_CONTINUE:
+	case SH_CL_TRYAGAIN:
+		// The boards' tasks run; the mode only polls them.
 		break;
 	default:
 		break;

@@ -58,7 +58,14 @@ typedef struct {
 	uint8_t ease_in;       // +0x73
 	uint8_t style;         // 0x060A0D9F: 0, 1 or 2
 	uint8_t port_ok;       // (1 << player) & 0x060A0D94: the port is connected
+	int16_t scr_x0, scr_x1;   // the screen's first and last column for the box clamp (0, 319)
 } sh_cursor_t;
+
+// The box the draw clamps to the screen with +0x51 (docs/cursor.md: the
+// style table's entries all read w 0x20, h 0x18, hot spot (-2, -2)).
+#define SH_CURSOR_BOX_W 0x20
+#define SH_CURSOR_BOX_H 0x18
+#define SH_CURSOR_HOT (-2)
 
 // The cosine of `a` (0x1000000 = a full turn) as 16.16: the original's
 // sub_06010CB4 over its own table at 0x06010CD4. Supplied by the platform
@@ -69,6 +76,10 @@ int32_t sh_trig_sin(uint32_t a);
 // sub_0604F24C + sub_0604F0A8's setup for one player: off-screen start
 // (state 0), slide duration -22, input disabled.
 void sh_cursor_init(sh_cursor_t *c, int style, int port_ok);
+
+// The screen columns the box clamp keeps the cursor within (0 and 319 on
+// the original; the port's crop passes its visible window, docs/assets.md 1).
+void sh_cursor_screen(sh_cursor_t *c, int x0, int x1);
 
 // One frame (the PlCur run). `game_frame` is the game frame counter
 // 0x0609E5C8 (the idle animation's cadence).

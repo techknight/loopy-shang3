@@ -66,6 +66,8 @@ void sh_cursor_init(sh_cursor_t *c, int style, int port_ok)
 		p[i] = 0;
 	c->style = (uint8_t) style;
 	c->port_ok = (uint8_t) port_ok;
+	c->scr_x0 = 0;
+	c->scr_x1 = 319;
 	// sub_0604F0A8: input struct fields.
 	c->in.pick = 0;
 	c->in.active = 1;
@@ -268,9 +270,29 @@ void sh_cursor_frame(sh_cursor_t *c, const sh_cursor_in_t *in, uint32_t game_fra
 		if (py < c->by0) c->y = FIX(c->by0);
 		if (py > c->by1) c->y = FIX(c->by1);
 	}
-	// 6. (drawing is the platform's) then publish the position
+	// 6. the draw's clamp (0x0604F780..0x0604F7F4, with +0x51): the box
+	// (x + hot .. x + w, y + hot .. y + h) kept within columns 0..319 and
+	// rows 0x18..0xF3 -- the position itself moves; then publish it.
+	if (c->clamp) {
+		int px = c->x >> 16, py = c->y >> 16;
+
+		if (px + SH_CURSOR_HOT < c->scr_x0)
+			c->x = FIX(c->scr_x0 - SH_CURSOR_HOT);
+		if ((c->x >> 16) + SH_CURSOR_BOX_W > c->scr_x1)
+			c->x = FIX(c->scr_x1 - SH_CURSOR_BOX_W);
+		if (py + SH_CURSOR_HOT < 0x18)
+			c->y = FIX(0x18 - SH_CURSOR_HOT);
+		if ((c->y >> 16) + SH_CURSOR_BOX_H > 0xF3)
+			c->y = FIX(0xF3 - SH_CURSOR_BOX_H);
+	}
 	c->in.x = c->x;
 	c->in.y = c->y;
+}
+
+void sh_cursor_screen(sh_cursor_t *c, int x0, int x1)
+{
+	c->scr_x0 = (int16_t) x0;
+	c->scr_x1 = (int16_t) x1;
 }
 
 void sh_cursor_slide_home(sh_cursor_t *c)

@@ -63,7 +63,7 @@ Registration `sub_0603EBC4(gameMain, originX, originY)`; GameMain passes
 | +0x9AC8/+0x9ACC | u32 | scores P1/P2 at stage start; +0x9AD0 top score |
 | **+0x9AD4** / **+0x9AE0** | 12 | **player blocks** P1 / P2: +0 input struct (0x0609E4A4 / 0x0609E4C0), +4 hold counters (0x060A0D26 / 0x060A0D40), +8 player index, +9 selected face (0 = none) |
 | +0x9AEC/+0x9AEE/+0x9AF0 | u16 | build-up cursor col/row/layer (state 0) |
-| +0x9AF2 | u8 | timer rate (1; +1 per continue up to 16) |
+| +0x9AF2 | u8 | timer rate (1; +1 per ResetBoard restart up to 16; a ContinueBoard restart sets it back to 1) |
 | +0x9AF3 | u8 | a tile is animating (blocks picks and the timer) |
 | +0x9AF5 | u8 | visibility bits stale, recompute (`sub_0603F8D4`) |
 

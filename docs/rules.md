@@ -112,14 +112,22 @@ game, `ScoreEffect(0, points*100, ...)` (`sub_0603805C`).
 - Timer reached 0 (`sub_0603443A(0,0) == 0`, checked every playing frame):
   state 3 with message 2, same continuation.
 - ContinueBoard (`sub_06037038`): 1 = continue; if the timer is not empty
-  (a no-moves stop) -> TryAgainBoard (state 6): -1 back, 1 = **same deal**
-  (`sub_0604045C` + rebuild from the kept face grid), 2 = **new deal**
-  (`sub_0604026C`); if the timer ran out -> the stage restarts (state 0)
-  with a fresh timer at rate +0x9AF2 (+1 per continue, max 16: the clock
-  runs faster after every continue), hints/undo refilled to 2, scores reset
-  to the stage-start values. 2 = give up -> game over (`sub_06033148`).
+  (a no-moves stop) -> TryAgainBoard (state 6): -1 back to ContinueBoard,
+  1 = **same deal** (`sub_0604045C` + state 0's rebuild from the kept face
+  grid), 2 = **new deal** (`sub_0604026C`, state 0); if the timer ran out
+  -> play goes on (state 1) on the same board. All three restarts share
+  one tail (0x0603F1B2, 0x0603F27E, 0x0603F300): the timer's rate
+  +0x9AF2 back to **1**, refilled and stopped; both boxes refilled to
+  their max (op 2 -> 3, not the stage start's 2); the message off; the
+  stage's song again (`sub_06033D20`); both scores set to 0 (+0x9AC8/CC
+  are zeroed first) and the top score back to +0x9AD0 (the stage-start
+  value); +0x58 = 0. 2 = give up -> game over (`sub_06033148`).
 - The HUD's reset button (TimerMask `sub_060348BC(p,0)`) opens ResetBoard
-  (state 4): 1 = restart the stage with the same timer penalty.
+  (state 4): 1 = the undo rewind (+0x56 = 0x48: one snapshot a frame back
+  to the deal) with the timer refilled at rate +0x9AF2 **+ 1** (max 16:
+  the clock runs faster after every reset), stopped until play resumes;
+  -1 / 2 = back to play. The free-mode body (`sub_0603F470`) has no
+  ContinueBoard states: its stuck board waits for Start (message 6).
 - Start opens PauseBoard (state 7, `sub_06033098`): 1 resume, 2 quit to the
   game-over sequence, 3 = free-mode restart (`sub_0603348E(3)`).
 

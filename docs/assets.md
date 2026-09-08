@@ -47,6 +47,15 @@ below.
      `VIDEO_HEIGHT_240P`), so the port shows all 240 lines (`VRES=240`,
      the default; `VRES=224` restores the reference layout's 224). Seen
      under LoopyMSE 2026-09-08; hardware in M8.
+   - **The cursor's screen clamp** (2026-09-09): PlCur's draw keeps the
+     hand's 32x24 box within columns 0..319 (docs/cursor.md, +0x51); the
+     port clamps to its visible columns 34..289 (`sh_cursor_screen`), so
+     the hand cannot leave the screen through the cropped margins. The
+     one place this changes a position the original chooses: after a
+     TryAgain restart the board's close slides the cursor to its record's
+     zeroed saved position (0, 0), which the clamp turns into the top-left
+     corner of the visible screen (36, 26) instead of the original's
+     (2, 26). Seen under LoopyMSE 2026-09-09.
 2. **Players**: one controller port. The disassembly (docs/rules.md)
    shows every two-player mode is simultaneous -- both player blocks are
    polled in the same frame, two cursors on one shared board (Qingdao
@@ -122,6 +131,19 @@ Nothing yet: M0 is the bring-up ROM.
 
 ## Debt register
 
+- **The free mode's stuck board** (M4): the port's core routes both
+  modes through ContinueBoard / TryAgainBoard (docs/rules.md), but the
+  free-mode body `sub_0603F470` has no such states -- its no-moves stop
+  shows message 6 and waits for Start (the WinBox(2) menu, unported).
+  The free-mode build therefore shows the stage game's boards there.
+- **TryAgain's cursor target** (M3): the (0, 0) restore after a TryAgain
+  restart is read from the code (the registration parks nothing and the
+  Eve work is zeroed), not seen under BizHawk: reaching a no-moves stop
+  in the original is not scripted yet.
+- **The GameOver task** (M4, `sub_06037612`): give up / quit raise
+  `SH_EV_GAMEOVER`; the port plays BGM 0x17 and stops there. The task's
+  eight GameOverSub records, the 300-frame fade (`sub_06033B60(3, 300)`,
+  `AutoColMixSet(0x20, 300, 0x1F, 0)`) and the ranking entry are next.
 - **Picture quantisation** (M3, `tools/sh_pal.py`): 80 entries for a
   256-colour photograph (`docs/gfx.md`, error per stage). The ten
   outlier entries removed the speckles the play-time tint exposed; the

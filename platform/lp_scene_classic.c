@@ -58,6 +58,7 @@ static uint8_t frame_cells[25984];                 // the NBG2 8x8 cells
 static uint8_t delfx_pix[SH_DELFX_RAW_MAX];        // the style's removal-burst frames
 static uint8_t shadow_pix[SH_SHADOW_RAW];          // the shadow pieces
 static uint8_t msg_pix[SH_MSG_RAW];                // the Message task's sprites
+static uint8_t mask_colour;    // the entry nearest CRAM 0x21F: the track, the boards' backdrop
 #ifdef LP_MODE_stage
 static uint8_t garc_bar[64];                       // CG_GARC definition 31, the timer bar's cell
 // StageBoard's art: the plate (definition 0x2D, 224x64), the stage's glyphs
@@ -83,7 +84,6 @@ typedef struct {
 } lp_scorefx_t;
 #define SCOREFX_MAX 8
 static lp_scorefx_t scorefx[SCOREFX_MAX];
-static uint8_t mask_colour;    // the entry nearest CRAM 0x21F: the track, the boards' backdrop
 // The stage clear (docs/stage_clear.md): the Scroll's banner reveal, the
 // Stamp's flight and bounce, the exit fade. Frames count from T0+91, the
 // mode task's sub_06032F6A.
@@ -124,13 +124,13 @@ extern uint32_t dbg_ms_dissolve, dbg_ms_rest;
 #endif
 static void HudCells(void);
 static void StageBoardFrame(void);
-static void PauseBoardOpen(void);
-static int PauseBoardFrame(const sh_cursor_in_t *in);
-static void PauseBoardDraw(void);
 #define STAGE_MODE 1
 #else
 #define STAGE_MODE 0
 #endif
+static void MenuOpen(int kind);
+static int MenuFrame(const sh_cursor_in_t *in);
+static void MenuDraw(void);
 // The composed board: photo + text + tiles, the framebuffer's restore image.
 static uint8_t board_img[LP_FB_W * LP_FB_H];
 
@@ -550,7 +550,9 @@ static void ComposeClip(void)
 	Board();
 #ifdef LP_MODE_stage
 	StageBoardFrame();                       // bucket 0, on top, while it is up
-	PauseBoardDraw();
+#endif
+	MenuDraw();                              // the boards, bucket 0
+#ifdef LP_MODE_stage
 	ClearCompose();
 #endif
 }
@@ -763,34 +765,49 @@ static void HudCells(void)
 	TextAt(0, HUD_TOP_X + 32, HUD_ROW_Y, buf);
 }
 
-// --- PauseBoard (docs/hud_boxes.md 4) ----------------------------------------------
+#endif   /* LP_MODE_stage: the boards serve both modes */
 
-// sub_06033098 / task 0x060366B4: the dark backdrop (nine lines of the
-// monitor layer's blank cell: 128x72 at cell (12, 10) = px (96, 80)),
-// the plate (GARC 0xC, 144x88) at (160, 116), PAUSE (5) at y - 20, the
-// items RESUME (7) / QUIT (6) / ORIGINAL MODE (4) at y + 16 / 29 / 42,
-// the selected one flashing through palette bank 9 (16 frames on, 16
-// off, restarting on a move). Pick -> result sel + 1; Start or cancel
-// -> -1. The cursors slide off-screen in 15 frames while it is up and
-// back to where they were on resume.
+// --- The boards (docs/hud_boxes.md 4..6) --------------------------------------
+//
+// PauseBoard (sub_06033098 / task 0x060366B4), ResetBoard (sub_06036942 /
+// 0x06036A14), ContinueBoard (sub_060330F0 / 0x06036CF8) and TryAgainBoard
+// (0x06033116 / 0x06037136) share one body: the dark backdrop (nine lines
+// of the monitor layer's blank cell: 128x72 at cell (12, 10) = px (96, 80),
+// or 192x72 at cell (8, 10) for TryAgain), the plate (GARC 0xC 144x88, or
+// 0xD 208x88) at (160, 116), the title at y - 20, two or three items, the
+// selected one flashing through palette bank 9 (16 frames on, 16 off,
+// restarting on a move). Frame 0 after the registration takes no input.
+// The cursors slide off-screen in 15 frames while a parking board is up
+// and back to where they were when the close restores them; TryAgain
+// registers with the cursors already parked by ContinueBoard and its
+// close slides them to its record's (zeroed) saved position, (0, 0).
+enum { MENU_NONE, MENU_PAUSE, MENU_RESET, MENU_CONTINUE, MENU_TRYAGAIN };
 static struct {
-	uint8_t up;
+	uint8_t kind, up, wide, nitems;
+	uint8_t pick_start;      // sub_06023BE6(2, 1): Start also picks
+	uint8_t music_paused;
 	int16_t sel;
 	int16_t counter;
+	int16_t countdown;       // ContinueBoard +0x54: 960 frames
 	int16_t saved_x, saved_y;
-	uint8_t art_ok;
-	uint8_t plate[144 * 88];
-	uint8_t title[40 * 16];
-	uint8_t item[3][104 * 8];       // RESUME (48x8), QUIT (32x8), ORIGINAL MODE (104x8)
-	uint8_t item_hi[3][104 * 8];    // the same through bank 9
-} pause;
+	int8_t close_in;         // TryAgain: frames until the close after a pick (-1 none)
+	const uint8_t *item_def;
+	const int8_t *item_dy;
+	uint8_t plate_def, title_def;
+	uint8_t plate[208 * 88];
+	uint8_t title[72 * 16];
+	uint8_t item[3][112 * 8];        // RESUME (48x8), QUIT (32x8), ORIGINAL MODE (104x8); YES / NO (24x8); SAME / NEW PATTERN (112x8)
+	uint8_t item_hi[3][112 * 8];     // the same through bank 9
+	uint8_t digit[10][8 * 16];       // ContinueBoard's seconds, defs 0xE..0x17
+} menu;
 static const uint8_t pause_item_def[3] = { 7, 6, 4 };
 static const int8_t pause_item_dy[3] = { 16, 29, 42 };
+static const uint8_t yesno_item_def[2] = { 0xB, 3 };
+static const uint8_t again_item_def[2] = { 9, 2 };
+static const int8_t two_item_dy[2] = { 22, 38 };
 #define PAUSE_X 160
 #define PAUSE_Y0 116
-#define BACKDROP_X 96
 #define BACKDROP_Y 80
-#define BACKDROP_W 128
 #define BACKDROP_H 72
 
 static int GarcHiIndex(int def)
@@ -803,109 +820,208 @@ static int GarcHiIndex(int def)
 	return -1;
 }
 
-static void PauseBoardLoad(void)
+// sub_0603443A(0, 0) > 0: time left on the stage game's timer (the API
+// returns 0 in the free mode).
+static int MenuTimeLeft(void)
 {
-	int k;
-
-	if (pause.art_ok)
-		return;
-	LP_LzUnpack(pause.plate, &sh_garc_lz[0xC]);
-	LP_LzUnpack(pause.title, &sh_garc_lz[5]);
-	for (k = 0; k < 3; ++k) {
-		int hi = GarcHiIndex(pause_item_def[k]);
-
-		LP_LzUnpack(pause.item[k], &sh_garc_lz[pause_item_def[k]]);
-		if (hi >= 0)
-			LP_LzUnpack(pause.item_hi[k], &sh_garc_hi_lz[hi]);
-	}
-	pause.art_ok = 1;
+#ifdef LP_MODE_stage
+	return sh_timer_op(&timer, 0, 0) > 0;
+#else
+	return 0;
+#endif
 }
 
-static void PauseBoardOpen(void)
+// The registration: the work, the art (unpacked on each open: the four
+// boards share the buffers), sub_060373C8(rec, kind, park).
+static void MenuOpen(int kind)
 {
-	PauseBoardLoad();
-	pause.up = 1;
-	pause.sel = 0;
-	pause.counter = -1;
-	// sub_060373C8(rec, 0, 1): park the cursor -- remember its position
-	// (or its slide target if it is sliding), input off, slide off in 15.
-	pause.saved_x = (int16_t) (game.cursor.in.sliding ? (game.cursor.tx >> 16) : sh_cursor_px(&game.cursor));
-	pause.saved_y = (int16_t) (game.cursor.in.sliding ? (game.cursor.ty >> 16) : sh_cursor_py(&game.cursor));
-	sh_cursor_enable(&game.cursor, 0);
-	sh_cursor_duration(&game.cursor, 15);
-	sh_cursor_slide_off(&game.cursor);
-	LP_SfxPlaySe(2);
+	int k, park = kind != MENU_TRYAGAIN;
+
+	menu.kind = (uint8_t) kind;
+	menu.up = 1;
+	menu.sel = 0;
+	menu.counter = -1;
+	menu.close_in = -1;
+	menu.wide = (uint8_t) (kind == MENU_TRYAGAIN);
+	menu.music_paused = 0;
+	switch (kind) {
+	case MENU_PAUSE:
+		menu.plate_def = 0xC; menu.title_def = 5;
+		menu.item_def = pause_item_def; menu.item_dy = pause_item_dy; menu.nitems = 3;
+		menu.pick_start = 0;
+		break;
+	case MENU_RESET:
+		menu.plate_def = 0xC; menu.title_def = 8;
+		menu.item_def = yesno_item_def; menu.item_dy = two_item_dy; menu.nitems = 2;
+		menu.pick_start = 1;
+		break;
+	case MENU_CONTINUE:
+		menu.plate_def = 0xC; menu.title_def = 0;
+		menu.item_def = yesno_item_def; menu.item_dy = two_item_dy; menu.nitems = 2;
+		menu.pick_start = 1;
+		menu.countdown = 0x3C0;
+		for (k = 0; k < 10; ++k)
+			LP_LzUnpack(menu.digit[k], &sh_garc_lz[0xE + k]);
+		break;
+	default:
+		menu.plate_def = 0xD; menu.title_def = 0xA;
+		menu.item_def = again_item_def; menu.item_dy = two_item_dy; menu.nitems = 2;
+		menu.pick_start = 1;
+		break;
+	}
+	LP_LzUnpack(menu.plate, &sh_garc_lz[menu.plate_def]);
+	LP_LzUnpack(menu.title, &sh_garc_lz[menu.title_def]);
+	for (k = 0; k < menu.nitems; ++k) {
+		int hi = GarcHiIndex(menu.item_def[k]);
+
+		LP_LzUnpack(menu.item[k], &sh_garc_lz[menu.item_def[k]]);
+		if (hi >= 0)
+			LP_LzUnpack(menu.item_hi[k], &sh_garc_hi_lz[hi]);
+	}
+	if (park) {
+		// remember the cursor's position (or its slide target if it is
+		// sliding), input off, slide off in 15
+		menu.saved_x = (int16_t) (game.cursor.in.sliding ? (game.cursor.tx >> 16) : sh_cursor_px(&game.cursor));
+		menu.saved_y = (int16_t) (game.cursor.in.sliding ? (game.cursor.ty >> 16) : sh_cursor_py(&game.cursor));
+		sh_cursor_enable(&game.cursor, 0);
+		sh_cursor_duration(&game.cursor, 15);
+		sh_cursor_slide_off(&game.cursor);
+	} else {
+		menu.saved_x = 0;
+		menu.saved_y = 0;
+	}
+	if (kind == MENU_PAUSE) {
+		// sub_06033098: the music paused (sub_060212AC(1)); SFX 2
+		LP_SfxPlaySe(2);
 #ifdef SH_HAVE_AUDIO
-	if (LP_SoundUp())
-		LPS_MusicPause(1);
+		if (LP_SoundUp()) {
+			LPS_MusicPause(1);
+			menu.music_paused = 1;
+		}
 #endif
+	}
 	ComposeAll();
 }
 
-// sub_06037514(rec, 0, restore): input on, slide back over 15 frames.
-static void PauseBoardClose(int restore)
+// sub_06037514(rec, kind, restore): input on, slide back over 15 frames.
+static void MenuClose(int restore)
 {
-	pause.up = 0;
+	menu.up = 0;
 	if (restore) {
 		sh_cursor_enable(&game.cursor, 1);
 		sh_cursor_duration(&game.cursor, -15);
-		sh_cursor_slide_to(&game.cursor, pause.saved_x, pause.saved_y);
+		sh_cursor_slide_to(&game.cursor, menu.saved_x, menu.saved_y);
 	}
 #ifdef SH_HAVE_AUDIO
-	if (LP_SoundUp())
+	if (menu.music_paused && LP_SoundUp())
 		LPS_MusicPause(0);
 #endif
+	menu.music_paused = 0;
 	ComposeAll();
 }
 
 // The task's frame; returns the board's result (0 while open).
-static int PauseBoardFrame(const sh_cursor_in_t *in)
+static int MenuFrame(const sh_cursor_in_t *in)
 {
-	int old = pause.sel, result = 0;
+	int old, result = 0;
 
-	if (!pause.up)
+	if (!menu.up)
 		return 0;
-	pause.counter = (int16_t) ((pause.counter + 1) & 0x7FFF);
-	if (pause.counter != 0) {
-		if (in->pick == 0) {
-			result = pause.sel + 1;
-			PauseBoardClose(result != 2);      // QUIT leaves the cursors parked
-			LP_SfxPlaySe(0xC);
+	if (menu.close_in >= 0) {
+		// TryAgain after its pick: drawn 4 more frames (WaitEveExec(4,
+		// sub_0603730E)), then close(rec, 1, 1)
+		if (menu.close_in-- == 0)
+			MenuClose(1);
+		return 0;
+	}
+	old = menu.sel;
+	menu.counter = (int16_t) ((menu.counter + 1) & 0x7FFF);
+	if (menu.kind == MENU_CONTINUE)
+		menu.countdown--;
+	if (menu.counter != 0) {
+		if (in->pick == 0 || (menu.pick_start && in->start == 0)) {
+			result = menu.sel + 1;
+			switch (menu.kind) {
+			case MENU_PAUSE:
+				MenuClose(result != 2);         // QUIT leaves the cursors parked
+				LP_SfxPlaySe(0xC);
+				break;
+			case MENU_RESET:
+				MenuClose(1);
+				LP_SfxPlaySe(0xC);
+				break;
+			case MENU_CONTINUE:
+				// 0x06036D66: YES with time left (a no-moves stop) ->
+				// TryAgain follows, the cursors stay parked, no sound;
+				// YES after a time-out -> restored; NO -> parked (game over)
+				if (result == 1 && MenuTimeLeft())
+					MenuClose(0);
+				else {
+					MenuClose(result == 1);
+					LP_SfxPlaySe(0xC);
+				}
+				break;
+			default:
+				menu.close_in = 4;
+				LP_SfxPlaySe(0xC);
+				break;
+			}
 			return result;
 		}
-		if (in->start == 0 || in->cancel == 0) {
-			PauseBoardClose(1);
+		if (menu.kind == MENU_PAUSE ? (in->start == 0 || in->cancel == 0)
+		    : menu.kind != MENU_CONTINUE && in->cancel == 0) {
+			MenuClose(1);
 			LP_SfxPlaySe(0xF);
 			return -1;
 		}
 	}
-	if (in->up == 0 && pause.sel > 0)
-		pause.sel--;
-	if (in->down == 0 && pause.sel < 2)
-		pause.sel++;
-	if (pause.sel != old) {
-		pause.counter = 0;
+	if (menu.kind == MENU_CONTINUE) {
+		if (menu.countdown < 0) {
+			MenuClose(0);                    // give up, the cursors parked
+			return 2;
+		}
+		if (menu.countdown <= 600 && in->cancel == 0) {
+			menu.countdown = (int16_t) (menu.countdown - 60);   // the cancel button skips a second
+			LP_SfxPlaySe(9);
+		} else if (menu.countdown % 60 == 59)
+			LP_SfxPlaySe(9);                 // one tick a second
+	}
+	if (menu.kind == MENU_PAUSE) {
+		if (in->up == 0 && menu.sel > 0)
+			menu.sel--;
+		if (in->down == 0 && menu.sel < 2)
+			menu.sel++;
+	} else {
+		if (in->up == 0)
+			menu.sel = 0;
+		if (in->down == 0)
+			menu.sel = 1;
+	}
+	if (menu.sel != old) {
+		menu.counter = 0;
 		LP_SfxPlaySe(6);
 	}
 	return 0;
 }
 
-// Drawn into the board image (bucket 0 over everything; the flash
-// recomposes the items' rows).
-static void PauseBoardDraw(void)
+// Drawn into the board image (bucket 0 over everything; the flash and the
+// seconds recompose their rows).
+static void MenuDraw(void)
 {
 	const sh_def_t *d;
-	int k, r;
+	int k, r, bx0, bw, tx;
 
-	if (!pause.up)
+	if (!menu.up)
 		return;
 	// the backdrop: the monitor layer's blank cell, a dark block (its
 	// palette entry is the monitor's; near black here -- open)
+	bx0 = (menu.wide ? 64 : 96) - CROP_X;
+	bw = menu.wide ? 192 : 128;
 	for (r = 0; r < BACKDROP_H; ++r) {
 		int y = BACKDROP_Y + r;
 
 		if (y >= clip_y0 && y < clip_y1) {
-			int x0 = BACKDROP_X - CROP_X, x1 = x0 + BACKDROP_W, x;
+			int x0 = bx0, x1 = bx0 + bw, x;
 
 			if (x0 < clip_x0) x0 = clip_x0;
 			if (x1 > clip_x1) x1 = clip_x1;
@@ -913,19 +1029,31 @@ static void PauseBoardDraw(void)
 				board_img[y * LP_FB_W + x] = mask_colour;
 		}
 	}
-	d = &sh_garc_def[0xC];
-	Blit(pause.plate, d->w, d->h, PAUSE_X - CROP_X + d->hx, PAUSE_Y0 + d->hy);
-	d = &sh_garc_def[5];
-	Blit(pause.title, d->w, d->h, PAUSE_X - CROP_X + d->hx, PAUSE_Y0 - 20 + d->hy);
-	for (k = 0; k < 3; ++k) {
-		int hi = pause.sel == k && (pause.counter & 0x10) == 0 && GarcHiIndex(pause_item_def[k]) >= 0;
+	d = &sh_garc_def[menu.plate_def];
+	Blit(menu.plate, d->w, d->h, PAUSE_X - CROP_X + d->hx, PAUSE_Y0 + d->hy);
+	d = &sh_garc_def[menu.title_def];
+	tx = menu.kind == MENU_CONTINUE ? 152 : PAUSE_X;    // CONTINUE sits left of its seconds
+	Blit(menu.title, d->w, d->h, tx - CROP_X + d->hx, PAUSE_Y0 - 20 + d->hy);
+	if (menu.kind == MENU_CONTINUE && menu.countdown >= 0) {
+		int secs = menu.countdown / 60;
 
-		d = &sh_garc_def[pause_item_def[k]];
-		Blit(hi ? pause.item_hi[k] : pause.item[k], d->w, d->h,
-		     PAUSE_X - CROP_X + d->hx, PAUSE_Y0 + pause_item_dy[k] + d->hy);
+		d = &sh_garc_def[0xE];
+		if (secs >= 10) {
+			Blit(menu.digit[secs / 10], d->w, d->h, 195 - CROP_X + d->hx, PAUSE_Y0 - 20 + d->hy);
+			Blit(menu.digit[secs % 10], d->w, d->h, 203 - CROP_X + d->hx, PAUSE_Y0 - 20 + d->hy);
+		} else
+			Blit(menu.digit[secs], d->w, d->h, 195 - CROP_X + d->hx, PAUSE_Y0 - 20 + d->hy);
+	}
+	for (k = 0; k < menu.nitems; ++k) {
+		int hi = menu.sel == k && (menu.counter & 0x10) == 0 && GarcHiIndex(menu.item_def[k]) >= 0;
+
+		d = &sh_garc_def[menu.item_def[k]];
+		Blit(hi ? menu.item_hi[k] : menu.item[k], d->w, d->h,
+		     PAUSE_X - CROP_X + d->hx, PAUSE_Y0 + menu.item_dy[k] + d->hy);
 	}
 }
 
+#ifdef LP_MODE_stage
 // The track (TimerMask: character 65, an 8x8 cell, stretched to 145x4 with
 // CMDCOLR 0x2210 -- CRAM entry 0x21F, near black) and the bar (Timer:
 // GARC definition 31 stretched to (w+1) x 3), into the framebuffer each
@@ -1510,7 +1638,7 @@ void LP_SceneClassic(void)
 	sh_cursor_in_t in;
 	uint32_t frame = 0;
 	unsigned i;
-	uint8_t prev_left, prev_sel, prev_hint = 0, prev_help = 0, prev_back = 0, hint_served = 0;
+	uint8_t prev_left, prev_sel, prev_hint = 0, prev_help = 0, prev_back = 0, hint_served = 0, restarted = 0;
 	int16_t prev_cell[SH_TILES];
 
 	style = 0;
@@ -1547,8 +1675,9 @@ void LP_SceneClassic(void)
 	LayerPalette();
 	PhotoPalette();
 	ShadowLutBuild();
-#ifdef LP_MODE_stage
 	{
+		// The boards' backdrop and the timer's track: the fixed entry
+		// nearest CRAM 0x21F (near black).
 		unsigned best = 1, bestd = ~0u;
 
 		for (i = 1; i < SH_PAL_TILE_BASE; ++i) {
@@ -1563,7 +1692,6 @@ void LP_SceneClassic(void)
 		}
 		mask_colour = (uint8_t) best;
 	}
-#endif
 	LP_LzUnpack(pic, &sh_st_lz[pic_index]);
 	LP_LzUnpack(tiles, &sh_tile_lz[style]);
 	LP_LzUnpack(cursor_cells, &sh_game_bg_lz);
@@ -1598,6 +1726,9 @@ void LP_SceneClassic(void)
 	// task itself registers at sub_06032A40 (frame 100): the deal and the
 	// build-up (sh_classic_register below).
 	sh_classic_start(&game, sh_layout_classic[stage], &rng, 2, !STAGE_MODE);
+	// The box clamp keeps the hand on the visible 256 columns rather than
+	// the original's 320 (docs/assets.md 1).
+	sh_cursor_screen(&game.cursor, CROP_X, CROP_X + LP_FB_W - 1);
 #ifdef LP_MODE_stage
 	sh_classic_hud(&game, &timer, &score, &top);
 	sh_classic_faces(&game, faces);
@@ -1699,8 +1830,17 @@ void LP_SceneClassic(void)
 		hint_served = game.hint_req == 1;      // a request pending: served by this frame
 #ifdef LP_DEBUG_CLEAR
 		// L clears the board at once, to reach the stage-clear sequence.
+		// R leaves the timer two seconds, to reach the continue boards by
+		// a time-out; held for a second it leaves one tile instead (a
+		// no-moves stop with time left: the try-again path).
 		if (in.l == 0 && game.state == SH_CL_PLAY)
 			sh_classic_debug_clear(&game);
+		if (in.r == 60 && game.state == SH_CL_PLAY)
+			sh_classic_debug_stuck(&game);
+#ifdef LP_MODE_stage
+		if (in.r == 0 && game.state == SH_CL_PLAY && timer.rem > 120)
+			timer.rem = timer.disp = 120;
+#endif
 #endif
 		sh_classic_frame(&game, &in, frame++);
 
@@ -1721,18 +1861,28 @@ void LP_SceneClassic(void)
 				ScoreFxStart(game.events[i].arg, x + CROP_X, y);
 			}
 #endif
-#ifdef LP_MODE_stage
-		// The pause board's task, and the selected item's flash.
-		if (pause.up) {
-			int16_t before = pause.counter, sel_before = pause.sel;
-			int result = PauseBoardFrame(&in);
+		// The boards' tasks (Eve pool order: after the mode, which polls
+		// their result the next frame -- here the same frame), and the
+		// selected item's flash / the seconds.
+		if (menu.up) {
+			int16_t before = menu.counter, sel_before = menu.sel;
+			int16_t secs_before = (int16_t) (menu.countdown / 60);
+			int result = MenuFrame(&in);
 
 			if (result)
-				sh_classic_unpause(&game, result);
-			else if (((before & 0x10) != (pause.counter & 0x10)) || sel_before != pause.sel)
-				ComposeRect(PAUSE_X - CROP_X - 56, PAUSE_Y0 + 12, 112, 36);
+				sh_classic_board_result(&game, result);
+			if (menu.up) {
+				if (((before & 0x10) != (menu.counter & 0x10)) || sel_before != menu.sel) {
+					if (menu.kind == MENU_PAUSE)
+						ComposeRect(PAUSE_X - CROP_X - 56, PAUSE_Y0 + 12, 112, 36);
+					else
+						ComposeRect(PAUSE_X - CROP_X - 56, PAUSE_Y0 + 18, 112, 24);
+				}
+				if (menu.kind == MENU_CONTINUE && menu.countdown / 60 != secs_before)
+					ComposeRect(195 - 4 - CROP_X, PAUSE_Y0 - 28, 16, 16);
+			}
 		}
-#endif
+		restarted = 0;
 		for (i = 0; i < game.nevents; ++i) {
 			const sh_event_t *e = &game.events[i];
 
@@ -1742,10 +1892,20 @@ void LP_SceneClassic(void)
 				LP_SfxPlaySe(e->arg);
 			else if (e->type == SH_EV_BGM)
 				LP_SfxPlayBgm(e->arg);
-#ifdef LP_MODE_stage
+			else if (e->type == SH_EV_STAGE_BGM)
+				LP_SfxPlayBgm(LP_SfxStageSong(STAGE_MODE ? (unsigned) stage : 0));
 			else if (e->type == SH_EV_PAUSE)
-				PauseBoardOpen();
-#endif
+				MenuOpen(MENU_PAUSE);
+			else if (e->type == SH_EV_RESET)
+				MenuOpen(MENU_RESET);
+			else if (e->type == SH_EV_CONTINUE)
+				MenuOpen(MENU_CONTINUE);
+			else if (e->type == SH_EV_TRYAGAIN)
+				MenuOpen(MENU_TRYAGAIN);
+			else if (e->type == SH_EV_RESTART)
+				restarted = 1;
+			// SH_EV_GAMEOVER: the GameOver task (sub_06037612) is not ported
+			// yet; its BGM 0x17 arrived as the event before it.
 		}
 		for (i = 0; i < game.nevents; ++i)
 			if (game.events[i].type == SH_EV_DELFX) {
@@ -1775,6 +1935,16 @@ void LP_SceneClassic(void)
 		// 12-frame death ended) is a tile whose cell changed; a selection
 		// made or cleared is that tile. A dying tile is drawn unchanged
 		// (docs/rules.md), so nothing happens until its removal.
+		if (restarted) {
+			// The board emptied for the rebuild (TryAgain): the image
+			// recomposed once, the change tracking resynchronised.
+			for (i = 0; i < SH_TILES; ++i)
+				prev_cell[i] = game.board.tile[i].cell;
+			prev_sel = 0;
+			prev_hint = 0;
+			TintReset();
+			ComposeAll();
+		}
 		for (i = 0; i < SH_TILES; ++i)
 			if (game.board.tile[i].cell != prev_cell[i]) {
 				if (prev_cell[i] >= 0)

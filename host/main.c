@@ -595,6 +595,71 @@ static void StageTest(void)
 	sh_classic_frame(&g, &in, frame++);
 	CHECK(g.state == SH_CL_NOMOVES && g.countdown == 300);
 	CHECK(g.nevents >= 2 && g.events[0].type == SH_EV_MESSAGE && g.events[0].arg == 2);
+	// 300 frames later: ContinueBoard (BGM 0x1A and the open event).
+	{
+		int k;
+
+		for (k = 0; k < 299; ++k)
+			sh_classic_frame(&g, &in, frame++);
+		CHECK(g.state == SH_CL_NOMOVES);
+		sh_classic_frame(&g, &in, frame++);
+		CHECK(g.state == SH_CL_CONTINUE);
+		CHECK(g.nevents == 2 && g.events[0].type == SH_EV_BGM && g.events[0].arg == 0x1A &&
+		      g.events[1].type == SH_EV_CONTINUE);
+	}
+	// YES after a time-out: play again on the same board with a fresh timer
+	// (rate 1, stopped), the boxes refilled, the score 0 and the top score
+	// as at the stage start.
+	g.help = 1;
+	g.rate = 3;
+	sh_score_op(&score, 1, 1234);
+	sh_classic_board_result(&g, 1);
+	CHECK(g.state == SH_CL_PLAY && g.rate == 1 && timer.rate == 1 && timer.rem == timer.max && !timer.running);
+	CHECK(g.help == 3 && g.back == 3 && score.value == 0 && top.value == g.top_start);
+	CHECK(g.nevents == 4 && g.events[2].type == SH_EV_MESSAGE && g.events[3].type == SH_EV_STAGE_BGM);
+	sh_classic_frame(&g, &in, frame++);
+	CHECK(timer.running);     // the playing frame starts it (op 4)
+	// The reset lamp: YES rewinds (undo 0x48) with the rate one higher.
+	g.state = SH_CL_RESET;
+	sh_classic_board_result(&g, 1);
+	CHECK(g.state == SH_CL_PLAY && g.undo_req == 0x48 && g.rate == 2 && timer.rate == 2 && !timer.running);
+	g.undo_req = 0;
+	// A no-moves stop: YES on ContinueBoard leads to TryAgainBoard; its
+	// cancel comes back to ContinueBoard; a new deal rebuilds from scratch.
+	g.state = SH_CL_CONTINUE;
+	g.nevents = 0;
+	sh_classic_board_result(&g, 1);
+	CHECK(g.state == SH_CL_TRYAGAIN && g.nevents == 1 && g.events[0].type == SH_EV_TRYAGAIN);
+	sh_classic_board_result(&g, -1);
+	CHECK(g.state == SH_CL_CONTINUE && g.nevents == 3 && g.events[2].type == SH_EV_CONTINUE);
+	g.state = SH_CL_TRYAGAIN;
+	g.nevents = 0;
+	{
+		uint8_t faces_before[SH_GRID_CELLS];
+		unsigned n = g.board.ntiles, k;
+
+		memcpy(faces_before, g.board.facegrid, sizeof faces_before);
+		sh_classic_board_result(&g, 1);          // the same deal
+		CHECK(g.state == SH_CL_BUILDUP && g.board.left == 0);
+		CHECK(memcmp(faces_before, g.board.facegrid, sizeof faces_before) == 0);
+		CHECK(g.events[g.nevents - 1].type == SH_EV_RESTART);
+		for (k = 0; k < 400 && g.state == SH_CL_BUILDUP; ++k)
+			sh_classic_frame(&g, &in, frame++);
+		CHECK(g.state == SH_CL_PLAY && g.board.left == n && g.snapshots == 0);
+		g.state = SH_CL_TRYAGAIN;
+		sh_classic_board_result(&g, 2);          // a new deal
+		CHECK(g.state == SH_CL_BUILDUP && g.board.left == 0);
+		CHECK(memcmp(faces_before, g.board.facegrid, sizeof faces_before) != 0);
+		for (k = 0; k < 400 && g.state == SH_CL_BUILDUP; ++k)
+			sh_classic_frame(&g, &in, frame++);
+		CHECK(g.state == SH_CL_PLAY && g.board.left == n);
+	}
+	// Give up: the game over.
+	g.state = SH_CL_CONTINUE;
+	g.nevents = 0;
+	sh_classic_board_result(&g, 2);
+	CHECK(g.state == SH_CL_DONE && g.nevents == 2 && g.events[0].type == SH_EV_BGM && g.events[0].arg == 0x17 &&
+	      g.events[1].type == SH_EV_GAMEOVER);
 	// Six-character formatting.
 	{
 		char buf[7];

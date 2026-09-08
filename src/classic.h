@@ -23,8 +23,11 @@ enum {
 	SH_CL_PLAY = 1,
 	SH_CL_CLEARED = 2,   // 0x5A frames (0x78 in the free mode), then the stage clear
 	SH_CL_NOMOVES = 3,   // 300 frames, then the continue board
+	SH_CL_RESET = 4,     // ResetBoard is up (the reset lamp): sub_06036BF2 polled
+	SH_CL_CONTINUE = 5,  // ContinueBoard is up (sub_060330F0): sub_06037038 polled
+	SH_CL_TRYAGAIN = 6,  // TryAgainBoard is up (0x06033116): sub_06037328 polled
 	SH_CL_PAUSED = 7,    // PauseBoard is up (sub_06033098): nothing runs until its result
-	SH_CL_DONE = 8       // the port's end of the slice: cleared/stuck acknowledged
+	SH_CL_DONE = 8       // the game over (sub_06033148) or a scene change: the port's end
 };
 
 // Events a frame can raise, for the platform (sounds are the original's
@@ -37,9 +40,13 @@ enum {
 	SH_EV_DELFX = 4,       // arg = the removing player; cell = the tile's cell (PaiDelEffect at its draw point)
 	SH_EV_REVEAL = 5,      // arg = frames: ramp the picture's tint away (AutoColRamOffsetSet)
 	SH_EV_SCOREFX = 6,     // arg = points (1 or 3: points*100 shown); cell = the tile's cell (ScoreEffect)
-	SH_EV_PAUSE = 7,       // Start in the stage game: PauseBoard (state 7; not ported yet)
-	SH_EV_CONTINUE = 8,    // the no-moves / time-up countdown ended: ContinueBoard (state 5; not ported yet)
-	SH_EV_RESET = 9        // the reset lamp clicked: ResetBoard (state 4; not ported yet)
+	SH_EV_PAUSE = 7,       // Start in the stage game: open PauseBoard (state 7)
+	SH_EV_CONTINUE = 8,    // the no-moves / time-up countdown ended, or TryAgain's cancel: open ContinueBoard (state 5)
+	SH_EV_RESET = 9,       // the reset lamp clicked: open ResetBoard (state 4)
+	SH_EV_TRYAGAIN = 10,   // Continue after a no-moves stop: open TryAgainBoard (state 6)
+	SH_EV_GAMEOVER = 11,   // give up / quit: sub_06033148 (BGM 0x17 comes as its own event)
+	SH_EV_STAGE_BGM = 12,  // sub_06033D20(stage): the stage's song again
+	SH_EV_RESTART = 13     // the board rebuilt from scratch (same or new deal): every tile changed
 };
 
 // A HUD box on screen (the cursor-over tests of docs/hints_undo.md 4 are
@@ -80,6 +87,8 @@ typedef struct {
 	uint32_t build_i;      // the scan position, as a cell index
 	unsigned placed;       // tiles placed so far in the build-up
 	uint8_t face_down;     // +0x58
+	uint8_t rate;          // +0x9AF2: the timer's rate (1; +1 per ResetBoard restart, max 16)
+	int32_t top_start;     // +0x9AD0: the top score at the stage start (restored by a restart)
 	// The stage game's HUD records (NULL in the free mode, where the APIs
 	// return 0), and the tile records' points / time bonus by face 1..144
 	// (0x0606893C[style] +6/+7; 148 entries, index = face).
@@ -125,14 +134,25 @@ void sh_classic_register(sh_classic_t *g);
 // stage game, starts the timer.
 void sh_classic_go(sh_classic_t *g);
 
-// PauseBoard's result (sub_060368FC): 1 resume, -1 cancel (resume), 2
-// quit (the game-over flow, not ported: the port ends the slice), 3 the
-// free mode (not ported: ends the slice).
-void sh_classic_unpause(sh_classic_t *g, int result);
+// A board's result, polled by the mode task (sub_0603EE34 states 4..7):
+//   PAUSED   (sub_060368FC) 1 resume, -1 cancel (resume), 2 quit (game
+//            over), 3 the free mode (a scene change: the port ends there)
+//   RESET    (sub_06036BF2) 1 rewind the board (undo 0x48) with the timer
+//            refilled at rate + 1; -1 / 2 back to play
+//   CONTINUE (sub_06037038) 1 continue: the timer ran out -> play again
+//            with a fresh timer, boxes and scores; a no-moves stop ->
+//            TryAgainBoard; 2 give up -> game over
+//   TRYAGAIN (sub_06037328) 1 the same deal, 2 a new deal (build-up from
+//            scratch), -1 back to ContinueBoard
+// 0 means "still open" and is ignored.
+void sh_classic_board_result(sh_classic_t *g, int result);
+static inline void sh_classic_unpause(sh_classic_t *g, int result) { sh_classic_board_result(g, result); }
 
 // Test hook: every tile gone at once (the next frame's status test sees
 // the clear).
 void sh_classic_debug_clear(sh_classic_t *g);
+// Test hook: every tile but one gone at once (a no-moves stop).
+void sh_classic_debug_stuck(sh_classic_t *g);
 
 // One game frame: the mode task's run (0x0603EDB0 -> sub_0603EE34 for
 // the stage game, sub_0603F470 for the free mode), then the cursor's.

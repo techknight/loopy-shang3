@@ -228,10 +228,12 @@ countdown = 0x3C0** (960 frames). Per frame:
 counter++ ; countdown--
 if counter != 0 and sub_06023BE6(2, 1) == 0:          ; pick or Start
    g+0x6A = 0; result = sel + 1                        ; 1 = YES, 2 = NO
-   if mode != 3 and result == 1 and Timer(0,0) > 0: close(rec, 0, 0)   ; a no-moves stop: TryAgain follows, cursors stay parked
-   else: close(rec, 0, 1); SFX 0xC                     ; (rules: time-out continue or give up)
+   if mode != 3 and result == 1:
+      if Timer(0,0) > 0: close(rec, 0, 0)               ; a no-moves stop: TryAgain follows, cursors stay parked, no sound
+      else: close(rec, 0, 1); SFX 0xC                   ; a time-out continue: the cursors come back
+   else: close(rec, 0, 0); SFX 0xC                      ; give up (or Qingdao): the cursors stay parked
    kill; return
-if countdown < 0: g+0x6A = 0; result = 2; close(rec, 0, 0); kill; return
+if countdown < 0: g+0x6A = 0; result = 2; close(rec, 0, 0); kill; return   ; no sound
 if countdown <= 600 and sub_06023F22(2) == 0: countdown -= 60; SFX 9     ; cancel skips a second
 elif countdown % 60 == 59: SFX 9                                           ; one tick per second
 old = sel; if Up == 0 (either pad): sel = 0; if Down == 0: sel = 1; if changed: counter = 0, SFX 6
