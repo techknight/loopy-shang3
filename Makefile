@@ -56,6 +56,9 @@ OPTIMIZE = -O2
 INCLUDES = -Iinclude -Iplatform -Isrc -Isrc/sh_gen $(INC_LPS)
 
 CFLAGS  = $(OPTIMIZE) -g -gdwarf-4
+# Extra flags from the command line, e.g. CFLAGS_EXTRA=-DLP_DEBUG_PICK for a
+# diagnostic build.
+CFLAGS += $(CFLAGS_EXTRA)
 # -m1 selects the SH-1 ISA. -mrenesas is not optional: without it,
 # __attribute__((interrupt_handler)) generates the wrong prologue, and the
 # calling convention stops matching the BIOS.

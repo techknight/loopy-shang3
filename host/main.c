@@ -495,6 +495,32 @@ int main(int argc, char **argv)
 		}
 		return 0;
 	}
+	// pairs LAYOUT DRAWS N: the first N pairs of the deal's removal order
+	// (a playable order) with each tile's cell and screen position on the
+	// free mode's board -- to drive the cursor under an emulator.
+	if (argc >= 5 && strcmp(argv[1], "pairs") == 0) {
+		static sh_board_t b;
+		sh_rng_t r;
+		int n, k;
+
+		sh_rng_seed(&r, 0);
+		for (n = atoi(argv[3]); n > 0; --n)
+			(void) sh_rng_next(&r);
+		b.origin_x = 0x26;
+		b.origin_y = 0x35;
+		sh_board_deal(&b, sh_layout_classic[atoi(argv[2])], &r, 2);
+		for (k = 0; k < 2 * atoi(argv[4]); ++k) {
+			int c = b.pairs[k];
+			int l = (c - SH_GRID_ORIGIN) / SH_GRID_LAYER;
+			int row = ((c - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS;
+			int col = (c - SH_GRID_ORIGIN) % SH_GRID_COLS;
+
+			printf("pair %d tile %d: cell %d layer %d row %d col %d face %d kind %u at (%d,%d)\n",
+			       k / 2, k % 2, c, l, row, col, b.facegrid[c], sh_kind(b.facegrid[c]),
+			       b.origin_x + col * 8 - l * 4, b.origin_y + row * 10 - l * 4);
+		}
+		return 0;
+	}
 	// hit LAYOUT DRAWS X Y: the tile under screen point (X, Y) on the free
 	// mode's board (seed 0 advanced DRAWS, option 2, origin (0x26, 0x35)),
 	// and whether it is free -- what a pick there would do.

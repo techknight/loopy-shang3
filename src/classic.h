@@ -31,7 +31,7 @@ enum {
 	SH_EV_SE = 1,          // arg = SE id
 	SH_EV_MESSAGE = 2,     // arg = message id (2 time up, 3 no moves, 5 cleared)
 	SH_EV_BGM = 3,         // arg = song
-	SH_EV_DELFX = 4,       // arg = kind; x, y = the tile's cell position (PaiDelEffect)
+	SH_EV_DELFX = 4,       // arg = the removing player; cell = the tile's cell (PaiDelEffect at its draw point)
 	SH_EV_REVEAL = 5       // arg = frames: ramp the picture's tint away (AutoColRamOffsetSet)
 };
 typedef struct {

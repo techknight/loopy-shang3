@@ -48,6 +48,7 @@ static uint8_t pic[SH_ST_W * SH_ST_H];             // the photograph, 320x240
 static uint8_t tiles[65536];                       // the tile style's sheet
 static uint8_t cursor_cells[58752];                // the cursor frames
 static uint8_t frame_cells[25984];                 // the NBG2 8x8 cells
+static uint8_t delfx_pix[SH_DELFX_RAW_MAX];        // the style's removal-burst frames
 // The composed board: photo + text + tiles, the framebuffer's restore image.
 static uint8_t board_img[LP_FB_W * LP_FB_H];
 
@@ -342,6 +343,93 @@ static void ComposeTile(unsigned c)
 	ComposeRect(px - 8 - 8, py - 12 - 8, 16 + 4 + 16, 20 + 4 + 16);
 }
 
+// --- PaiDelEffect: the removal burst (docs/game.md) ------------------------------
+
+// One task per removed tile: the sequence player sub_060293DA over the
+// style's {id, frames} table, drawn at the tile's draw point with the
+// character's hot spot. Style 0's is 30 frames plus the terminator's one.
+typedef struct {
+	uint8_t active;
+	int16_t counter;      // +0x40: 0x7FFF at start, -1 when done
+	int16_t index;        // +0x42
+	int16_t x, y;         // the tile's draw point (screen, before the crop)
+} lp_delfx_t;
+#define DELFX_MAX 8
+static lp_delfx_t delfx[DELFX_MAX];
+
+static void DelFxStart(int x, int y)
+{
+	int i;
+
+	for (i = 0; i < DELFX_MAX; ++i)
+		if (!delfx[i].active) {
+			delfx[i].active = 1;
+			delfx[i].counter = 0x7FFF;
+			delfx[i].index = 0;
+			delfx[i].x = (int16_t) x;
+			delfx[i].y = (int16_t) y;
+			return;
+		}
+}
+
+// sub_060293DA: step the sequence, return the entry to show.
+#ifndef LP_DEBUG_FXSLOW
+#define LP_DEBUG_FXSLOW 1   // >1 stretches every entry's frames, to look at the burst
+#endif
+static int SeqStep(int16_t *counter, int16_t *index, const uint8_t seq[][2])
+{
+	if (*counter >= 0) {
+		if (*counter + 1 == seq[*index][1] * LP_DEBUG_FXSLOW) {
+			*index += 1;
+			*counter = seq[*index][1] ? 0 : -1;
+		} else {
+			*counter = (int16_t) ((*counter + 1) & 0x7FFF);
+		}
+	}
+	return *index;
+}
+
+// The task's frame: one sprite request per effect, then the kill when
+// the counter has gone negative (the terminator entry drew once).
+static void DelFxFrame(void)
+{
+	int i;
+
+	for (i = 0; i < DELFX_MAX; ++i) {
+		lp_delfx_t *e = &delfx[i];
+		int entry, id;
+		const sh_def_t *d;
+		int sx, sy;
+
+		if (!e->active)
+			continue;
+		entry = SeqStep(&e->counter, &e->index, sh_delfx_seq[style]);
+		id = sh_delfx_seq[style][entry][0];
+		d = &sh_delfx_def[style][id - sh_delfx_first[style]];
+		sx = e->x - CROP_X + d->hx;
+		sy = e->y + d->hy;
+		{
+			int x0 = sx < 0 ? -sx : 0, y0 = sy < 0 ? -sy : 0;
+			int x1 = sx + d->w > LP_FB_W ? LP_FB_W - sx : d->w;
+			int y1 = sy + d->h > LP_FB_H ? LP_FB_H - sy : d->h;
+			int r, c;
+			uint8_t *fb = LP_Fb();
+
+			for (r = y0; r < y1; ++r) {
+				const uint8_t *src = delfx_pix + d->off + r * d->w + x0;
+				uint8_t *dst = fb + (sy + r) * LP_FB_W + sx + x0;
+
+				for (c = x0; c < x1; ++c, ++src, ++dst)
+					if (*src)
+						*dst = *src;
+			}
+		}
+		LP_FbTouch(sx, sy, d->w, d->h);
+		if (e->counter < 0)
+			e->active = 0;
+	}
+}
+
 // --- the cursor (PlCur's NBG0 frame) -----------------------------------------------
 
 static void Cursor(void)
@@ -411,6 +499,8 @@ void LP_SceneClassic(void)
 	LP_LzUnpack(tiles, &sh_tile_lz[style]);
 	LP_LzUnpack(cursor_cells, &sh_game_bg_lz);
 	LP_LzUnpack(frame_cells, &sh_game_cells_lz);
+	LP_LzUnpack(delfx_pix, &sh_delfx_lz[style]);
+	memset(delfx, 0, sizeof delfx);
 
 	LP_PadHoldInit();
 	// Seed 0 as main does, advanced LP_SCENE_FROM draws (376 reproduces
@@ -437,6 +527,13 @@ void LP_SceneClassic(void)
 		game.cursor.in.device = (uint8_t) (LP_PadMouse() ? 1 : 0);
 		sh_classic_frame(&game, &in, frame++);
 
+		for (i = 0; i < game.nevents; ++i)
+			if (game.events[i].type == SH_EV_DELFX) {
+				int x, y;
+
+				CellPos((unsigned) game.events[i].cell, &x, &y);
+				DelFxStart(x + CROP_X, y);
+			}
 		for (i = 0; i < game.nevents; ++i)
 			if (game.events[i].type == SH_EV_REVEAL) {
 				int8_t from[3], to[3] = { 0, 0, 0 };
@@ -482,6 +579,8 @@ void LP_SceneClassic(void)
 		}
 
 		LP_FbClear();
+		// The burst (bucket 2) lies under the cursor (NBG0 above the sprites).
+		DelFxFrame();
 		Cursor();
 #ifdef LP_DEBUG_PICK
 		{

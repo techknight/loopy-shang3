@@ -84,7 +84,9 @@ static void Animate(sh_classic_t *g)
 				t->death += 1;
 				g->animating = 1;
 			} else {
-				unsigned kind = sh_kind(k->face);
+				// sub_0603F962's end: PaiDelEffect(((state & 0xC0) >> 6) - 2 =
+				// the removing player, the tile's position).
+				unsigned player = ((k->state & 0xC0) >> 6) - 2u;
 
 				t->cell = -1;
 				t->death = -1;
@@ -92,7 +94,7 @@ static void Animate(sh_classic_t *g)
 				k->state = 0;
 				--b->left;
 				g->changed = 1;
-				Event(g, SH_EV_DELFX, (int) kind, (int) c);
+				Event(g, SH_EV_DELFX, (int) (player & 1), (int) c);
 			}
 		}
 	}

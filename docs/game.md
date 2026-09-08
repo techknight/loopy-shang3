@@ -291,8 +291,25 @@ flag `sub_06032DA0` gives a left/right stage select.
 - `sub_06033F56(msg, mode)` Message; `sub_0602204E(n)` BGM; `sub_06022078(n)`
   SFX; `sub_06033D20(stage)` stage BGM from 0x060671AC..
 - ScoreEffect `sub_0603805C(player, points, x, y)` floats the points;
-  PaiDelEffect `sub_06037C3E(kind, pos)` the removal burst; Point
-  (0x06030160) is the map's marker.
+  PaiDelEffect `sub_06037C3E(player, pos)` the removal burst (below);
+  Point (0x06030160) is the map's marker.
+- PaiDelEffect (registration `sub_06037C3E(player, pos)`, task
+  0x06037DB8, pool 0x0609E544, record 0x4C; the drawer calls it with
+  `((state & 0xC0) >> 6) - 2` = the removing player and the work area's
+  +0x24 = the tile's (x, y) in 16.16): a sprite request at +0x10 (type 0,
+  bucket 2, gouraud none) whose character is `0x1D + id` from the tile
+  style's sequence -- 0x06072138 (style 0: 0x71 x2 frames, 0x72..0x78 x4
+  each), 0x0607215C (style 1: 0x79..0x84, 3/2/3/2/3/2/3/4/5/6/7/8),
+  0x06072190 (style 2: 0x85..0x91, 2/4/2/2/2/2/2/3/4/5/6/7/8) --
+  stepped by the sequence player `sub_060293DA` (+0x40: counter, index,
+  table; a {id, frames} entry shows for `frames` runs, the `frames == 0`
+  terminator shows once and ends the task) at the tile's position with
+  the character's own hot spot (the 16-colour definition's (hx, hy)),
+  CMDCOLR = the definition's bank << 4 for player 1 (bank 12) or
+  0x060693AC << 4 (bank 9) for player 2, and SE 0x15 (style 0) / 0x1D
+  (styles 1-2) at registration. Greatwall with style 2 flips the sprite
+  (CMDCTRL 0x30, offsets mirrored); style 2 also registers
+  PaiDelEffectSub (0x06037E88) at its 16th frame -- both open.
 
 
 - LeftPai (0x06035948, free mode only; API `sub_060359DC(op, v)`: 0 get

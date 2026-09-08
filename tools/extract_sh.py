@@ -189,6 +189,25 @@ def main(argv):
     # 16-colour chain 0x0606EBA4 (ids in load order, 0x06031F28).
     game_sprites = scene['game32'] + scene['game16']
     spr_blob, spr_defs = pack_sprites(game_sprites, lut0)
+    # PaiDelEffect's frames per tile style: the 16-colour definitions the
+    # style's sequence names (0x1D + id in the sprite ids), packed on their
+    # own so the scene need not unpack the whole sheet (docs/game.md).
+    delfx_seq, delfx_first, delfx_blobs, delfx_defs = [], [], [], []
+    for addr in sh_sprites.DELFX_SEQ:
+        seq, o = [], addr
+        while True:
+            seq.append((store.prog.u16(o), store.prog.u16(o + 2)))
+            o += 4
+            if seq[-1][1] == 0:
+                break
+        ids = sorted(set(i for i, _ in seq))
+        first, last = ids[0], ids[-1]
+        blob, defs = pack_sprites([game_sprites[len(scene['game32']) + i] for i in range(first, last + 1)], lut0)
+        delfx_seq.append(seq)
+        delfx_first.append(first)
+        delfx_blobs.append(blob)
+        delfx_defs.append(defs)
+    golden['game.delfx'] = sha(b''.join(delfx_blobs) + b''.join(struct.pack('>HH', i, f) for sq in delfx_seq for i, f in sq))
     golden['game.spr'] = sha(spr_blob)
     golden['game.def'] = sha(defs_bytes(spr_defs))
     # tile sheets as the definer trims them (16x20 cells, 4-row bottom edges)
@@ -233,6 +252,8 @@ def main(argv):
     golden['game.pal'] = sha(words_bytes([c for st in game_pals for p in st for c in p]))
     if emit:
         gblobs.append(('sh_blob_game_spr', len(spr_blob), sh_lz.compress(spr_blob), 'game_spr.lz'))
+        for st, b in enumerate(delfx_blobs):
+            gblobs.append((f'sh_blob_delfx{st}', len(b), sh_lz.compress(b), f'delfx{st}.lz'))
         for name in TILE_SHEETS:
             lab = name[3:].lower()
             gblobs.append((f'sh_blob_tile_{lab}', len(tile_blobs[lab]), sh_lz.compress(tile_blobs[lab]), f'tile_{lab}.lz'))
@@ -402,6 +423,25 @@ def main(argv):
           '// pieces; the shadow edges 128..133). Definitions 0x17..0x19 and 16-colour',
           '// 0x63..0x65 carry the definers\' h-4 (docs/gfx_engine.md section 2).',
           f'static const lp_lz_t sh_game_spr_lz = {lz("sh_blob_game_spr")};',
+          '// PaiDelEffect (docs/game.md): per tile style, its frames (16-colour',
+          '// definitions first..last, packed apart: sh_delfx_def[style][id - first]',
+          '// with off into the style blob) and its {id, frames} sequence, the',
+          '// frames == 0 entry the terminator.',
+          f'#define SH_DELFX_RAW_MAX {max(len(b) for b in delfx_blobs)}',
+          f'#define SH_DELFX_FRAMES_MAX {max(len(d) for d in delfx_defs)}',
+          f'#define SH_DELFX_SEQ_MAX {max(len(q) for q in delfx_seq)}',
+          'static const lp_lz_t sh_delfx_lz[SH_TILE_STYLES] = { ' + ', '.join(lz(f'sh_blob_delfx{st}') for st in range(3)) + ' };',
+          'static const uint8_t sh_delfx_first[SH_TILE_STYLES] = { ' + ', '.join(str(v) for v in delfx_first) + ' };',
+          'static const sh_def_t sh_delfx_def[SH_TILE_STYLES][SH_DELFX_FRAMES_MAX] = {']
+    for defs in delfx_defs:
+        g.append('	{ ' + ', '.join(f'{{ {w}, {h}, {hx}, {hy}, {off}u }}' for w, h, hx, hy, off in defs) +
+                 (', { 0, 0, 0, 0, 0u }' * (max(len(d) for d in delfx_defs) - len(defs))) + ' },')
+    g += ['};',
+          'static const uint8_t sh_delfx_seq[SH_TILE_STYLES][SH_DELFX_SEQ_MAX][2] = {']
+    for seq in delfx_seq:
+        g.append('	{ ' + ', '.join(f'{{ 0x{i:02X}, {f} }}' for i, f in seq) +
+                 (', { 0, 0 }' * (max(len(q) for q in delfx_seq) - len(seq))) + ' },')
+    g += ['};', '',
           c_defs('sh_game_def', spr_defs),
           '// The tile sheets as the definers trim them (0x06025AF8: 16x20 cells, 4-row',
           '// bottom edges), one blob per file in the order of sh_tiles_lz (A1..A3, B1..B3;',

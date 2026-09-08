@@ -60,6 +60,7 @@ d2d75eb9c0adfb45496c73995917251325d2ef83  CG_ST21.pix
 6fbf0fee53b5b7de2caac08f8360aeb6afa14fd2  game.cell_def
 e20a532858cb411260b479759a1632ab0a420ff1  game.cells
 cae0d7d9f571fd88cc2201105e47b2d97ede14ce  game.def
+a9df98ed0d44f57fa62ec91f3a39c3c3af67d2d3  game.delfx
 e792e2a0cf726682dbc3a8d285434339ca49bdb1  game.edges
 ebcd371f2bffd25bc564d44a8d8145145bc1c89e  game.gkeep
 842c247be615319e7c89b86dbabf630710803597  game.pal

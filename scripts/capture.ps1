@@ -52,7 +52,10 @@ param(
     # once for the ceiling art and once for the ROUND card.
     # loopymse.ini is restored afterwards.
     [switch]$Native,
-    [int]$NativeScale = 1
+    [int]$NativeScale = 1,
+    # Milliseconds to settle after -Keys before the first shot (default 2 s;
+    # shorter to catch an effect the last key starts).
+    [int]$SettleMs = 2000
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -164,7 +167,7 @@ if ($Keys -ne "") {
     # so every idle second is a chance to die and end up back on the title --
     # which is what a "the input did not register" capture usually really is.
     if ($HoldKey -ne "") { Start-Sleep -Milliseconds 300 }
-    else { Start-Sleep -Seconds 2 }
+    else { Start-Sleep -Milliseconds $SettleMs }
 }
 
 # Press and keep pressed. Released after the last shot.
