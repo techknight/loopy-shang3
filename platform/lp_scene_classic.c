@@ -25,33 +25,6 @@
 
 static sh_classic_t game;
 
-// A stand-in for the original's table-driven trig until sh_tables.h
-// carries the table: quarter-wave, 65 entries, the rest by symmetry.
-static const uint16_t quarter[65] = {
-	0, 402, 804, 1206, 1608, 2009, 2410, 2811, 3212, 3612, 4011, 4410, 4808, 5205,
-	5602, 5998, 6393, 6786, 7179, 7571, 7962, 8351, 8739, 9126, 9512, 9896, 10278,
-	10659, 11039, 11417, 11793, 12167, 12539, 12910, 13279, 13645, 14010, 14372,
-	14732, 15090, 15446, 15800, 16151, 16499, 16846, 17189, 17530, 17869, 18204,
-	18537, 18868, 19195, 19519, 19841, 20159, 20475, 20787, 21097, 21403, 21706,
-	22005, 22301, 22594, 22884, 23170
-};
-int32_t sh_trig_sin(uint32_t a)
-{
-	uint32_t q = (a >> 16) & 0xFF;      // 256 steps per turn
-	int neg = q >= 128;
-	int32_t v;
-
-	q &= 127;
-	if (q > 64)
-		q = 128 - q;
-	v = (int32_t) quarter[q] * 16384 / 23170 * 4;
-	return neg ? -v : v;
-}
-int32_t sh_trig_cos(uint32_t a)
-{
-	return sh_trig_sin(a + 0x400000);
-}
-
 // The Loopy palette for the placeholder: 36 kinds -> 36 hues from index 32.
 #define PAL_KIND 32
 #define PAL_EDGE 80

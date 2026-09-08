@@ -27,6 +27,9 @@ CFLAGS += -DSH_HOST
 ifneq ($(wildcard src/sh_gen/sh_layouts.h),)
 CFLAGS += -Isrc/sh_gen -DSH_HAVE_LAYOUTS
 endif
+ifneq ($(wildcard src/sh_gen/sh_tables.h),)
+CFLAGS += -Isrc/sh_gen -DSH_HAVE_TABLES
+endif
 
 SAN ?= 1
 ifeq ($(SAN),1)

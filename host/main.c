@@ -327,6 +327,17 @@ static void DealGolden(FILE *out)
 // (0x06010CD4, extracted at build time for the ROM); the host computes
 // the same function to within the table's rounding until sh_tables.h
 // carries the real one.
+#ifdef SH_HAVE_TABLES
+#include "sh_tables.h"
+int32_t sh_trig_sin(uint32_t a)
+{
+	return (int32_t) sh_sin_table[(a >> 9) & 0x7FFF] * 4;
+}
+int32_t sh_trig_cos(uint32_t a)
+{
+	return (int32_t) sh_sin_table[((a >> 9) + 0x2000) & 0x7FFF] * 4;
+}
+#else
 #include <math.h>
 int32_t sh_trig_sin(uint32_t a)
 {
@@ -336,6 +347,7 @@ int32_t sh_trig_cos(uint32_t a)
 {
 	return sh_trig_sin(a + 0x400000);
 }
+#endif
 
 // Play a whole Classic game through the mode task: build-up, then pick
 // every removal pair with the cursor teleported onto the tiles, then the
