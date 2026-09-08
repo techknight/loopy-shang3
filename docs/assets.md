@@ -30,17 +30,20 @@ below.
    and background margins are re-laid out. Per-screen decisions are logged
    here as they are made:
    - **The Classic board** (2026-09-08): the original's origin is x = 0x26
-     and the widest layouts use all 32 half-columns = 256 px, so the board
-     is shown with its origin at x = 6 (the 320 px screen cropped 32 px
-     from the left) and the rightmost tiles' 3D right-edge pieces of such
-     layouts fall off the right edge by up to 6 px. The HUD boxes the
-     original keeps in the side margins (HELP/BACK at the bottom corners,
-     P1/TOP at the top) are re-laid out over the top and bottom rows
-     (docs/gfx_engine.md's game catalogue) -- to be placed when the HUD
-     lands. Height: the original runs 320 x 240 (TVMD
-   0x8010, docs/disasm.md); the Loopy has a 240-line mode (VDP MODE bit
-   1), so the port keeps all 240 lines rather than cropping to 224 --
-   to be confirmed on hardware (M8).
+     and the widest layouts use all 32 half-columns = 256 px of faces
+     (x 30..294), so the 320 px screen is shown from x = 34 (CROP_X in
+     `platform/lp_scene_classic.c`): the board's origin lands at x = 4 and
+     such layouts lose 4 px of face at each side, plus the rightmost
+     tiles' 3D edges and shadows. The count text moves with the screen.
+     The HUD boxes the original keeps in the side margins (HELP/BACK at
+     the bottom corners, P1/TOP at the top) are re-laid out over the top
+     and bottom rows (docs/gfx_engine.md's game catalogue) -- to be placed
+     when the HUD lands.
+   - **Height**: the original runs 320 x 240 (TVMD 0x8010,
+     docs/disasm.md) and the Loopy's VDP has a 240-line mode (MODE bit 1,
+     `VIDEO_HEIGHT_240P`), so the port shows all 240 lines (`VRES=240`,
+     the default; `VRES=224` restores the reference layout's 224). Seen
+     under LoopyMSE 2026-09-08; hardware in M8.
 2. **Players**: one controller port. The disassembly (docs/rules.md)
    shows every two-player mode is simultaneous -- both player blocks are
    polled in the same frame, two cursors on one shared board (Qingdao

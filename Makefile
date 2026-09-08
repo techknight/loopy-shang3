@@ -99,6 +99,12 @@ TRACE ?= 0
 ifeq ($(TRACE),1)
 CFLAGS += -DLP_TRACE_BOOT
 endif
+# VRES=240|224: visible lines. The original is 320x240 and the Loopy's VDP
+# has a 240-line mode (MODE bit 1), so 240 is the default; 224 restores the
+# reference's layout for a display that cannot show it.
+VRES ?= 240
+CFLAGS += -DLP_VRES=$(VRES)
+
 # PROFILE=1: on-screen frame-time breakdown (docs/perf.md).
 PROFILE ?= 0
 ifeq ($(PROFILE),1)
@@ -137,7 +143,7 @@ endif
 # a sentinel every object depends on; its mtime bumps only when the set
 # changes. (Pattern from LoopyDOOM.)
 .DEFAULT_GOAL := all
-FLAGSIG := HFIT=$(HFIT) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
+FLAGSIG := HFIT=$(HFIT) VRES=$(VRES) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
 .PHONY: force
 force:
 $(OBJDIR)/.flags: force

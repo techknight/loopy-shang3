@@ -213,8 +213,8 @@ uint8_t LP_Entropy(void)
 //
 // BM_MODE_8BPP_SHARED presents bitmap VRAM as one 256-wide canvas with a
 // fixed stride, so the framebuffer is full-width even though the playfield
-// only occupies the middle 128 px. Two 224-row pages live at canvas y 0 and
-// y 224; the flip is a single BM_SCROLLY store inside blanking (the VDP
+// only occupies the middle 128 px. Two LP_FB_H-row pages live at canvas y 0
+// and y LP_FB_H; the flip is a single BM_SCROLLY store inside blanking (the VDP
 // re-reads it every scanline, nothing latches). All per loopy-shamus.
 
 // Longword-aligned so the clear can copy 32 bits at a time; see
@@ -1413,7 +1413,7 @@ void LP_VideoInit(void)
 	// Scan both device types: the input backend auto-detects which is
 	// attached (XN-110 mouse or pad) from the presence bit.
 	bios_vdpMode(CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
-	             VIDEO_HEIGHT_224P);
+	             LP_FB_H == 240 ? VIDEO_HEIGHT_240P : VIDEO_HEIGHT_224P);
 
 	// Every register written explicitly rather than inherited from whatever
 	// the BIOS left behind; inheriting renders on one machine and not on

@@ -187,7 +187,12 @@ uint8_t LP_Entropy(void);
 // through.
 
 #define LP_FB_W 256
-#define LP_FB_H 224
+// The Loopy shows 224 or 240 lines (VDP MODE bit 1); the original runs
+// 320x240, so the port keeps 240 unless VRES=224 (Makefile) says otherwise.
+#ifndef LP_VRES
+#define LP_VRES 240
+#endif
+#define LP_FB_H LP_VRES
 
 // Whole-frame compose surface. Draw between LP_FbClear() and
 // LP_VideoPresent().
