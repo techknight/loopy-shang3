@@ -105,3 +105,8 @@ c678116022e698ecc1c5737eb3c9bd2dcafa27a2  game.tiles.paia3
 cf0efbf1767d155fb3554a404c24b7f6c4fb528e  layout.sh_layout_classic
 01c063faabfa27a3a4ece8892b5bfa806e67c2c2  layout.sh_layout_greatwall
 817ff57c37d555d5559d6169e083ada2a7cb13a5  layout.sh_layout_qingdao
+819369868cc6b3f0c67a9bdd5f6f291d098a67e6  map.cells
+bcc4e7ebd87c2a7dee260455df74565adc1c717e  map.map
+01a30f0fe4e86b8191d0f7892c5ac88ee414e964  map.pal
+e7cf240071fbe2429c83f4e353e11cd0609591b9  map.pn
+d34faecdcb723e47a606a62ddb76682b4372f916  map.sprites

@@ -119,6 +119,17 @@ below.
    display through the bitmap scroll register, as RBG0's scroll did).
    The port stops on the black frame where the map screen would load.
 
+10. **The map screen** (2026-09-09, docs/map.md): the original's view is
+    320 wide with the frame's ornament 16 px deep at each side. The port
+    shows the middle 256 columns of that view (the map's edges under and
+    beside the frame are lost) and drops the frame's cell columns 2..5
+    and 34..37 so the ornament stays at the screen's edges and the
+    plaques stay centred. The title row STAGE n PASSWORD code (x 23..296)
+    cannot fit: STAGE n keeps its place, PASSWORD and the code move to a
+    second row 20 px lower at the left. The back screen's green behind
+    the frame is a colour read from the BizHawk shot, not from the setup
+    tables (open).
+
 ## Additions (not in the original)
 
 - Loopy XN-110 mouse support, standing in for the Saturn mouse the game
@@ -140,6 +151,19 @@ Nothing yet: M0 is the bring-up ROM.
   restart is read from the code (the registration parks nothing and the
   Eve work is zeroed), not seen under BizHawk: reaching a no-moves stop
   in the original is not scripted yet.
+- **The map's frame rate** (M8): a whole-screen frame (the 256x208
+  window copied, the ring, the sprites, 30 band DMAs to VRAM) costs
+  40-60 ms under LoopyMSE (a DMA there runs at about 0.3 us a byte; the
+  console's bench in lp_video.c says 0.135), so the pan shows at some
+  15 frames a second. The scene runs its logic at 60 Hz by the
+  millisecond clock, so the pan's duration and positions are the
+  original's; only the display lags. The fix is the VDP's bitmap scroll
+  (BM_SCROLLX with a ring of columns) and a second layer for the frame,
+  which the compositor does not offer yet.
+- **The other modes' map** (M5): which of CG_MAP's four palettes and
+  three frames Greatwall and Beijing load is unverified (Classic seen);
+  the map's Message strip and the stage select need the free mode's
+  re-entry (docs/map.md).
 - **After the game over** (M4): the sequence (docs/game_over.md) ends
   at frame 330 where `sub_06033270` would load the ranking's name entry
   (CG_RANK) or the title; the port stays on the frame.

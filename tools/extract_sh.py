@@ -45,6 +45,7 @@ from saturn_disc import Disc, DiscError, KNOWN  # noqa: E402
 import sh_gfx  # noqa: E402
 import sh_layouts  # noqa: E402
 import sh_lz  # noqa: E402
+import sh_map  # noqa: E402
 import sh_pal  # noqa: E402
 import sh_sprites  # noqa: E402
 
@@ -305,6 +306,11 @@ def main(argv):
         gblobs.append(('sh_blob_game_cells', len(cells_blob), sh_lz.compress(cells_blob), 'game_cells.lz'))
         for i, b in enumerate(banner_blobs, 1):
             gblobs.append((f'sh_blob_banner{i:02d}', len(b), sh_lz.compress(b), f'banner{i:02d}.lz'))
+    # --- the map scene (tools/sh_map.py, docs/map.md) ---------------------------------
+    map_m = sh_map.extract(store)
+    golden.update(sh_map.golden_entries(map_m, sha))
+    if emit:
+        gblobs += sh_map.blobs(map_m)
 
     # --- layouts (docs/layouts.md): the program's own tables, verbatim ---------------
     prog = disc.program()
@@ -662,6 +668,8 @@ def main(argv):
           '#endif']
     with open(os.path.join(GEN, 'sh_game.h'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write('\n'.join(g) + '\n')
+    with open(os.path.join(GEN, 'sh_map.h'), 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write(STAMP + '#include <stdint.h>\n#include "lp_lz.h"\n#include "sh_assets.h"\n' + sh_map.header(map_m, lz))
     total = sum(len(p) for _, _, p, _ in blobs + gblobs)
     print(f'extract_sh: {len(blobs) + len(gblobs)} blobs, {total} bytes packed, into {os.path.relpath(GEN, REPO)}')
     return 0

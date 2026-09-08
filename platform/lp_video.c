@@ -1171,14 +1171,53 @@ LP_RAMFUNC void LP_FbCopy2D(uint8_t *d, const uint8_t *s, unsigned w,
 
 	if (w == 0 || h == 0)
 		return;
-	if ((((unsigned long) d ^ (unsigned long) s) & 3ul) || w < 8) {
-		// Source and destination disagree mod 4 (they never do in
-		// the port), or too narrow to bother: bytes.
+	if (w < 8) {
 		while (h--) {
 			unsigned i;
 
 			for (i = 0; i < w; ++i)
 				d[i] = s[i];
+			d += dstep;
+			s += sstep;
+		}
+		return;
+	}
+	if (((unsigned long) d ^ (unsigned long) s) & 3ul) {
+		// Source and destination disagree mod 4 (a scrolled map window,
+		// lp_scene_map.c): longwords read from the source's aligned
+		// grid and shifted into place, a byte loop being four times
+		// the cost on the SH-1 (no unaligned loads).
+		while (h--) {
+			uint8_t *dd = d;
+			const uint8_t *ss = s;
+			unsigned n = w, i;
+			unsigned head = (unsigned) ((4ul - ((unsigned long) dd & 3ul)) & 3ul);
+
+			for (i = 0; i < head && i < n; ++i)
+				dd[i] = ss[i];
+			dd += head;
+			ss += head;
+			n -= head;
+			{
+				unsigned k = (unsigned) ((unsigned long) ss & 3ul);   // 1..3: the source's offset
+				const uint32_t *sw = (const uint32_t *) (const void *) (ss - k);
+				uint32_t *dw = (uint32_t *) (void *) dd;
+				unsigned words = n >> 2;
+				unsigned sh = k * 8, rsh = 32 - sh;
+				uint32_t a = sw[0];
+
+				for (i = 0; i < words; ++i) {
+					uint32_t b = sw[i + 1];
+
+					dw[i] = (a << sh) | (b >> rsh);
+					a = b;
+				}
+				dd += words * 4;
+				ss += words * 4;
+				n -= words * 4;
+			}
+			for (i = 0; i < n; ++i)
+				dd[i] = ss[i];
 			d += dstep;
 			s += sstep;
 		}

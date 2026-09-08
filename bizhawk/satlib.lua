@@ -94,6 +94,11 @@ function sat.read32(addr)
 	return memory.read_u32_be(o, d)
 end
 
+function sat.write16(addr, v)
+	local d, o = locate(addr)
+	memory.write_u16_be(o, v, d)
+end
+
 -- Byte by byte: read_bytes_as_array came back all zeros for a range
 -- read_u32_be showed populated (2026-09-08), so it is not trusted.
 function sat.readbytes(addr, n)
