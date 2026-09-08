@@ -310,6 +310,11 @@ flag `sub_06032DA0` gives a left/right stage select.
   (styles 1-2) at registration. Greatwall with style 2 flips the sprite
   (CMDCTRL 0x30, offsets mirrored); style 2 also registers
   PaiDelEffectSub (0x06037E88) at its 16th frame -- both open.
+  Verified frame by frame (`bizhawk/match_probe.lua`, 2026-09-08): the
+  matching press registers at frame P, both tiles stay drawn with the
+  selection tint through P+1..P+11, the burst's first frame shows at
+  P+12 and its entries last 2, 4, 4, 4, ... frames -- the port's Animate
+  (12 death counts, then the removal and SH_EV_DELFX) does the same.
 
 
 - LeftPai (0x06035948, free mode only; API `sub_060359DC(op, v)`: 0 get
