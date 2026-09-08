@@ -76,7 +76,7 @@ expected here or in `loc_0602767A`).
 
 ## Open
 
-- `sub_0602123C`, `loc_0602767A`/`sub_06027688`, `sub_060218E8`,
+- `loc_0602767A`/`sub_06027688`, `sub_060218E8`,
   `sub_0602882C`, `sub_060271F8`, `sub_06027178`: which of them publishes
   the VDP2 shadow register table (0x060A27C4/0x060A27C8) and the CRAM
   palette, and in what order. Needed for the port's present step.
