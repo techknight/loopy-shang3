@@ -148,6 +148,180 @@ static void BoardTest(void)
 	CHECK(sh_board_status(&b) == 0);
 }
 
+// Compare the port's deal with a face grid dumped from the original
+// (bizhawk/board_dump.lua): the original seeds 0 at boot and every draw
+// since is deterministic, so some number N of draws precedes the deal.
+// Try N = 0.. until the dealt grid matches; report N. Verification only.
+#ifdef SH_HAVE_LAYOUTS
+#include "sh_layouts.h"
+static int DealCompare(int layout_index, const char *grid_path, unsigned option)
+{
+	static sh_board_t b;
+	static uint8_t want[SH_GRID_CELLS];
+	FILE *f = fopen(grid_path, "rb");
+	sh_rng_t base;
+	unsigned n, k;
+
+	if (!f || fread(want, 1, sizeof want, f) != sizeof want) {
+		printf("cannot read %s\n", grid_path);
+		return 1;
+	}
+	fclose(f);
+	if (layout_index < 0 || layout_index >= SH_CLASSIC_LAYOUTS) {
+		printf("layout %d out of range\n", layout_index);
+		return 1;
+	}
+	sh_rng_seed(&base, 0);
+	for (n = 0; n < 200000; ++n) {
+		sh_rng_t r = base;
+
+		sh_board_deal(&b, sh_layout_classic[layout_index], &r, option);
+		if (memcmp(b.facegrid, want, sizeof want) == 0) {
+			printf("deal matches the original after %u draws (option %u); "
+			       "RNG index after the deal %u\n", n, option, r.i);
+			return 0;
+		}
+		(void) sh_rng_next(&base);
+	}
+	k = 0;
+	for (n = 0; n < SH_GRID_CELLS; ++n)
+		k += want[n] != 0;
+	printf("no N under 200000 reproduces the grid (%u faces in the dump)\n", k);
+	return 1;
+}
+
+// Deal from a dumped pre-deal RNG state (bizhawk/board_dump.lua's
+// board_rng_pre.bin: the state at the end of the frame before the Classic
+// record appeared) and compare with the dumped grid, trying a few extra
+// draws for anything drawn earlier in the deal's frame.
+static void LoadRngDump(sh_rng_t *r, const uint8_t *d)
+{
+	unsigned k;
+
+	r->i = (uint16_t) ((d[0] << 8) | d[1]);
+	for (k = 0; k < 56; ++k)
+		r->x[k] = ((uint32_t) d[2 + k * 4] << 24) | ((uint32_t) d[3 + k * 4] << 16) |
+		          ((uint32_t) d[4 + k * 4] << 8) | d[5 + k * 4];
+}
+
+static int DealFromState(int layout_index, const char *grid_path, const char *rng_path,
+                         unsigned option)
+{
+	static sh_board_t b;
+	static uint8_t want[SH_GRID_CELLS];
+	uint8_t d[2 + 56 * 4];
+	FILE *f;
+	sh_rng_t base;
+	unsigned n, k;
+
+	f = fopen(grid_path, "rb");
+	if (!f || fread(want, 1, sizeof want, f) != sizeof want)
+		return 1;
+	fclose(f);
+	f = fopen(rng_path, "rb");
+	if (!f || fread(d, 1, sizeof d, f) != sizeof d)
+		return 1;
+	fclose(f);
+	LoadRngDump(&base, d);
+	for (n = 0; n < 16; ++n) {
+		sh_rng_t r = base;
+		unsigned same = 0;
+
+		sh_board_deal(&b, sh_layout_classic[layout_index], &r, option);
+		for (k = 0; k < SH_GRID_CELLS; ++k)
+			same += want[k] && want[k] == b.facegrid[k];
+		printf("offset %u draws: %u of 144 cells identical\n", n, same);
+		if (same == 144) {
+			printf("deal matches the original from the dumped state (+%u draws, option %u)\n",
+			       n, option);
+			return 0;
+		}
+		(void) sh_rng_next(&base);
+	}
+	return 1;
+}
+
+// The same search keyed on the RNG table dumped with the grid: finds the
+// draw count even when the grid differs, then shows how it differs.
+static int DealDiff(int layout_index, const char *grid_path, const char *rng_path,
+                    unsigned option)
+{
+	static sh_board_t b;
+	static uint8_t want[SH_GRID_CELLS];
+	uint8_t d[2 + 56 * 4];
+	uint32_t wx[56];
+	FILE *f;
+	sh_rng_t base;
+	unsigned n, k, same = 0, both = 0, kind_same = 0, pos_only = 0;
+
+	f = fopen(grid_path, "rb");
+	if (!f || fread(want, 1, sizeof want, f) != sizeof want)
+		return 1;
+	fclose(f);
+	f = fopen(rng_path, "rb");
+	if (!f || fread(d, 1, sizeof d, f) != sizeof d)
+		return 1;
+	fclose(f);
+	for (k = 0; k < 56; ++k)
+		wx[k] = ((uint32_t) d[2 + k * 4] << 24) | ((uint32_t) d[3 + k * 4] << 16) |
+		        ((uint32_t) d[4 + k * 4] << 8) | d[5 + k * 4];
+	sh_rng_seed(&base, 0);
+	for (n = 0; n < 200000; ++n) {
+		sh_rng_t r = base;
+
+		sh_board_deal(&b, sh_layout_classic[layout_index], &r, option);
+		if (memcmp(&r.x[1], &wx[1], 55 * 4) == 0)
+			break;
+		(void) sh_rng_next(&base);
+	}
+	if (n == 200000) {
+		printf("no N reproduces the RNG table after the deal\n");
+		return 1;
+	}
+	printf("RNG table matches after %u draws before the deal (option %u)\n", n, option);
+	for (k = 0; k < SH_GRID_CELLS; ++k) {
+		if (want[k] && b.facegrid[k]) {
+			++both;
+			if (want[k] == b.facegrid[k])
+				++same;
+			if (sh_kind(want[k]) == sh_kind(b.facegrid[k]))
+				++kind_same;
+		} else if (want[k] || b.facegrid[k]) {
+			++pos_only;
+		}
+	}
+	printf("cells occupied in both %u, identical face %u, same kind %u, "
+	       "occupied in one only %u\n", both, same, kind_same, pos_only);
+	for (k = 0; k < 8; ++k)
+		printf("pair %u: original faces %u %u  port %u %u\n", k,
+		       want[b.pairs[2 * k]], want[b.pairs[2 * k + 1]],
+		       b.facegrid[b.pairs[2 * k]], b.facegrid[b.pairs[2 * k + 1]]);
+	return 0;
+}
+#endif
+
+#ifdef SH_HAVE_LAYOUTS
+// The verified deal as a golden: layout 29 (the free mode's first board),
+// seed 0 advanced 376 draws, shuffle option 2 -- the state the original
+// was in when it dealt the free mode's board under BizHawk (2026-09-08),
+// reproduced cell for cell. A hash of the dealt grid, no disc bytes.
+static void DealGolden(FILE *out)
+{
+	static sh_board_t b;
+	sh_rng_t r;
+	unsigned n;
+
+	sh_rng_seed(&r, 0);
+	for (n = 0; n < 376; ++n)
+		(void) sh_rng_next(&r);
+	sh_board_deal(&b, sh_layout_classic[29], &r, 2);
+	fprintf(out, "%08X  deal.layout29.seed0+376.opt2\n",
+	        (unsigned) Fnv(b.facegrid, sizeof b.facegrid));
+	fprintf(out, "%08X  deal.layout29.seed0+376.opt2.pairs\n",
+	        (unsigned) Fnv((const uint8_t *) b.pairs, sizeof b.pairs));
+}
+#endif
+
 static void SelfTest(void)
 {
 	sh_rng_t r;
@@ -170,10 +344,21 @@ int main(int argc, char **argv)
 {
 	if (argc >= 2 && strcmp(argv[1], "golden") == 0) {
 		RngGolden(stdout);
+#ifdef SH_HAVE_LAYOUTS
+		DealGolden(stdout);
+#endif
 		return 0;
 	}
 	if (argc >= 3 && strcmp(argv[1], "rngcheck") == 0)
 		return RngCompare(argv[2]);
+#ifdef SH_HAVE_LAYOUTS
+	if (argc >= 4 && strcmp(argv[1], "dealcheck") == 0)
+		return DealCompare(atoi(argv[2]), argv[3], argc >= 5 ? (unsigned) atoi(argv[4]) : 1u);
+	if (argc >= 5 && strcmp(argv[1], "dealfrom") == 0)
+		return DealFromState(atoi(argv[2]), argv[3], argv[4], argc >= 6 ? (unsigned) atoi(argv[5]) : 1u);
+	if (argc >= 5 && strcmp(argv[1], "dealdiff") == 0)
+		return DealDiff(atoi(argv[2]), argv[3], argv[4], argc >= 6 ? (unsigned) atoi(argv[5]) : 1u);
+#endif
 	if (argc >= 2 && strcmp(argv[1], "selftest") == 0) {
 		SelfTest();
 		if (failures) {

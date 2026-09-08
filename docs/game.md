@@ -184,6 +184,27 @@ raising +0x9AF5. `sub_0603F8D4` then recomputes the visibility bits
 (`sub_0603FF8C`) and draws every tile of the list at +0x3978 whose cell is
 occupied, with the 3D edges chosen by the bits (`sub_0603F962`).
 
+### Verified against the original (2026-09-08)
+
+`bizhawk/board_dump.lua` drives the disc into the free mode (Start on the
+title, Start on menu item 0) and dumps the Classic record's face grid, pair
+list, face list and RNG state. The port's `sh_board_deal` (src/board.c)
+reproduces that board cell for cell from seed 0 advanced 376 draws with
+shuffle option 2: the deal's first attempt dead-ends after 71 pairs (142
+draws), the restart at draw 518 succeeds (draws 518..661), the face list
+takes draws 662..911 (100 quad swaps, 50 pair swaps: 0x060A0D95 = 2 in the
+free mode), and the RNG index ends at 27 as dumped (`shhost dealcheck 29
+board_facegrid.bin 2`; `test/golden/rng.txt` pins the grid's hash).
+
+Two things the measurement showed that the code does not say: the deal's
+394 draws land 4-8 per BizHawk frame over some 40 frames while the main
+loop keeps running (the record appears at frame 4745, the pair list is
+final at 4765, the face grid at 4785) -- the free-list scans are slow and
+the call does not block the frame loop, which points at the slave SH-2
+running it (inferred; the Classic body 0x0603EE34 is to be read for the
+hand-off). And the attract demo's Classic board is NOT dealt this way (4
+draws in its frame): it is a canned board (to read: DemoMain 0x0602D5A8).
+
 ## The other modes' work areas (details in their sections of `docs/rules.md`)
 
 - **Greatwall** (0x63B4, `sub_06041AD0`): same header (+0x40..+0x5A); grid

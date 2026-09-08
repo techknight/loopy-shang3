@@ -1,4 +1,7 @@
-# FNV-1a of the RNG after sh_rng_seed(0) and of its first 10,000 draws:
-# numbers computed by src/rng.c, no disc bytes. `shhost golden` regenerates.
+# FNV-1a of the RNG after sh_rng_seed(0), its first 10,000 draws, and the free
+# mode board dealt from seed 0 + 376 draws (verified against the original under
+# BizHawk, docs/game.md). Numbers computed by src/, no disc bytes. shhost golden.
 A91D9775  rng.seed0.table
 0B456E4C  rng.seed0.draws10000
+7B0C8967  deal.layout29.seed0+376.opt2
+6A4FA639  deal.layout29.seed0+376.opt2.pairs

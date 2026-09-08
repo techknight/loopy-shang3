@@ -135,13 +135,15 @@ def main(argv):
     for name, dims, vals, ctype in tabs:
         golden[f'layout.{name}'] = hashlib.sha1(bytes(b for v in vals for b in (v.to_bytes(4, "big") if ctype == "uint32_t" else bytes([v])))).hexdigest()
         lay.append(f'static const {ctype} {name}{dims} = {{')
+        per_entry = int(dims.split('][')[1].rstrip(']'))
         per_line = 8 if ctype == 'uint32_t' else 16
-        line = []
-        for i, v in enumerate(vals):
-            line.append(f'0x{v:08X}' if ctype == 'uint32_t' else f'0x{v:02X}')
-            if len(line) == per_line or i == len(vals) - 1:
-                lay.append('	' + ', '.join(line) + ',')
-                line = []
+        for e in range(len(vals) // per_entry):
+            lay.append('	{')
+            chunk = vals[e * per_entry:(e + 1) * per_entry]
+            for j in range(0, per_entry, per_line):
+                part = chunk[j:j + per_line]
+                lay.append('		' + ', '.join(f'0x{v:08X}' if ctype == 'uint32_t' else f'0x{v:02X}' for v in part) + ',')
+            lay.append('	},')
         lay.append('};')
         lay.append('')
     lay.append('#endif')

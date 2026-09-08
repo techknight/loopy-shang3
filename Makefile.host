@@ -22,6 +22,11 @@ CFLAGS  = -O1 -g -std=c99
 CFLAGS += -Wall -Wextra -Wshadow -Wconversion -Wno-sign-conversion
 CFLAGS += -Isrc -Ihost
 CFLAGS += -DSH_HOST
+# The generated tables, when `make gen` has run: verification commands
+# (dealcheck) need the layouts; the selftest does not.
+ifneq ($(wildcard src/sh_gen/sh_layouts.h),)
+CFLAGS += -Isrc/sh_gen -DSH_HAVE_LAYOUTS
+endif
 
 SAN ?= 1
 ifeq ($(SAN),1)
