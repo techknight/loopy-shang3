@@ -19,6 +19,10 @@ else
 fi
 [ -z "$files" ] && exit 0
 
+# The stamp, assembled at run time so this file does not carry it.
+stamp="DO NOT"
+stamp="$stamp COMMIT:"
+
 bad=0
 while IFS= read -r f; do
     [ -f "$f" ] || continue
@@ -29,7 +33,7 @@ while IFS= read -r f; do
         *.png)
             echo "refused: $f (screenshots live in docs/img/ only)"; bad=1;;
     esac
-    if grep -q 'DO NOT COMMIT' "$f" 2>/dev/null; then
+    if grep -q "$stamp" "$f" 2>/dev/null; then
         echo "refused: $f (carries the generated-file stamp)"; bad=1
     fi
 done <<< "$files"
