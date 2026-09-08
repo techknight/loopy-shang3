@@ -14,8 +14,10 @@ trace reached but no document cites is the work queue.
   Initial stack pointer 0x06100000 (top of high work RAM).
 - Not SGL, not SBL: a Sunsoft in-house engine that writes VDP1, VDP2, SMPC,
   SCU and the CD block directly. VDP2 registers are staged in a shadow
-  table at 0x060A27C4 and published from there. TVMD = 0x8000: 320x224,
-  non-interlaced.
+  table at 0x060A27C8 and published from there (`docs/present.md`). TVMD:
+  the survey read 0x8000 (224 lines) at 0x0609652E, the present reader
+  0x8010 (240 lines) in the shadow -- to settle by reading the shadow
+  under BizHawk.
 - IP header peripherals `JAMT`: pad, analog, **mouse**, multitap.
 
 ## Boot (0x06010000)

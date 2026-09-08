@@ -15,9 +15,10 @@ master vector table (the tracer's "vector installs"):
 | 0x41 V-blank-OUT | `sub_060217E2` | 0x06021648 |
 | 0x47 system manager (SMPC) | `sub_060ACB1A` (library segment) | 0x060AC752, 0x060AC896 |
 
-The SMPC handler and the INTBACK state machine (`sub_060AA460`, states
-0-3 over 0x060AA4xx) belong to the library segment after .bss; they are
-Sega's SMPC/peripheral system library, driven from V-blank-IN.
+The SMPC handler belongs to the library segment after .bss (Sega's SMPC
+library). `sub_060AA460`, called from V-blank-IN, is NOT the SMPC poll: it
+is the SPR/SCL library's V-blank-IN routine that publishes the VDP2
+register shadow (`docs/present.md`).
 
 ## The flags
 
@@ -58,12 +59,13 @@ wait.
 
 V-blank-IN (`sub_06021716`): sets 0x060A0EC9; in run mode (0x0609E59C
 == 0) counts 0x0609E560, and if the previous frame's drawing has
-finished (0x060A2518 == 0) counts 0x0609E564, runs the SMPC poll
-`sub_060AA460`, and unless 0x0609E59B is set jumps to `loc_0602767A`
+finished (0x060A2518 == 0) counts 0x0609E564, publishes the VDP2
+registers (`sub_060AA460`, docs/present.md), and unless 0x0609E59B is set jumps to `loc_0602767A`
 (two calls of `sub_06027688` over 0x0609ECE0 and 0x0609ECFC: a per-frame
 scroll/offset stepper -- inferred, to read). If the drawing is still in
 flight, and the game is not paused, it runs `sub_060218E8` when 0x0609E590
-is set, the SMPC poll, and `sub_0602882C` before the same tail.
+is set, the register publish, and `sub_0602882C` (the 4 KB CRAM copy)
+before the same tail.
 
 V-blank-OUT (`sub_060217E2`): sets 0x060A0ECA; in run mode reads VDP1
 EDSR (0x25D00010): bit 1 set = drawing ended, so it counts 0x0609E56C,
@@ -76,10 +78,6 @@ tops up the eight ADPCM streams in sound RAM (`docs/audio_engine.md`).
 
 ## Open
 
-- `loc_0602767A`/`sub_06027688`, `sub_060218E8`,
-  `sub_0602882C`, `sub_060271F8`, `sub_06027178`: which of them publishes
-  the VDP2 shadow register table (0x060A27C4/0x060A27C8) and the CRAM
-  palette, and in what order. Needed for the port's present step.
+- `sub_060271F8`, `sub_06027178` (frame begin) -- to read. The present
+  itself is in `docs/present.md`.
 - What sets 0x0609E580 / 0x0609E58A / 0x0609E590 / 0x0609E59B.
-- `sub_0602623A` (1506 bytes): the VDP1 command-list flush -- sort order
-  and the frame-buffer swap (FBCR/PTMR).
