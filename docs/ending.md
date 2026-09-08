@@ -28,8 +28,12 @@ itself through three descriptors:
 | 0x06071DD4 | the credits: 191 4bpp cells at +0x296C0 (expanded to 8bpp by `sub_06026C42`), 61 line blocks at +0x2C164 (definitions 0x06071984, 296x16 or 288x16: 37 or 36 columns by 2 rows of u32 names), palette +0x30AB4 (16 colours) | NBG2 from t 660 |
 
 Priorities: NBG3 7, NBG2 0 (then 6), sprites 0 (then 5), NBG0 4?, NBG1 3,
-RBG0 2. 0x060A0EB0 ^= 0x1000000 at registration (an RBG0 parameter,
-not traced).
+RBG0 2. 0x060A0EB0 ^= 0x1000000 at registration: the word is NBG3's y in
+the scroll triples 0x060A0E88.. (NBG0, NBG1, NBG2, NBG3, RBG0, 12 bytes
+each, published by `sub_060218E8`), so the monitor layer scrolls by 256
+lines onto the empty half of its 512-line map -- whatever the game left
+on it stays hidden. The debug monitor's key toggles the same word
+(0x060297B0). Nothing for the port, which draws no monitor cells here.
 
 ## 2. EndMain_reg `sub_06030A84` (work 0x20, pool E52C)
 
@@ -116,7 +120,7 @@ the doors fully open at about +4565, the exit at +6207, the ranking at
 
 ## Open
 
-- 0x060A0EB0's toggled bit and the exact `sub_06027844` /
+- The exact `sub_06027844` /
   `AutoColRamOffsetSet` arguments (the -10 and the 120 frames are read
   from the register setup and the ramp's count; the from/to values are
   inferred from the picture brightening).

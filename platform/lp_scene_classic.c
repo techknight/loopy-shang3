@@ -1983,16 +1983,39 @@ static void BlitDefDither(const sh_def_t *d, int x, int y, int ratio)
 	BlitDither(bonus_pix + d->off, d->w, d->h, x + d->hx, y + d->hy, ratio);
 }
 
-// The monitor layer's dark cells (the boards' backdrop, PanelLutBuild)
-// over a rectangle of the composed image.
-static void PanelRect(int x0, int y0, int w, int h)
+// The monitor layer's dark cells over a rectangle of the composed image:
+// the blank cell (the boards' backdrop, PanelLutBuild: a dark-blue half
+// blend) or char 3 (the bonus totals' panel: a half blend with black,
+// measured on the select screen, docs/select.md).
+static uint8_t black_lut[256];
+static unsigned black_lut_gen = ~0u;
+
+static void BlackLutBuild(void)
+{
+	unsigned i, j;
+
+	black_lut[0] = 0;
+	for (i = 1; i < 256; ++i) {
+		int r = ((cur_pal[i] >> 10) & 31) / 2, g = ((cur_pal[i] >> 5) & 31) / 2, b = (cur_pal[i] & 31) / 2;
+		unsigned best = 0, bestd = ~0u;
+
+		for (j = 1; j < 256; ++j) {
+			int dr = ((cur_pal[j] >> 10) & 31) - r, dg = ((cur_pal[j] >> 5) & 31) - g, db = (cur_pal[j] & 31) - b;
+			unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
+
+			if (d < bestd) {
+				bestd = d;
+				best = j;
+			}
+		}
+		black_lut[i] = (uint8_t) best;
+	}
+}
+
+static void PanelRectLut(int x0, int y0, int w, int h, const uint8_t *lut)
 {
 	int r;
 
-	if (panel_lut_gen != pal_gen) {
-		PanelLutBuild();
-		panel_lut_gen = pal_gen;
-	}
 	for (r = 0; r < h; ++r) {
 		int y = y0 + r;
 
@@ -2002,9 +2025,27 @@ static void PanelRect(int x0, int y0, int w, int h)
 			if (xa < clip_x0) xa = clip_x0;
 			if (xb > clip_x1) xb = clip_x1;
 			for (x = xa; x < xb; ++x)
-				board_img[y * LP_FB_W + x] = panel_lut[board_img[y * LP_FB_W + x]];
+				board_img[y * LP_FB_W + x] = lut[board_img[y * LP_FB_W + x]];
 		}
 	}
+}
+
+static void PanelRect(int x0, int y0, int w, int h)
+{
+	if (panel_lut_gen != pal_gen) {
+		PanelLutBuild();
+		panel_lut_gen = pal_gen;
+	}
+	PanelRectLut(x0, y0, w, h, panel_lut);
+}
+
+static void PanelRectBlack(int x0, int y0, int w, int h)
+{
+	if (black_lut_gen != pal_gen) {
+		BlackLutBuild();
+		black_lut_gen = pal_gen;
+	}
+	PanelRectLut(x0, y0, w, h, black_lut);
 }
 
 // sub_06028886(n, v, buf): n characters, right-aligned, space-padded.
@@ -2049,7 +2090,7 @@ static void TotalsCompose(void)
 	char buf[8];
 
 	// BonusEnd_reg: rows 9..23 from column 3 of the monitor layer, 34 cells
-	PanelRect(24 - CROP_X, 72, 34 * 8, 15 * 8);
+	PanelRectBlack(24 - CROP_X, 72, 34 * 8, 15 * 8);   // char 3: the half-black blend
 	if (bonus.tot_pre <= 0x32)
 		return;
 	BlitDef(bonus_pix, &sh_bonus_def[20], 72 - CROP_X, 84);     // PLAYER

@@ -207,9 +207,6 @@ below.
 
 ## Debt register
 
-- **The ending's rotation parameter** (M5, docs/ending.md): EndMain
-  toggles a bit of 0x060A0EB0 (an RBG0 parameter) that is not traced;
-  the port draws the last stage's photograph as it was.
 - **The attract's other games** (M5, docs/demo.md): the original's
   demo cycles Classic, Great Wall, Beijing and Qingdao with its count;
   the port's shows Classic every time (the count still picks the tile
@@ -217,9 +214,6 @@ below.
 - **The other games in the select** (M5, docs/select.md): SelMain is
   ported, but Great Wall and Beijing are denied at the first pick (SFX
   0x2E) until their modes exist; Golden Tile needs two pads.
-- **The monitor layer's char 3** (M3, docs/select.md): a half blend with
-  black (measured on the select screen), where the port's bonus totals
-  panel (docs/bonus.md) still uses the boards' dark-blue blend.
 - **The bonus title's rainbow** (M7, docs/bonus.md): extract the gouraud
   tables the BonusBoard quads and the face-up card use (VDP1 VRAM, loaded
   with CG_BNS?) and bake them into the sprites at extraction, so the

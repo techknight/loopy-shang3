@@ -192,8 +192,9 @@ colour offsets to -31 over 0x28 frames, the music fade) and the map
   cards' shadows and one column of the leftmost card, MISS moves from
   x = 12 to 2; the colour-calc ramps are dissolves; the gouraud (the
   title's rainbow, the face-up card's player tint) is flat; the title's
-  glow sprites are not drawn; the monitor layer's char 3 panel is the
-  boards' half-blend.
+  glow sprites are not drawn. The totals' char 3 panel is the half blend
+  with black measured on the select screen (docs/select.md), the
+  instruction board's blank cells the boards' dark-blue blend.
 
 ## Open
 
