@@ -430,9 +430,11 @@ static int BuildOne(sh_classic_t *g)
 				Event(g, SH_EV_SE, 0x2D, (int) c);
 			++g->gw_build_count;
 		}
+		// the serpentine: an even row runs right and hands column 31 to the
+		// row above, an odd row runs left and hands column 0 up
 		if ((row & 1) == 0) {
 			if (++col == 32) {
-				col = 0;
+				col = 31;
 				--row;
 			}
 		} else if (--col < 0) {
