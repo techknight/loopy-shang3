@@ -304,11 +304,11 @@ static void MenuDraw(void)
 
 // --- TitleMain ---------------------------------------------------------------------
 
-// The menu's tasks: BanriLogo, ShanLogo, Menu, SunLogo, MenuCur
-// (0x0602B4F6.. and the skip path 0x0602BA34..).
+// The menu's tasks at t1 == 450 (0x0602B4F6..): ShanLogo, Menu, SunLogo,
+// MenuCur -- BanriLogo was registered at 390 and keeps its sequence; the
+// skip path (0x0602BA34..) re-registers all five after EveDelAll.
 static void MenuTasksStart(void)
 {
-	BanriStart();
 	tm.shan_on = 1;
 	tm.menu_on = 1;
 	tm.sun_on = 1;
@@ -452,6 +452,7 @@ static void TitleFrame(const sh_cursor_in_t *in)
 		tm.state = (int8_t) (tm.from == 0 ? 1 : 2);
 		tm.skip = 1;
 		tm.copy1_on = tm.copy3_on = 0;         // EveDelAll(E544)
+		BanriStart();
 		MenuTasksStart();
 		tm.scroll = 0;
 		if (tm.from == 0)

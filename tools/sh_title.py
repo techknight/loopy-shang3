@@ -27,6 +27,7 @@ BITMAP = 0xE480
 BM_W, BM_H = 320, 512
 CROP_X = 32
 OUT_W = 256
+DEF_SHANGHAI = 18           # the one definition the port resamples (the tickers stay 456 / 88 / 160 wide)
 
 
 def _c_array(ctype, name, dims, values, fmt, per_line=12):
@@ -65,8 +66,8 @@ def extract(store):
         lut[i] = cmap[c]
     blob = bytearray()
     sdefs = []
-    for (w, h, hx, hy, bank, b2, off), px in zip(defs, pieces):
-        if w > OUT_W:
+    for i, ((w, h, hx, hy, bank, b2, off), px) in enumerate(zip(defs, pieces)):
+        if i == DEF_SHANGHAI:
             # the SHANGHAI: logo (280 px centred on x 160) scaled to the
             # screen's 256 columns by nearest sampling, its hot spot with
             # it (docs/assets.md 1: a crop cut its letters)

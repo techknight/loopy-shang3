@@ -765,7 +765,7 @@ uint8_t *LP_Fb(void)
 
 static const uint8_t *fb_backdrop;
 static uint16_t fb_scroll_x;
-static uint8_t fb_scroll_y;
+static uint16_t fb_scroll_y;      // the wrapped backdrop's rows exceed 255 (the title's 512)
 static uint16_t fb_rows = LP_FB_H;
 
 void LP_FbBackdrop(const uint8_t *image)
@@ -805,7 +805,7 @@ void LP_FbBackdropAdopt(const uint8_t *image)
 void LP_FbBackdropScroll(unsigned ox, unsigned oy)
 {
 	fb_scroll_x = (uint16_t) (ox % LP_FB_W);
-	fb_scroll_y = (uint8_t) (oy % fb_rows);
+	fb_scroll_y = (uint16_t) (oy % fb_rows);
 	dirty_all = 1;
 	BlitMarkAll();
 }
