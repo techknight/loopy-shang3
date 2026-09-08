@@ -102,3 +102,5 @@
 060ACB1A SmpcIsr
 060AA460 SmpcIntback
 06052504 memcpy_regs
+06024188 RngNext
+060240B4 RngSeed

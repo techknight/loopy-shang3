@@ -44,6 +44,50 @@ trace reached but no document cites is the work queue.
   0x0602907C ...). Read in full in "Main loop" once the Eve scheduler is
   documented.
 
+## Random numbers
+
+Knuth's subtractive generator (the "ran3" of Numerical Recipes): a
+state of 55 longwords at 0x060A0EDC (indices 1..55; 0x060A0EDA is the
+index, u16), seeded by `sub_060240B4(seed)` -- `main` calls it with 0
+at boot -- which scatters `seed - k` terms through the table at
+positions `sub_060522C4()` returns (to read) and then runs the three
+warm-up passes (x[1..24] -= x[32..55]; x[25..55] -= x[1..31]).
+`sub_06024188()` draws one value: with i the index, x[i] -= x[i+31]
+when i < 25 else x[i] -= x[i-24]; i advances and wraps 55 -> 1; the
+result is x[i] & 0xFFFF of the *new* index. Draw sites (Ghidra
+callers): the demo (0x0602D4BC), GameMain's random stage for mode 3
+(`(r * 18) >> 16`, 0x06032494), the deals (0x060396F0, 0x0604026C,
+0x06041730, 0x06042FC4, 0x0604492C, 0x06046724, 0x06049F8C, 0x0604B930,
+0x0604CFA4, 0x0604D288, 0x0604D400). The port's `src/rng.c` is this
+table and these two routines; `test/golden/rng_sha1.txt` pins the
+stream from seed 0 (M2 verification).
+
+## The stage table (0x06066C6C)
+
+28 bytes per stage, in play order; a bonus stage (`CG_BNS.BIN`) follows
+every third picture stage (entries 3, 6, 9, ...):
+
+```
++0x00  u32  descriptor A: the 40x68 8bpp block that opens the file (2,720 bytes)
++0x04  u32  virtual address of the file's CRAM tail (size - 2,560)
++0x08  u32  0
++0x0C  u32  descriptor B: the 320x240 picture (76,800 bytes at file + 0xAA0)
++0x10  u32  virtual address of the 256-colour palette (tail + 0x800)
++0x14  u32  virtual address of the file (CG_ST01 = 0x02900000, the files
+            laid end to end: CG_ST02 = 0x029140A0; CG_BNS = 0x025F0000)
++0x18  char *filename
+```
+
+A descriptor is 64 bytes: `{u32 defs, u32 count << 16, u32 src_vaddr,
+u32 src_size, 0, 0, u32 cram_vaddr, u32 cram_size, 0...}`; each
+definition record is 16 bytes `{u16 w, u16 h, s16 x, s16 y, u16 mode,
+u16, u16, u16}` (stage 0: 40x68 at -20,-68 mode 1; 320x240 at
+-160,-120 mode 0). So the "unknown 2,720-byte prefix" of the stage
+files is a 40x68 sprite (the map screen's thumbnail, inferred) and the
+photograph is defined as one 320x240 sprite; the file's tail is a CRAM
+image (two 16-colour palettes at +32, the 256-colour palette at
++2,048). `docs/gfx_engine.md` reads the definers and the loader.
+
 ## Conventions
 
 - Addresses are the loaded virtual addresses (file offset + 0x06010000).
