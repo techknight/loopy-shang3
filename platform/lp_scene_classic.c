@@ -59,6 +59,7 @@ static int pic_index;  // the picture: the free mode's table entry 0x060A0E61
 // the photograph's palette entries, and the ramp that changes them.
 static lp_colramp_t ramp;
 static int tint_off[3];
+static uint8_t sel_colour;   // the selection outline's entry (debt: the gouraud tint)
 
 static void PhotoPalette(void)
 {
@@ -207,7 +208,7 @@ static void Tile(unsigned c)
 		BlitDef(tiles, &sh_tile_def_a[e], x, y);
 	// The shadow pieces (sh_game_edge, CG_GAME ids drawn with a colour
 	// override) and the selection's gouraud tint are not composed yet:
-	// docs/assets.md debt. A selected tile gets a light outline meanwhile.
+	// docs/assets.md debt. A selected tile gets a white outline meanwhile.
 	if (k->state & SH_ST_SEL) {
 		const sh_def_t *d = &sh_tile_def_a[cell];
 		int bx = x + d->hx, by = y + d->hy, i;
@@ -218,9 +219,9 @@ static void Tile(unsigned c)
 			if (px < clip_x0 || px >= clip_x1)
 				continue;
 			if (by >= clip_y0 && by < clip_y1)
-				board_img[by * LP_FB_W + px] = 1;
+				board_img[by * LP_FB_W + px] = sel_colour;
 			if (by + d->h - 1 >= clip_y0 && by + d->h - 1 < clip_y1)
-				board_img[(by + d->h - 1) * LP_FB_W + px] = 1;
+				board_img[(by + d->h - 1) * LP_FB_W + px] = sel_colour;
 		}
 		for (i = 0; i < d->h; ++i) {
 			int py = by + i;
@@ -228,9 +229,9 @@ static void Tile(unsigned c)
 			if (py < clip_y0 || py >= clip_y1)
 				continue;
 			if (bx >= clip_x0 && bx < clip_x1)
-				board_img[py * LP_FB_W + bx] = 1;
+				board_img[py * LP_FB_W + bx] = sel_colour;
 			if (bx + d->w - 1 >= clip_x0 && bx + d->w - 1 < clip_x1)
-				board_img[py * LP_FB_W + bx + d->w - 1] = 1;
+				board_img[py * LP_FB_W + bx + d->w - 1] = sel_colour;
 		}
 	}
 }
@@ -348,6 +349,21 @@ void LP_SceneClassic(void)
 	pic_index = sh_free_pic[0];
 	for (i = 0; i < 256; ++i)
 		LP_PalSet(i, sh_game_pal[style][pic_index][i]);
+	// The brightest fixed entry outlines the selection.
+	sel_colour = 1;
+	{
+		unsigned best = 0;
+
+		for (i = 1; i < SH_PAL_TILE_BASE; ++i) {
+			uint16_t c = sh_game_pal[style][pic_index][i];
+			unsigned lum = ((c >> 10) & 31) + 2 * ((c >> 5) & 31) + (c & 31);
+
+			if (lum > best) {
+				best = lum;
+				sel_colour = (uint8_t) i;
+			}
+		}
+	}
 	// The play-time tint, sh_tint[mode] in the free mode (sub_06033B60(1)
 	// at GameMain frame 0x1E, under the fade-in from black -- the port
 	// starts tinted; the fade-in comes with the scene flow).
@@ -429,6 +445,58 @@ void LP_SceneClassic(void)
 
 		LP_FbClear();
 		Cursor();
+#ifdef LP_DEBUG_PICK
+		{
+			// Diagnostic blocks at the top left (build with
+			// -DLP_DEBUG_PICK): pick pressed this frame, pick held, a
+			// selection standing, the game state, and latches around the
+			// press. Remember the emulator boots for several seconds: a
+			// press before the build-up ends is ignored by design.
+			uint8_t *fb = LP_Fb();
+			int bx, by, k;
+			static int seen_press, seen_hit, seen_pickres, seen_sel_ev, seen_cell, seen_free;
+			static uint32_t press_frame;
+			static int lost_after;
+			int flags[10];
+
+			if (in.pick == 0) {
+				int cell = sh_board_hit(&game.board, game.cursor.in.x >> 16, game.cursor.in.y >> 16);
+
+				seen_press = 1;
+				if (cell >= 0) {
+					seen_hit = 1;
+					seen_cell = game.board.player[0].selected != 0;
+					seen_free = game.nevents && game.events[0].type == SH_EV_SE && game.events[0].arg == 0x13;
+					seen_sel_ev = game.nevents && game.events[0].type == SH_EV_MESSAGE;
+				}
+				seen_pickres = game.nevents != 0;
+				press_frame = frame;
+				lost_after = 0;
+			}
+			if (press_frame && !lost_after && game.board.player[0].selected == 0)
+				lost_after = (int) (frame - press_frame);
+			flags[7] = seen_sel_ev;
+			flags[8] = seen_cell;
+			flags[9] = seen_free;
+			flags[0] = in.pick == 0;
+			flags[1] = in.pick > 0;
+			flags[2] = game.board.player[0].selected != 0;
+			flags[3] = game.state == SH_CL_PLAY;
+			flags[4] = seen_press;
+			flags[5] = seen_hit;
+			flags[6] = seen_pickres;
+			for (k = 0; k < 10; ++k)
+				for (by = 0; by < 8; ++by)
+					for (bx = 0; bx < 8; ++bx)
+						fb[by * LP_FB_W + k * 10 + bx] = flags[k] ? sel_colour : 2;
+			// Second row: lost_after as 8 bits, MSB first.
+			for (k = 0; k < 8; ++k)
+				for (by = 10; by < 18; ++by)
+					for (bx = 0; bx < 8; ++bx)
+						fb[by * LP_FB_W + k * 10 + bx] = ((lost_after >> (7 - k)) & 1) ? sel_colour : 2;
+			LP_FbTouch(0, 0, 100, 18);
+		}
+#endif
 		LP_VideoPresent();
 	}
 }

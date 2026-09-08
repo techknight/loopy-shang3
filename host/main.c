@@ -459,6 +459,69 @@ int main(int argc, char **argv)
 		return DealFromState(atoi(argv[2]), argv[3], argv[4], argc >= 6 ? (unsigned) atoi(argv[5]) : 1u);
 	if (argc >= 5 && strcmp(argv[1], "dealdiff") == 0)
 		return DealDiff(atoi(argv[2]), argv[3], argv[4], argc >= 6 ? (unsigned) atoi(argv[5]) : 1u);
+	// pressheld LAYOUT DRAWS: the Loopy scene's input shape -- the full
+	// build-up with every counter at -0x8000, then the pick counter held
+	// 0, 1, 2, ... for 36 frames and released. Prints the selection and the
+	// events around the press.
+	if (argc >= 4 && strcmp(argv[1], "pressheld") == 0) {
+		static sh_classic_t g;
+		sh_rng_t r;
+		sh_cursor_in_t in;
+		uint32_t frame = 0;
+		int n, f;
+
+		sh_rng_seed(&r, 0);
+		for (n = atoi(argv[3]); n > 0; --n)
+			(void) sh_rng_next(&r);
+		sh_classic_start(&g, sh_layout_classic[atoi(argv[2])], &r, 2, 1);
+		memset(&in, 0, sizeof in);
+		in.up = in.down = in.left = in.right = in.l = in.r = in.pick = -0x8000;
+		for (f = 0; f < 360; ++f)
+			sh_classic_frame(&g, &in, frame++);
+		printf("after 360 frames: state %d cursor (%d,%d) cstate %d enabled %d\n", g.state,
+		       sh_cursor_px(&g.cursor), sh_cursor_py(&g.cursor), g.cursor.state, g.cursor.in.enabled);
+		for (f = 0; f < 40; ++f) {
+			unsigned e;
+
+			in.pick = (int16_t) (f < 36 ? f : -(f - 35));
+			sh_classic_frame(&g, &in, frame++);
+			if (g.nevents || f < 3 || f == 36) {
+				printf("f%d pick %d: selected %d cursor (%d,%d) events", f, in.pick,
+				       g.board.player[0].selected, sh_cursor_px(&g.cursor), sh_cursor_py(&g.cursor));
+				for (e = 0; e < g.nevents; ++e)
+					printf(" %d/%d", g.events[e].type, g.events[e].arg);
+				printf("\n");
+			}
+		}
+		return 0;
+	}
+	// hit LAYOUT DRAWS X Y: the tile under screen point (X, Y) on the free
+	// mode's board (seed 0 advanced DRAWS, option 2, origin (0x26, 0x35)),
+	// and whether it is free -- what a pick there would do.
+	if (argc >= 6 && strcmp(argv[1], "hit") == 0) {
+		static sh_board_t b;
+		sh_rng_t r;
+		int n, c;
+
+		sh_rng_seed(&r, 0);
+		for (n = atoi(argv[3]); n > 0; --n)
+			(void) sh_rng_next(&r);
+		b.origin_x = 0x26;
+		b.origin_y = 0x35;
+		sh_board_deal(&b, sh_layout_classic[atoi(argv[2])], &r, 2);
+		sh_board_place_all(&b);
+		c = sh_board_hit(&b, atoi(argv[4]), atoi(argv[5]));
+		if (c < 0) {
+			printf("no tile\n");
+			return 0;
+		}
+		printf("cell %d: layer %d row %d col %d face %d kind %u free %d\n", c,
+		       (c - SH_GRID_ORIGIN) / SH_GRID_LAYER,
+		       ((c - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS,
+		       (c - SH_GRID_ORIGIN) % SH_GRID_COLS, b.cell[c].face,
+		       sh_kind(b.cell[c].face), sh_board_is_free(&b, (unsigned) c));
+		return 0;
+	}
 #endif
 	if (argc >= 2 && strcmp(argv[1], "selftest") == 0) {
 		SelfTest();
