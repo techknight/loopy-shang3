@@ -138,7 +138,7 @@ laid out so the blobs are shared:
 | Indices | Content | Same in |
 |---|---|---|
 | 0 | transparent / black | all |
-| 1..96 | every distinct colour of the HUD sprites, cursor frames, Classic NBG2 cells and banners, exactly (a sorted census: 8 + 51 + 21 + 13 + 12 colours, with overlaps) | all 63 palettes |
+| 1..96 | the HUD art of every context -- the CG_GAME sprites, the cursor frames, the NBG2 cells, the 21 banners and CG_GARC (the stage game's HUD) -- 150 distinct colours quantised to 96 by the weighted median cut (the 16-colour sets are full of near-duplicates: mean error 0.11 of a step, worst 4.2, 35 colours off by more than 2; `docs/assets.md` 5) | all 63 palettes |
 | 97..175 | the tile style's colours (its A and B sheets minus the fixed ones: 74 / 76 / 79 for styles 0..2; the B sheets add nothing) | every stage of a style |
 | 176..191 | reserve: the platform's run-time copies of a tinted face's colours (the selection and hint tint, `docs/assets.md`); a face uses at most 21 colours, 16 covers 90% of them and the rest fall to the nearest copy | set at run time |
 | 192..255 | the photograph, quantised to 64 entries | one stage |

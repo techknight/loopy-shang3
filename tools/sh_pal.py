@@ -73,6 +73,20 @@ def census(surfaces):
     return sorted(seen)
 
 
+def weighted_census(surfaces):
+    """{colour: pixel count} over the non-zero pixels of `surfaces`."""
+    hist = {}
+    for s in surfaces:
+        counts = {}
+        for v in s.pix:
+            counts[v] = counts.get(v, 0) + 1
+        for i, n in counts.items():
+            if i:
+                c = sat_rgb(s.pal[i])
+                hist[c] = hist.get(c, 0) + n
+    return hist
+
+
 def histogram(pix, pal):
     """{(r,g,b): pixel count} of an indexed surface (index 0 included --
     a photograph has no transparency)."""
@@ -289,18 +303,24 @@ def photo_remap(layout, pix, pal):
 
 
 TINT_ENTRIES = 16   # the game screen's run-time tint reserve (docs/gfx.md)
+FIXED_ENTRIES = 96  # the fixed region: the HUD art of every context, quantised
 
 
-def game_layout(scene, reserve=TINT_ENTRIES):
+def game_layout(scene, reserve=TINT_ENTRIES, fixed_budget=FIXED_ENTRIES):
     """The game scene's layout from sh_sprites.Store.game_scene(): fixed =
     CG_GAME sprites, the cursor frames (NBG0), the Classic NBG2 cells, the
-    21 banners; a style's tiles = its A and B sheets; `reserve` entries
-    for the platform's selection tint; the photo takes the rest."""
+    21 banners and the stage game's CG_GARC HUD, quantised to
+    `fixed_budget` entries (their 150 distinct colours are 16-colour sets
+    full of near-duplicates: docs/gfx.md measures the loss); a style's
+    tiles = its A and B sheets, exact; `reserve` entries for the
+    platform's selection tint; the photo takes the rest."""
     fixed_surfaces = list(scene['game32']) + list(scene['game16']) + list(scene['nbg0']) + list(scene['nbg2'])
+    fixed_surfaces += list(scene.get('garc', []))
     for k in sorted(scene):
         if k.startswith('st'):
             fixed_surfaces += scene[k]
-    fixed = census(fixed_surfaces)
+    hist = weighted_census(fixed_surfaces)
+    fixed = sorted(quantise(hist, fixed_budget, [])) if len(hist) > fixed_budget else sorted(hist)
     fixed_set = set(fixed)
     tiles = []
     for s in range(3):

@@ -62,7 +62,10 @@ below.
 5. **Palette**: the Saturn's VDP1 sprite palettes and VDP2 background
    palette are merged into the Loopy's one 256-entry palette per scene.
    The merge error is measured per scene in `docs/gfx.md`. The game
-   screen's picture keeps 80 entries, and the play-time tint (the CRAM
+   screen's HUD art (CG_GAME's sprites, the cursor, the NBG2 cells, the
+   banners, CG_GARC) shares 96 entries quantised from its 150 colours
+   (mean 0.11 of a step); its tiles are exact; its picture keeps 64
+   entries, and the play-time tint (the CRAM
    offset ramp of `docs/gfx_engine.md` "The picture tint", ported in
    `platform/lp_palfx.c`) is applied to those quantised entries at run
    time, so the tinted picture carries the quantisation error of the

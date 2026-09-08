@@ -184,7 +184,9 @@ def main(argv):
     gblobs = []          # (symbol, raw, packed, file name)
     cmap0 = lay.cmap(0)
     fixed_fallback = lay.fixed_entries()
-    lut0 = lambda spr: sh_pal.remap_lut(spr.pal, cmap0, pix=spr.pix)
+    # The fixed region is quantised (docs/gfx.md), so a HUD colour may fall
+    # to its nearest entry; tiles stay exact through their own cmap.
+    lut0 = lambda spr: sh_pal.remap_lut(spr.pal, cmap0, fixed_fallback, pix=spr.pix)
     # CG_GAME sprites by id: 0..28 the 32k_256 chain 0x0606EAE4, 29..183 the
     # 16-colour chain 0x0606EBA4 (ids in load order, 0x06031F28).
     game_sprites = scene['game32'] + scene['game16']
@@ -207,6 +209,10 @@ def main(argv):
         delfx_first.append(first)
         delfx_blobs.append(blob)
         delfx_defs.append(defs)
+    # the stage game's HUD: CG_GARC's 67 definitions (docs/hud_timer.md etc.)
+    garc_blob, garc_defs = pack_sprites(scene['garc'], lut0)
+    golden['game.garc'] = sha(garc_blob)
+    golden['game.garc_def'] = sha(defs_bytes(garc_defs))
     # the shadow pieces the drawer submits after a tile's edges (sprite ids
     # 0x1D + 0x060689E8/F0[..], sh_game_edge), packed apart as well
     shadow_ids = sorted(set(sh_sprites.GAME16_ID_BASE_ID + v for k in store.edge_tables()['game'] for v in k if v))
@@ -260,6 +266,7 @@ def main(argv):
         for st, b in enumerate(delfx_blobs):
             gblobs.append((f'sh_blob_delfx{st}', len(b), sh_lz.compress(b), f'delfx{st}.lz'))
         gblobs.append(('sh_blob_shadow', len(shadow_blob), sh_lz.compress(shadow_blob), 'shadow.lz'))
+        gblobs.append(('sh_blob_garc', len(garc_blob), sh_lz.compress(garc_blob), 'garc.lz'))
         for name in TILE_SHEETS:
             lab = name[3:].lower()
             gblobs.append((f'sh_blob_tile_{lab}', len(tile_blobs[lab]), sh_lz.compress(tile_blobs[lab]), f'tile_{lab}.lz'))
@@ -429,6 +436,13 @@ def main(argv):
           '// pieces; the shadow edges 128..133). Definitions 0x17..0x19 and 16-colour',
           '// 0x63..0x65 carry the definers\' h-4 (docs/gfx_engine.md section 2).',
           f'static const lp_lz_t sh_game_spr_lz = {lz("sh_blob_game_spr")};',
+          '// CG_GARC, the stage game HUD (sub_06032278; docs/hud_timer.md,',
+          '// docs/hud_score.md): 67 16-colour definitions by index; sprite id =',
+          '// SH_GARC_ID_BASE + index (0x0609E498, Greatwall 340).',
+          f'#define SH_GARC_ID_BASE {sh_sprites.GARC_ID_BASE}',
+          f'#define SH_GARC_RAW {len(garc_blob)}',
+          f'static const lp_lz_t sh_garc_lz = {lz("sh_blob_garc")};',
+          c_defs('sh_garc_def', garc_defs),
           '// The shadow pieces (docs/rules.md step 4): the sprites sh_game_edge names,',
           '// packed apart; sh_shadow_def[k] is sprite id sh_shadow_id[k] with off',
           '// into sh_shadow_lz (nibble 15 of the 16-colour set, palette 1: near black).',

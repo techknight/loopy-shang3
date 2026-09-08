@@ -141,6 +141,9 @@ EDGE_GAME_ID_BASE = 0x1D          # the "+0x1d" in 0x0603F962
 TILE_ID_BASE = 0xB8               # the "+0xb8": the sheet's first sprite id
 GAME16_ID_BASE_ID = 0x1D          # the "+0x1d": the 16-colour chain's first sprite id
 NBG2_DESC = 0x0606FD64            # the NBG2 cell descriptor (PN = CG_GKEEP)
+GARC_CHAIN = 0x0606EBE4           # CG_GARC's 67 16-colour definitions (the stage game's HUD, 0x06032278)
+GARC_BASE = 0x022F0000            # loaded there; sprite ids from 0x0609E498 = 367 (Greatwall 340)
+GARC_ID_BASE = 367
 FREE_TABLE = 0x06066A20           # the free mode's picture table (index 0x060A0E61), 21 entries
 FREE_TABLE_N = 21
 TINT_TABLE = 0x060671BE           # sub_06033B60's picture tint: 6 x {r, g, b} s16
@@ -420,6 +423,7 @@ class Store:
         out = {}
         for label, addr, definer in GAME_CHAINS:
             out[label] = self.cut_chain(addr, definer, label)
+        out['garc'] = self.cut_chain(GARC_CHAIN, '16', 'garc', base=GARC_BASE)
         block = out['nbg2'][0]
         out['nbg2_block'] = [block]
         cells = self.nbg2_cells(0, NBG2_CLASSIC_LAST)
