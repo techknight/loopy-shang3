@@ -164,6 +164,15 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 		}
 		break;
 	case SH_CL_CLEARED:
+		// The free-mode body (sub_0603F470 state 2) and the stage body
+		// (sub_0603EE34 via sub_06033B60(0, 0x32)) end the countdown with
+		// the picture's reveal: the CRAM tint ramps to zero over 0x32
+		// frames; then the board waits (state 4: Start, docs/rules.md).
+		if (--g->countdown <= 0) {
+			Event(g, SH_EV_REVEAL, 0x32, -1);
+			g->state = SH_CL_DONE;
+		}
+		break;
 	case SH_CL_NOMOVES:
 		if (--g->countdown <= 0)
 			g->state = SH_CL_DONE;

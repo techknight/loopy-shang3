@@ -34,6 +34,7 @@
 #include "lp_video.h"
 #include "lp_lz.h"
 #include "lp_pad.h"
+#include "lp_palfx.h"
 
 #include "classic.h"
 #include "sh_layouts.h"
@@ -52,7 +53,21 @@ static uint8_t board_img[LP_FB_W * LP_FB_H];
 
 static int style;      // the tile style 0x0609E5A0
 static int stage;      // the stage 0x0609E5B8 - 1 mod 30
-static int pic_index;  // its picture
+static int pic_index;  // the picture: the free mode's table entry 0x060A0E61
+
+// The picture's tint (docs/gfx_engine.md "Fades"): the offsets applied to
+// the photograph's palette entries, and the ramp that changes them.
+static lp_colramp_t ramp;
+static int tint_off[3];
+
+static void PhotoPalette(void)
+{
+	unsigned i;
+
+	for (i = SH_PAL_PHOTO_BASE; i < 256; ++i)
+		LP_PalSet(i, LP_ColOffset(sh_game_pal[style][pic_index][i],
+		                          tint_off[0], tint_off[1], tint_off[2]));
+}
 
 // HFIT=crop (docs/assets.md 1): the 320-wide screen shown from x = 34.
 // The board's faces span 264 px on 32-column layouts (cells at
@@ -326,11 +341,20 @@ void LP_SceneClassic(void)
 
 	style = 0;
 	// The free mode with 0x0609E5B8 = 0: stage (0 - 1) mod 30 = 29, the
-	// board bizhawk/board_dump.lua verified (docs/game.md).
+	// board bizhawk/board_dump.lua verified (docs/game.md); its picture is
+	// the free-mode table's entry 0x060A0E61 = 0 (ST01, verified by the
+	// CRAM dump of bizhawk/nbg2_dump.lua).
 	stage = 29;
-	pic_index = sh_stage_pic[stage] < 0 ? 0 : sh_stage_pic[stage];
+	pic_index = sh_free_pic[0];
 	for (i = 0; i < 256; ++i)
 		LP_PalSet(i, sh_game_pal[style][pic_index][i]);
+	// The play-time tint, sh_tint[mode] in the free mode (sub_06033B60(1)
+	// at GameMain frame 0x1E, under the fade-in from black -- the port
+	// starts tinted; the fade-in comes with the scene flow).
+	for (i = 0; i < 3; ++i)
+		tint_off[i] = sh_tint[0][i];
+	PhotoPalette();
+	ramp.active = 0;
 	LP_LzUnpack(pic, &sh_st_lz[pic_index]);
 	LP_LzUnpack(tiles, &sh_tile_lz[style]);
 	LP_LzUnpack(cursor_cells, &sh_game_bg_lz);
@@ -360,6 +384,18 @@ void LP_SceneClassic(void)
 		LP_PadCursorIn(&in);
 		game.cursor.in.device = (uint8_t) (LP_PadMouse() ? 1 : 0);
 		sh_classic_frame(&game, &in, frame++);
+
+		for (i = 0; i < game.nevents; ++i)
+			if (game.events[i].type == SH_EV_REVEAL) {
+				int8_t from[3], to[3] = { 0, 0, 0 };
+				int k;
+
+				for (k = 0; k < 3; ++k)
+					from[k] = (int8_t) tint_off[k];
+				LP_ColRampStart(&ramp, game.events[i].arg, -1, -1, from, to);
+			}
+		if (ramp.active && LP_ColRampFrame(&ramp, tint_off))
+			PhotoPalette();
 
 		// What changed on the board this frame, and the rectangles it
 		// touches: a tile placed (the build-up) or removed (a match's

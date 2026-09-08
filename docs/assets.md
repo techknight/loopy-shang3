@@ -58,7 +58,12 @@ below.
    and wire-budget losses are reported per track by the baker (M6).
 5. **Palette**: the Saturn's VDP1 sprite palettes and VDP2 background
    palette are merged into the Loopy's one 256-entry palette per scene.
-   The merge error is measured per scene in `docs/gfx.md`.
+   The merge error is measured per scene in `docs/gfx.md`. The game
+   screen's picture keeps 80 entries, and the play-time tint (the CRAM
+   offset ramp of `docs/gfx_engine.md` "The picture tint", ported in
+   `platform/lp_palfx.c`) is applied to those quantised entries at run
+   time, so the tinted picture carries the quantisation error of the
+   full-colour one (visible as speckling in smooth skies; debt below).
 
 ## Additions (not in the original)
 
@@ -72,4 +77,18 @@ Nothing yet: M0 is the bring-up ROM.
 
 ## Debt register
 
-Empty. Nothing measured has shipped.
+- **Picture quantisation under the tint** (M3, `tools/sh_pal.py`): 80
+  entries for a 256-colour photograph, chosen by a plain RGB median cut;
+  after the play-time tint compresses the colours the residual error
+  shows as speckles in smooth areas. Candidate fix: weight the cut and
+  the nearest-entry match by the tinted appearance (green dominates in
+  Classic).
+- **Tile selection tint** (M3, `platform/lp_scene_classic.c`): the
+  original draws the selected tile with a gouraud tint (docs/rules.md);
+  the port outlines it in palette entry 1 until a tint path exists.
+- **Tile shadow pieces** (M3): `sh_game_edge` (the CG_GAME edge ids the
+  drawer submits with a colour override, CMDCOLR 0x2210) are not composed.
+- **The initial tint ramp** (M3): the original ramps the picture from
+  full colour to the tint during the scene's fade-in from black
+  (`sub_0603355A`); the port starts tinted, with the fade-in still to
+  come with the scene flow.

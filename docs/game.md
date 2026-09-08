@@ -24,6 +24,7 @@ follow `docs/disasm.md`; "inferred" marks a reading not confirmed twice.
 | 0x060A0D94 (u8) | active-pad bits (1 = P1, 2 = P2): SelMain sets 3 for a two-player game or Qingdao, else the pad that pressed; decides how many cursors act | `sub_0602F878`, `sub_06032494` |
 | 0x060A0E58 + mode*2 | best stage reached per mode (not in demo) | `sub_06032494` |
 | 0x060A0E62 + mode | free mode: chosen stage per mode; 0x060A0E66 = its mode | `sub_06032494`, WinBox(2) 0x0603D4B2 |
+| 0x060A0E61 (u8) | free mode: the picture, an index into the table 0x06066A20 (ST01..ST21, `docs/gfx_engine.md`); 0 at first, so the free mode opens on ST01 while its board is layout 29 | `sub_06032378` |
 | 0x060A0DA4 + mode*0x3C | per-mode record block; first u32 = the top score shown by TopScore | `sub_0603EBC4` (+0x9AD0) |
 | 0x0609E530 | the GameMain record (scene main); the mode task reads HUD pointers through it | `sub_060356F8` etc. |
 

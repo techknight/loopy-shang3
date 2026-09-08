@@ -375,13 +375,34 @@ Two mechanisms, both stepped from V-blank-IN (`loc_0602767A` ->
   bias), +0x16..+0x1A per-frame steps; `FUN_06027688` adds the steps and
   writes `(value >> 10) << 3` into the register shadow.
 - **`AutoColRamOffsetSet`** (registration 0x06027990(cram_offset, count,
-  frames, frames_g, frames_b, to_r, to_g, to_b), task 0x06027AF8, pool
-  0x0609E550): per frame adds 6.10 steps and calls `FUN_06027844(offset,
-  count, dr, dg, db)`, which rewrites `count` CRAM entries of the output
-  shadow 0x0609FD26 from the source 0x0609ED26 with each 5-bit channel
-  offset and clamped -- a palette fade that the V-blank CRAM copy then
-  shows. `GameBackBgPrint`'s helper 0x06033B60 uses it on RBG0's bank
-  (`(bank & 0x7F) << 9`, 256 entries) with targets 0 or -31.
+  frames, frames_g, frames_b, from_r, from_g, from_b, to_r, to_g, to_b),
+  task 0x06027AF8, pool 0x0609E550, record 0x28): frames_g/b of -1 mean
+  `frames`; +0x1C..+0x20 = from << 10 (+0x200 bias after the steps are
+  taken), +0x22..+0x26 = ((to - from) << 10) / frames per channel
+  (`sub_06052168`), +0x10 = the largest frame count. Each frame the task
+  counts +0x0E up, adds a channel's step while the count is within its
+  frames, and calls `FUN_06027844(offset, count, cur_r >> 10, cur_g >> 10,
+  cur_b >> 10)`, which rewrites `count` CRAM entries of the output shadow
+  0x0609FD26 from the source 0x0609ED26 with each 5-bit channel offset
+  and clamped to 0..31 -- a palette fade that the V-blank CRAM copy then
+  shows; at +0x10 frames the task kills itself and the last offsets stay.
+  Ported as `platform/lp_palfx.c`.
+- **The picture tint** (`sub_06033B60(what, frames)`): the stage picture
+  is shown through this ramp on RBG0's bank (`(bank & 0x7F) << 9`, 256
+  entries) with the offsets of the table **0x060671BE** (6 x {r, g, b}
+  s16; `sh_tint` in sh_game.h): entry = the mode 0x0609E5A8 when
+  0x0609E58E (a picture to reveal) is 0 -- Classic (-15, -4, -15),
+  Greatwall (-15, -11, -4), Beijing (-6, -18, -6), Qingdao (-4, -9,
+  -17) -- and entry 4 (5, -5, -15) for a picture stage. `what`: 0 = from
+  the tint to 0 (the reveal: the mode tasks on a clear, 0x32 frames);
+  1 = from 0 to the tint (`sub_0603355A`, the scene's fade-in at
+  GameMain frame 0x1E; the frame count is whatever r5 holds, the
+  fade-in's 0x32 -- open); 2 = -31 to 0; 3 = the tint to -31 (the fade
+  out: 300 frames on the continue/game-over paths, 10 for
+  GameBackBgPrint); 4 = -31 to 0; 5 = -31 to the tint. Verified: the free
+  mode's CRAM bank 4 (RBG0) under BizHawk is ST01's palette with exactly
+  (-15, -4, -15) applied (`bizhawk/nbg2_dump.lua`, cram_shadow_in vs
+  cram_shadow).
 - **`AutoColMixSet`** (0x060285B4(mask, frames, from_ratio (-1 = current
   from 0x0609ED18), to_ratio), task 0x060287AC): ramps the colour-calc
   ratio through `FUN_06027FE4` every frame.
@@ -428,8 +449,9 @@ pal_vaddr, file_vaddr, name}`): **0x06066C6C** 30 entries = ST01, ST02,
 ST03, BNS, ST04, ST05, BNS, ST06, ST07, BNS, ... ST20, ST21, BNS (a bonus
 after every two pictures from ST04 on), indexed by the stage number
 0x0609E5B8; **0x06066FB4** (mode 3, index 0x0609E5BC) 18 entries ST02..
-ST19; **0x06066A20** (bonus rounds, 0x0609E5B0 == 1, index byte
-0x060A0E61) 20 entries ST01..ST20. `cram_vaddr = file + 0x136A0` (the
+ST19; **0x06066A20** (the free mode, 0x0609E5B0 == 1, index byte
+0x060A0E61 -- the picture chosen in its menu, 0 at first) 21 entries
+ST01..ST21 (`sh_free_pic`). `cram_vaddr = file + 0x136A0` (the
 two 16-colour sub-palettes, 0x800 declared), `pal_vaddr = file +
 0x13EA0` (the 256-colour tail).
 
