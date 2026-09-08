@@ -133,9 +133,10 @@ exiting: when the fade record 0x0609ECE0 is done: sub_0602BB70 (pools E550/E544 
 - The entry runs `sub_06022B00`: the backup record written when it
   changed (docs/save.md).
 - Not ported: the backup-RAM message scene (the Loopy has one save
-  device), DemoMain (the attract after 2100 idle frames: the title
-  stays), SelMain (ARCADE MODE starts the stage game at LP_STAGE for
-  now); ConfMain is docs/config.md. The SHANGHAI: logo is
+  device); DemoMain (the attract after 2100 idle frames) is
+  docs/demo.md, ConfMain docs/config.md, SelMain docs/select.md. The
+  title's mode from the demo count (count % 4) stays Classic in the
+  port. The SHANGHAI: logo is
   280 px wide: `tools/sh_title.py` scales it to the 256-px screen
   (docs/assets.md 1).
 

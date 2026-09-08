@@ -147,6 +147,17 @@ static void OverDraw(void);
 static uint8_t board_img[LP_FB_W * LP_FB_H];
 
 static int style;      // the tile style 0x0609E5A0
+
+// DemoMain's record (work 0x1C, docs/demo.md): the attract over this
+// scene, and DemoMess's blinking PUSH START.
+static struct {
+	uint16_t t;            // +0x0E
+	uint8_t exiting;       // +0x10
+	int next;              // +0x14: the callback
+	uint16_t t2;           // +0x18: frames with the cursor on screen
+	uint8_t msg_on;        // GameMain +0x6C: the deal has started (the message shows)
+} demo;
+static uint8_t demo_msg[144 * 16];   // GARC definition 0x21
 static int stage;      // the stage 0x0609E5B8 - 1 mod 30
 static int pic_index;  // the picture: the free mode's table entry 0x060A0E61
 static uint8_t bonus_stage;    // sh_stage_pic < 0: a bonus stage (CG_BNS, docs/bonus.md)
@@ -2351,6 +2362,57 @@ static void Cursor(void)
 	LP_FbTouch(sx, sy, d->w, d->h);
 }
 
+// --- DemoMain (0x0602D5A8) and DemoMess (0x0602D8B4), docs/demo.md ---------------
+
+// Per frame after GameMain: t; t2 while the cursor's x is on screen
+// (0..319); the cursor's input off (sub_0604FFEC(2, 4, 0)); past 30
+// frames Start (either pad's, read from the second counter block) ends
+// the demo for the title's menu; t2 == 180 ends it for the ranking's
+// table. Both through sub_0602745A / sub_0602749C (the fades).
+static void DemoFrame(void)
+{
+	int cx = sh_cursor_px(&game.cursor);
+
+	demo.t = (uint16_t) ((demo.t + 1) & 0x7FFF);
+	if (cx >= 0 && cx < 320)
+		demo.t2++;
+	sh_cursor_enable(&game.cursor, 0);
+	if (demo.t > 30 && LP_PadHold(LP_HOLD_START) == 0 && !demo.exiting) {
+		demo.exiting = 1;
+		demo.next = LP_NEXT_TITLE;
+		lp_game.title_from = 1;             // TitleMain_reg(1, pad): the menu, item 0
+		ExitStart();
+	}
+	if (!demo.exiting && demo.t2 == 180) {
+		demo.exiting = 1;
+		demo.next = LP_NEXT_RANK;           // sub_0602D76E: RankMain(0), no naming
+		ExitStart();
+	}
+}
+
+// GARC definition 0x21 (PUSH START BUTTON, 144x16) at (160, 187) through
+// its hot spot, on the frame counter's bit 4, once the deal has started
+// and until the exit.
+static void DemoMessDraw(void)
+{
+	const sh_def_t *d = &sh_garc_def[0x21];
+	int sx = 160 + d->hx - CROP_X, sy = 187 + d->hy;
+	int r, c;
+	uint8_t *fb = LP_Fb();
+
+	if (!demo.msg_on || !(demo.t & 0x10) || demo.exiting)
+		return;
+	for (r = 0; r < d->h; ++r) {
+		const uint8_t *s = demo_msg + r * d->w;
+		uint8_t *dst = fb + (sy + r) * LP_FB_W + sx;
+
+		for (c = 0; c < d->w; ++c, ++s, ++dst)
+			if (*s && sx + c >= 0 && sx + c < LP_FB_W)
+				*dst = *s;
+	}
+	LP_FbTouch(sx < 0 ? 0 : sx, sy, d->w, d->h);
+}
+
 // --- the scene ---------------------------------------------------------------------
 
 int LP_SceneClassic(void)
@@ -2361,7 +2423,12 @@ int LP_SceneClassic(void)
 	uint8_t prev_left, prev_sel, prev_hint = 0, prev_help = 0, prev_back = 0, hint_served = 0, restarted = 0;
 	int16_t prev_cell[SH_TILES];
 
-	style = lp_game.option[LP_OPT_TILESET];    // 0x0609E5A0 = option 0x060A0D9E
+	// 0x0609E5A0 = option 0x060A0D9E; the demo cycles the sets with its
+	// count (sub_06032494: (count / 4) % 3)
+	style = lp_game.demo ? (lp_game.demo_count / 4) % 3 : lp_game.option[LP_OPT_TILESET];
+	memset(&demo, 0, sizeof demo);
+	if (lp_game.demo)
+		LP_LzUnpack(demo_msg, &sh_garc_lz[0x21]);
 	// The free mode with 0x0609E5B8 = 0: stage (0 - 1) mod 30 = 29, the
 	// board bizhawk/board_dump.lua verified (docs/game.md); its picture is
 	// the free-mode table's entry 0x060A0E61 = 0 (ST01, verified by the
@@ -2450,6 +2517,10 @@ int LP_SceneClassic(void)
 	// docs/hud_boxes.md: no boxes in the free mode or with 0x060A0D98 = 0
 	if (!lp_game.option[LP_OPT_BOXES])
 		game.boxes_on = 0;
+	// the cursor style 0x0609E5A1 = option 0x060A0D9F; the demo's is its
+	// count's (count % 4) % 3 (docs/config.md, docs/demo.md)
+	sh_cursor_style(&game.cursor, lp_game.demo ? (lp_game.demo_count % 4) % 3
+	                              : lp_game.option[LP_OPT_CURSOR] < 3 ? lp_game.option[LP_OPT_CURSOR] : 0);
 	// The box clamp keeps the hand on the visible 256 columns rather than
 	// the original's 320 (docs/assets.md 1).
 	sh_cursor_screen(&game.cursor, CROP_X, CROP_X + LP_FB_W - 1);
@@ -2482,6 +2553,13 @@ int LP_SceneClassic(void)
 		LP_PadHoldFrame();
 		LP_PadCursorIn(&in);
 		game.cursor.in.device = (uint8_t) (LP_PadMouse() ? 1 : 0);
+		if (lp_game.demo) {
+			// sub_0602374C under the demo flag: the pads' counters forced
+			// to a long-released state; DemoMain reads Start itself
+			in.up = in.down = in.left = in.right = in.l = in.r = -0x8000;
+			in.pick = in.start = in.cancel = -0x8000;
+			in.mouse_dx = in.mouse_dy = 0;
+		}
 
 		// GameMain state 0's clock (sub_0603294C, the free mode with the
 		// build flag 0x0609E598 clear): frame 3 the layers' fade-in
@@ -2521,6 +2599,7 @@ int LP_SceneClassic(void)
 				hud_on = 1;
 				stage_board_on = 0;              // GameMain +0x64: the board kills itself
 				sh_classic_register(&game);
+				demo.msg_on = 1;                 // GameMain +0x6C (sub_06032A40)
 			}
 			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64) + 0x32)
 				sh_classic_go(&game);
@@ -2567,6 +2646,8 @@ int LP_SceneClassic(void)
 		}
 #endif
 		sh_classic_frame(&game, &in, frame++);
+		if (lp_game.demo)
+			DemoFrame();
 
 		if (STAGE_MODE) {
 		// The HUD tasks' frames (Eve pool order: after the mode task).
@@ -2743,6 +2824,8 @@ int LP_SceneClassic(void)
 		MessageFrame();
 		ClearDraw();
 		Cursor();
+		if (lp_game.demo)
+			DemoMessDraw();
 		OverDraw();                          // the letters: priority 7, above everything
 #ifdef LP_DEBUG_FRAME
 		// Two rows of 8 bits at the top left (build with
@@ -2837,6 +2920,14 @@ int LP_SceneClassic(void)
 		}
 #endif
 		LP_VideoPresent();
+		if (lp_game.demo && demo.exiting && !fade_a.active && !fade_b.active) {
+			// 0x0602D702: the count up, sub_0602D774 (the flag off), the
+			// callback: the ranking's table (RankMain(0)) or the title
+			lp_game.demo = 0;
+			lp_game.demo_count++;
+			lp_game.new_rank = 0;
+			return demo.next;
+		}
 		if (STAGE_MODE) {
 		// sub_06033270 after the clear's exit fade: the score carried, the
 		// stage advanced (sub_0603339E: 0x0609E5B8 += 1), the map next

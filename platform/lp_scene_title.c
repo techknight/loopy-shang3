@@ -457,8 +457,10 @@ static void TitleFrame(const sh_cursor_in_t *in)
 		if (tm.from == 0)
 			PhotoDim(0);
 	}
-	// the idle clock (+0x16 == 2100: DemoMain, not ported -- the title
-	// stays; docs/assets.md)
+	// the idle clock: +0x16 == 2100 -> the fade, DemoMain_reg (the
+	// attract, docs/demo.md)
+	if (tm.t2 == 2100)
+		Leave(LP_NEXT_DEMO);
 	BanriFrame();
 	TickersFrame();
 }

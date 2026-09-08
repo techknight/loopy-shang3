@@ -169,9 +169,9 @@ sets exiting with the callback 0x0602D230, the title 88 frames later.
 - The options take effect through `lp_game.option` (docs/save.md): the
   classic scene reads the shuffle strength, the time limit, the tile set
   and the boxes option; `LP_PadCursorIn` reads the key configuration;
-  the sound players honour the BGM / SE switches. The tile animations
-  and the cursor style options are stored but not yet read (the
-  classic scene animates always and uses the hand).
+  the sound players honour the BGM / SE switches; the cursor style
+  sets the classic scene's cursor. The tile animations option is stored
+  but not read yet (the special tiles' sequences are not played).
 
 ## Open
 

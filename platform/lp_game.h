@@ -32,6 +32,7 @@ enum {
 	LP_OPT_SE = 5,         // 0x060A0D9A (1)
 	LP_OPT_STEREO = 6,     // 0x060A0D9B (the BIOS's system setting, 0x060A0ECC)
 	LP_OPT_TILESET = 9,    // 0x060A0D9E 0..2
+	LP_OPT_CURSOR = 10,    // 0x060A0D9F the cursor style 0..2
 	LP_OPT_KEYS_P1 = 11,   // 0x060A0DA0
 	LP_OPT_KEYS_P2 = 12    // 0x060A0DA1
 };
@@ -55,6 +56,8 @@ typedef struct {
 	uint8_t free_sel;      // 0x060A0E66: the free mode's mode (saved)
 	uint16_t save_crc;     // 0x060A24B0: the CRC of the record last loaded or stored
 	uint8_t conf_item;     // 0x060A0ED8: the options screen's item, kept across visits
+	uint8_t demo;          // 0x0609E59E: the attract demo is running (docs/demo.md)
+	uint16_t demo_count;   // 0x0609E5A2: demos shown; picks the demo's tile set and cursor style
 } lp_game_t;
 
 // sub_0602292C: every saved area back to the defaults (the options
@@ -88,7 +91,8 @@ enum {
 	LP_NEXT_SELECT,        // SelMain (sub_0602E8D2)
 	LP_NEXT_CONFIG,        // ConfMain (sub_0602C586)
 	LP_NEXT_RANK,          // RankMain (sub_0602D9EC(1)) after a game over
-	LP_NEXT_END            // EndMain (sub_06030A84) after the last stage
+	LP_NEXT_END,           // EndMain (sub_06030A84) after the last stage
+	LP_NEXT_DEMO           // DemoMain (sub_0602D4BC): the attract, GameMain under the demo flag
 };
 
 int LP_SceneClassic(void);

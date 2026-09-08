@@ -206,11 +206,13 @@ below.
 - **The ending's rotation parameter** (M5, docs/ending.md): EndMain
   toggles a bit of 0x060A0EB0 (an RBG0 parameter) that is not traced;
   the port draws the last stage's photograph as it was.
-- **The attract** (M4, docs/title.md): DemoMain (after 2100 idle
-  frames on the title) is not ported: the title stays on idle.
-- **Two option bytes unread** (M4, docs/config.md): the tile animations
-  and the cursor style options are kept and saved but the classic
-  scene animates always and draws the hand.
+- **The attract's other games** (M5, docs/demo.md): the original's
+  demo cycles Classic, Great Wall, Beijing and Qingdao with its count;
+  the port's shows Classic every time (the count still picks the tile
+  set and the cursor style).
+- **The tile animations option** (M4, docs/config.md): kept and saved,
+  but the special tiles' removal sequences (0x06072318..) are not
+  played by the classic scene yet, on or off.
 - **The other games in the select** (M5, docs/select.md): SelMain is
   ported, but Great Wall and Beijing are denied at the first pick (SFX
   0x2E) until their modes exist; Golden Tile needs two pads.
