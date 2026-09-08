@@ -1,15 +1,18 @@
-# Launch BizHawk with a Lua discovery script and a ROM, then move the Lua
-# Console window to the right of the game window so gameplay stays visible.
+# Launch BizHawk (Saturn core) with a Lua verification script and the disc,
+# then move the Lua Console window to the right of the game window so the
+# game stays visible. BizHawk and the Saturn BIOS are not part of this
+# repository: the BIOS goes in BizHawk's Firmware folder.
 #
 # Usage:
-#   ./scripts/run-bizhawk.ps1 -Lua bizhawk\nav_level1.lua [-Rom <path>] [-Wait]
+#   ./scripts/run-bizhawk.ps1 -Lua bizhawk\boot_watch.lua [-Rom <cue>] [-Wait]
 #
-# Defaults: BizHawk at ..\..\bizhawk (or $env:BIZHAWK_PATH), the US ROM.
+# Defaults: BizHawk at ..\..\bizhawk (or $env:BIZHAWK_PATH); the disc is the
+# one .cue in ..\..\saturn (or $env:SHANGHAI_SATURN_DIR).
 
 param(
     [Parameter(Mandatory = $true)]
     [string]$Lua,
-    [string]$Rom = "G:\LoopyPuzzleBobble\snes\Bust-A-Move (USA).sfc",
+    [string]$Rom = "",
     [string]$BizHawkPath = $env:BIZHAWK_PATH,
     # Block until EmuHawk exits (scripts end with client.exit()).
     [switch]$Wait
@@ -51,6 +54,13 @@ function Get-EmuWindows([int]$emuPid) {
 }
 
 $luaFull = (Resolve-Path -LiteralPath $Lua -ErrorAction Stop).Path
+New-Item -ItemType Directory -Force (Join-Path (Split-Path $luaFull) "out") | Out-Null
+if (-not $Rom) {
+    $satDir = $env:SHANGHAI_SATURN_DIR
+    if (-not $satDir) { $satDir = Join-Path $PSScriptRoot "..\..\saturn" }
+    $Rom = (Get-ChildItem -LiteralPath $satDir -Filter "*.cue" | Select-Object -First 1).FullName
+    if (-not $Rom) { Write-Error "no .cue in $satDir"; exit 1 }
+}
 $romFull = (Resolve-Path -LiteralPath $Rom -ErrorAction Stop).Path
 if (-not $BizHawkPath) { $BizHawkPath = Join-Path $PSScriptRoot "..\..\bizhawk" }
 
