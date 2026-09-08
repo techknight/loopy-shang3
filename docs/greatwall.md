@@ -69,7 +69,24 @@ is empty, in row then column order. `bizhawk/gw_probe.lua`'s RNG dump
 30 frames before the deal replays into the dumped face grid of stage 0
 cell for cell (`shhost gwdeal 0 gw_rng_0110.bin gw_facegrid_0300.bin`),
 which checks the layout reader, the pair draws, the collapse and the
-face map together.
+face map together. `shhost gwpairs` lists that wall's free pairs;
+`bizhawk/gw_probe2.lua` drives the original's cursor to one of them
+(faces 54 and 55) and dumps the grid every frame from the match, and
+`tools/gw_compare.py` diffs those dumps against `shhost gwsim`'s
+frames of the same two picks: the death count, the removal and the
+collapse's every sub-step, cell by cell. Result (offset 2, the dump in
+which the original's press registered): every cell agrees from the pick
+through the removal eleven frames later and the falls that follow;
+pick to the last tile settled is 36 frames in both. Three dumps in the
+middle hold one sliding tile a frame behind, at the frame whose dump
+shows the pass's "moved" flag set with its result flag clear -- a
+combination the pass never leaves behind, so those dumps were taken
+mid-pass (the emulator's frame boundary against the game's main loop),
+not a rule difference: the collapse code (`sub_0604402E`) advances a
+slide's sub-step every pass unconditionally. The comparison also caught
+the port counting a dying tile's frames from the frame after the pick:
+the drawer is a later task in the same pool and runs after the body, so
+the pick's own frame is the first of the eleven (fixed in both modes).
 
 ## 3. The collapse `sub_06043F74` -> `sub_0604402E`
 

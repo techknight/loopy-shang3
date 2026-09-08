@@ -760,6 +760,90 @@ int main(int argc, char **argv)
 		printf("gwdeal: %u of %u cells differ (advance %u, rng index now %u)\n", bad, (unsigned) sizeof want, adv, r.i);
 		return bad != 0;
 	}
+	// gwpairs STAGE RNGDUMP: the dealt wall built up, then its free pairs
+	// (cells, rows, columns, the original's screen points to click) --
+	// for a probe that removes one. gwsim STAGE RNGDUMP C1 C2 FRAMES: the
+	// same, then a pick on cell C1, one on C2 forty frames later, and the
+	// grid (state, face per cell) printed every frame for FRAMES frames
+	// from the second pick, to diff against the probe's dumps.
+	if (argc >= 4 && (strcmp(argv[1], "gwpairs") == 0 || strcmp(argv[1], "gwsim") == 0)) {
+		static sh_classic_t g;
+		static sh_face_info_t fi[148];
+		sh_rng_t r;
+		sh_cursor_in_t in;
+		uint8_t d[2 + 56 * 4];
+		FILE *f = fopen(argv[3], "rb");
+		unsigned k, n;
+
+		if (!f || fread(d, 1, sizeof d, f) != sizeof d) {
+			printf("cannot read %s\n", argv[3]);
+			return 1;
+		}
+		fclose(f);
+		r.i = (uint16_t) ((d[0] << 8) | d[1]);
+		for (k = 0; k < 56; ++k)
+			r.x[k] = ((uint32_t) d[2 + 4 * k] << 24) | ((uint32_t) d[3 + 4 * k] << 16) |
+			         ((uint32_t) d[4 + 4 * k] << 8) | d[5 + 4 * k];
+		for (k = 1; k < 148; ++k) {
+			fi[k].points = (uint8_t) ((((k - 1) / 4) & 1) ? 3 : 1);
+			fi[k].time = 12;
+			fi[k].se = -1;
+		}
+		sh_greatwall_start(&g, sh_layout_greatwall[atoi(argv[2])], &r, 2, 0);
+		sh_greatwall_faces(&g, fi);
+		sh_greatwall_register(&g);
+		memset(&in, 0x80, sizeof in);        // every counter -0x8000: nothing held
+		in.mouse_dx = in.mouse_dy = 0;
+		for (n = 0; n < 400 && g.state == SH_CL_BUILDUP; ++n)
+			sh_greatwall_frame(&g, &in, n);
+		if (strcmp(argv[1], "gwpairs") == 0) {
+			unsigned i, j;
+
+			printf("built in %u frames, %u tiles\n", n, g.board.left);
+			for (i = 0; i < SH_TILES; ++i)
+				for (j = i + 1; j < SH_TILES; ++j) {
+					int a = g.board.tile[i].cell, b = g.board.tile[j].cell;
+
+					if (a < 0 || b < 0 || sh_kind(i + 1) != sh_kind(j + 1))
+						continue;
+					if (!sh_greatwall_is_free(&g, (unsigned) a) || !sh_greatwall_is_free(&g, (unsigned) b))
+						continue;
+					printf("faces %u %u: cells %d %d (row %d col %d -> click %d,%d; row %d col %d -> click %d,%d)\n",
+					       i + 1, j + 1, a, b, GW_ROW(a), GW_COL(a), 40 + 8 * GW_COL(a) + 4, 43 + 20 * GW_ROW(a),
+					       GW_ROW(b), GW_COL(b), 40 + 8 * GW_COL(b) + 4, 43 + 20 * GW_ROW(b));
+				}
+			return 0;
+		}
+		if (argc < 7) {
+			printf("usage: gwsim STAGE RNGDUMP C1 C2 FRAMES\n");
+			return 1;
+		}
+		{
+			int c1 = atoi(argv[4]), c2 = atoi(argv[5]), frames = atoi(argv[6]), t;
+
+			for (t = 0; t < 40 + frames; ++t) {
+				int c = t == 0 ? c1 : t == 40 ? c2 : -1;
+
+				memset(&in, 0x80, sizeof in);
+				in.mouse_dx = in.mouse_dy = 0;
+				if (c >= 0) {
+					g.cursor.in.x = (40 + 8 * GW_COL(c) + 4) << 16;
+					g.cursor.in.y = (43 + 20 * GW_ROW(c)) << 16;
+					in.pick = 0;
+				}
+				sh_greatwall_frame(&g, &in, 400 + t);
+				if (t >= 40) {
+					unsigned i;
+
+					printf("F%d", t - 40);
+					for (i = 0; i < 9 * 35; ++i)
+						printf(" %02X%02X", g.board.cell[i].state, g.board.cell[i].face);
+					printf("\n");
+				}
+			}
+		}
+		return 0;
+	}
 #ifdef SH_HAVE_LAYOUTS
 	if (argc >= 4 && strcmp(argv[1], "dealcheck") == 0)
 		return DealCompare(atoi(argv[2]), argv[3], argc >= 5 ? (unsigned) atoi(argv[4]) : 1u);

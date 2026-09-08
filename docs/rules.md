@@ -96,8 +96,12 @@ turns the counter negative and the tile is removed that same frame) is
 one of ten per tile set, {tile-sheet id 44..163, frames} (0x06072318..,
 `sh_tile_seq`); the face's SE (record +8) sounds as it starts. Both
 only with the option; without it, or for a plain tile, the tile is
-removed on the twelfth frame. The port: `Animate` in src/classic.c, the
-frame drawn in the face's place by the scene.
+removed on the twelfth frame. The drawer is a later task in the game
+pool than the body, so the pick's own frame is the first counted one and
+a plain tile goes on the eleventh frame after the pick (verified frame
+by frame in Great Wall, docs/greatwall.md 2). The port: `Animate` at the
+end of the frame in src/classic.c and src/greatwall.c, the frame drawn
+in the face's place by the scene.
 
 ### Hints and undo
 

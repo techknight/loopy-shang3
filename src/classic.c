@@ -571,7 +571,6 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 			Event(g, SH_EV_PAUSE, 0, -1);
 			break;
 		}
-		Animate(g);
 		Picks(g, in);
 		// sub_06041270: the cancel button clears the player's own selection
 		// (SFX 0x1B, message off; re-light if hints are lit).
@@ -611,6 +610,11 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 			Event(g, SH_EV_MESSAGE, 2, -1);
 			Event(g, SH_EV_BGM, 0x17, -1);
 		}
+		// The drawer (sub_0603F962, a later task in the same pool) runs
+		// after the body every frame: a pick's own frame is the first of
+		// its tile's eleven counted frames (verified against the original
+		// in Great Wall, docs/greatwall.md 2).
+		Animate(g);
 		break;
 	case SH_CL_CLEARED:
 		// The free-mode body (sub_0603F470 state 2) and the stage body

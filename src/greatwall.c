@@ -113,9 +113,18 @@ static unsigned FreeList(sh_classic_t *g)
 	return n;
 }
 
+int sh_greatwall_is_free(const sh_classic_t *g, unsigned c)
+{
+	const sh_board_t *b = &g->board;
+	const sh_cell_t *k = &b->cell[c];
+
+	return k->face && k->face != WALL && k->state != 0x88 && k->state != 0xC8 &&
+	       (b->cell[c - 2].face == 0 || b->cell[c + 2].face == 0);
+}
+
 // The drawer's copies (sub_0604288C / sub_06042A58: +2 / +3 = the frame's
-// state and face, a dying tile's state without its bits 3..5 while it
-// counts), read by the collapse the next frame.
+// state and face, a dying tile's state copy 0 while it counts, an emptied
+// cell's 0 / 0 the same frame), read by the collapse the next frame.
 static void Shadow(sh_classic_t *g)
 {
 	unsigned i;
@@ -125,7 +134,7 @@ static void Shadow(sh_classic_t *g)
 		uint8_t s = k->state;
 
 		if ((s & 0x38) == SH_ST_DYING && k->face && k->face != WALL && !g->board.tile[k->face - 1].playing)
-			s &= 0xC0;
+			s = 0;               // 0x06042BB0: the copy is 0 while the tile counts
 		k->pstate = s;
 		k->pface = k->face;
 	}
@@ -1095,7 +1104,6 @@ void sh_greatwall_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game
 			Event(g, SH_EV_PAUSE, 0, -1);
 			break;
 		}
-		Animate(g);
 		if (!g->undo_req) {
 			if (in->pick == 0)
 				Pick(g);
@@ -1152,6 +1160,9 @@ void sh_greatwall_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game
 		} else {
 			g->gw_bounce_v -= 0x20000;
 		}
+		// then the drawer's dying count and removals (sub_06042A58 runs
+		// after the body: the pick's frame is the first counted one)
+		Animate(g);
 		break;
 	case SH_CL_CLEARED:
 		if (--g->countdown < 0 && !ClearOne(g)) {

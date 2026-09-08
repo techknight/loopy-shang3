@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Diff the port's Great Wall simulation against the original's grid dumps.
+
+    python3 tools/gw_compare.py build/port_sim.txt bizhawk/out gw2_grid [OFFSET]
+
+OFFSET (default 0) is the dump index at which the original's second pick
+registered (its press lands a frame or two after the schedule's start):
+port frame n is compared with dump n + OFFSET.
+
+port_sim.txt is `shhost gwsim`'s output (one line a frame: F<n> then
+<state><face> in hex per cell of the 9 x 35 grid); the dumps are
+bizhawk/gw_probe2.lua's gw2_grid_NNNN.bin (the 1260 grid bytes: state,
+face, and the drawer's two copies per cell). Prints, per frame, the
+cells whose state or face differ (the copies are not compared), and a
+summary. Verification only (docs/greatwall.md).
+"""
+
+import os
+import sys
+
+
+def main(argv):
+    sim_path, dump_dir, prefix = argv[1], argv[2], argv[3]
+    offset = int(argv[4]) if len(argv) > 4 else 0
+    sim = {}
+    for line in open(sim_path, encoding='utf-8'):
+        parts = line.split()
+        if not parts or not parts[0].startswith('F'):
+            continue
+        n = int(parts[0][1:])
+        sim[n] = [(int(c[:2], 16), int(c[2:], 16)) for c in parts[1:]]
+    first_bad = None
+    bad_frames = 0
+    frames = 0
+    for n in sorted(sim):
+        path = os.path.join(dump_dir, f'{prefix}_{n + offset:04d}.bin')
+        if not os.path.exists(path):
+            continue
+        d = open(path, 'rb').read()
+        # the dump starts at cell (0, 0) (+0x67); the simulation prints
+        # from the three padding cells before it
+        orig = [(d[4 * i], d[4 * i + 1]) for i in range(9 * 35)]
+        diffs = [(i + 3, sim[n][i + 3], orig[i]) for i in range(9 * 35 - 3) if sim[n][i + 3] != orig[i]]
+        frames += 1
+        if diffs:
+            bad_frames += 1
+            if first_bad is None:
+                first_bad = n
+            if bad_frames <= 6:
+                print(f'F{n}: {len(diffs)} cells differ; first few:')
+                for i, p, o in diffs[:8]:
+                    row, col = (i - 3) // 35, (i - 3) % 35
+                    print(f'  cell {i} (row {row} col {col}): port state {p[0]:02X} face {p[1]:02X}, original state {o[0]:02X} face {o[1]:02X}')
+    print(f'{frames} frames compared, {bad_frames} differ' + (f', the first at F{first_bad}' if first_bad is not None else ''))
+    return 1 if bad_frames else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
