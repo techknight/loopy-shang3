@@ -50,6 +50,7 @@ static uint8_t cursor_cells[58752];                // the cursor frames
 static uint8_t frame_cells[25984];                 // the NBG2 8x8 cells
 static uint8_t delfx_pix[SH_DELFX_RAW_MAX];        // the style's removal-burst frames
 static uint8_t shadow_pix[SH_SHADOW_RAW];          // the shadow pieces
+static uint8_t msg_pix[SH_MSG_RAW];                // the Message task's sprites
 #ifdef LP_MODE_stage
 static uint8_t garc_bar[64];                       // CG_GARC definition 31, the timer bar's cell
 static uint8_t scorefx_pix[SH_SCOREFX_RAW];        // ScoreEffect's numbers
@@ -734,6 +735,60 @@ static void ScoreFxFrame(void)
 }
 #endif
 
+// --- Message (docs/hud_boxes.md 1) ---------------------------------------------------
+
+// sub_06033F56(msg, mode): sprite 0x42 + msg at (160, y), y = 226 in the
+// stage game and 220 in the free mode, shown 48 of every 64 frames for
+// 64 * mode frames (-1: until replaced), bucket 6; hidden once the stage
+// is cleared or the game over (GameMain +0x66 / +0x67).
+static struct {
+	int16_t msg;        // +0x44, -1 none
+	int16_t counter;    // +0x46
+	int16_t time;       // +0x48, 64-frame units
+	uint8_t hidden;     // GameMain +0x66 / +0x67
+} message = { -1, 0, 0, 0 };
+
+static void MessageSet(int msg, int mode)
+{
+	message.msg = (int16_t) msg;
+	message.counter = 0;
+	message.time = (int16_t) mode;
+}
+
+static void MessageFrame(void)
+{
+	const sh_def_t *d;
+	int sx, sy, r, c;
+	uint8_t *fb = LP_Fb();
+
+	if (message.hidden || message.msg < 0)
+		return;
+	if (message.time != -1 && (message.counter & 0x3F) == 0) {
+		if (--message.time < 0) {
+			message.msg = -1;
+			message.time = 0;
+			return;
+		}
+	}
+	if ((message.counter & 0x30) != 0x30) {
+		d = &sh_msg_def[message.msg];
+		sx = 160 - CROP_X + d->hx;
+		sy = (STAGE_MODE ? 226 : 220) + d->hy;
+		for (r = 0; r < d->h; ++r) {
+			if (sy + r < 0 || sy + r >= LP_FB_H)
+				continue;
+			for (c = 0; c < d->w; ++c) {
+				uint8_t v = msg_pix[d->off + r * d->w + c];
+
+				if (v && sx + c >= 0 && sx + c < LP_FB_W)
+					fb[(sy + r) * LP_FB_W + sx + c] = v;
+			}
+		}
+		LP_FbTouch(sx, sy, d->w, d->h);
+	}
+	message.counter = (int16_t) ((message.counter + 1) & 0x7FFF);
+}
+
 // --- the cursor (PlCur's NBG0 frame) -----------------------------------------------
 
 static void Cursor(void)
@@ -839,6 +894,7 @@ void LP_SceneClassic(void)
 	LP_LzUnpack(frame_cells, &sh_game_cells_lz);
 	LP_LzUnpack(delfx_pix, &sh_delfx_lz[style]);
 	LP_LzUnpack(shadow_pix, &sh_shadow_lz);
+	LP_LzUnpack(msg_pix, &sh_msg_lz);
 	memset(delfx, 0, sizeof delfx);
 #ifdef LP_MODE_stage
 	LP_LzUnpack(garc_bar, &sh_garc_lz[31]);
@@ -957,6 +1013,9 @@ void LP_SceneClassic(void)
 			}
 #endif
 		for (i = 0; i < game.nevents; ++i)
+			if (game.events[i].type == SH_EV_MESSAGE)
+				MessageSet(game.events[i].arg, game.events[i].cell);
+		for (i = 0; i < game.nevents; ++i)
 			if (game.events[i].type == SH_EV_DELFX) {
 				int x, y;
 
@@ -1019,6 +1078,8 @@ void LP_SceneClassic(void)
 		HudBar();
 		ScoreFxFrame();
 #endif
+		// Bucket 6: above the tiles' buckets, under the cursor's NBG0.
+		MessageFrame();
 		Cursor();
 #ifdef LP_DEBUG_FRAME
 		// Two rows of 8 bits at the top left (build with

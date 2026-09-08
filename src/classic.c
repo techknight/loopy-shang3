@@ -234,7 +234,7 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 			if (g->status == 0) {
 				g->state = SH_CL_CLEARED;
 				g->countdown = (int16_t) (g->free_mode ? 0x78 : 0x5A);
-				Event(g, SH_EV_MESSAGE, 5, -1);
+				Event(g, SH_EV_MESSAGE, 5, 2);   // sub_06033F56(5, 2): 128 frames
 				Event(g, SH_EV_BGM, 0x14, -1);
 			} else if (g->status == 1) {
 				g->state = SH_CL_NOMOVES;
@@ -262,6 +262,8 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 		// frames; then the board waits (state 4: Start, docs/rules.md).
 		if (--g->countdown <= 0) {
 			Event(g, SH_EV_REVEAL, 0x32, -1);
+			if (g->free_mode)
+				Event(g, SH_EV_MESSAGE, 6, -1);   // 0x0603F6D2: the dead-board notice, until Start
 			g->state = SH_CL_DONE;
 		}
 		break;

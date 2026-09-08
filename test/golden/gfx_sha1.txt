@@ -65,6 +65,7 @@ e792e2a0cf726682dbc3a8d285434339ca49bdb1  game.edges
 570cfe8abc8200645b2fbc21df746ffc87efc242  game.garc
 dfb3721dd32a7425bd38de61d0520c196d84baaf  game.garc_def
 ebcd371f2bffd25bc564d44a8d8145145bc1c89e  game.gkeep
+6ff79297192dea582dda2bdd864174bc1e22fc89  game.msg
 b4f3ff0909d9662b3e6aba45a7d5b0ec4a3f6c7a  game.pal
 e1e7c285888e560313c8f5c674f2e500fbe88c15  game.scorefx
 27fa4b14ee6aee49ffab64d6df7e9c711b1c2cf9  game.shadow

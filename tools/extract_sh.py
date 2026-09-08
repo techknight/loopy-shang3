@@ -209,6 +209,11 @@ def main(argv):
         delfx_first.append(first)
         delfx_blobs.append(blob)
         delfx_defs.append(defs)
+    # the Message task's sprites (docs/hud_boxes.md 1): CG_GAME sprite ids
+    # 0x42..0x4A (shuffle done, race, time up, no moves, blank, cleared, dead
+    # board, P1 / P2 wins), packed apart
+    msg_blob, msg_defs = pack_sprites(game_sprites[0x42:0x4B], lut0)
+    golden['game.msg'] = sha(msg_blob)
     # ScoreEffect's number sprites (docs/hud_score.md): CG_GAME sprite ids
     # 0x4C..0x65 (P1's 10..90, 100..900, x2..x9), packed apart like the burst
     scorefx_blob, scorefx_defs = pack_sprites(game_sprites[0x4C:0x66], lut0)
@@ -277,6 +282,7 @@ def main(argv):
         for k, b in enumerate(garc_blobs):
             gblobs.append((f'sh_blob_garc{k:02d}', len(b), sh_lz.compress(b), f'garc{k:02d}.lz'))
         gblobs.append(('sh_blob_scorefx', len(scorefx_blob), sh_lz.compress(scorefx_blob), 'scorefx.lz'))
+        gblobs.append(('sh_blob_msg', len(msg_blob), sh_lz.compress(msg_blob), 'msg.lz'))
         for name in TILE_SHEETS:
             lab = name[3:].lower()
             gblobs.append((f'sh_blob_tile_{lab}', len(tile_blobs[lab]), sh_lz.compress(tile_blobs[lab]), f'tile_{lab}.lz'))
@@ -457,6 +463,12 @@ def main(argv):
         g.append(f'	{lz(f"sh_blob_garc{k:02d}")},')
     g += ['};',
           c_defs('sh_garc_def', garc_defs),
+          '// Message (docs/hud_boxes.md 1): sprite ids 0x42..0x4A by message id 0..8,',
+          '// drawn at (160 + hx, y + hy), y = 226 stage game / 220 free mode / 188 Qingdao.',
+          '#define SH_MSG_ID_BASE 0x42',
+          f'#define SH_MSG_RAW {len(msg_blob)}',
+          f'static const lp_lz_t sh_msg_lz = {lz("sh_blob_msg")};',
+          c_defs('sh_msg_def', msg_defs),
           '// ScoreEffect (docs/hud_score.md): sprite ids 0x4C..0x65, by id - 0x4C:',
           '// 0..8 = 10..90 (hot spot -11,-3), 9..17 = 100..900 (-8,-3), 18..25 = x2..x9.',
           '#define SH_SCOREFX_ID_BASE 0x4C',
