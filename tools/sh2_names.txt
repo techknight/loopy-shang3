@@ -90,3 +90,15 @@
 0604F24C PlCur_reg
 0605090C WaitExec_reg
 060509B4 WaitEveExec_reg
+06021716 VblankIn
+060217E2 VblankOut
+0602165C FrameBegin
+0602374C PadHoldUpdate
+0602394C PadHoldUpdate2
+06023198 PerParse
+06023718 PerAccept
+0602367C PerAssign
+06023AE6 MouseThreshold
+060ACB1A SmpcIsr
+060AA460 SmpcIntback
+06052504 memcpy_regs
