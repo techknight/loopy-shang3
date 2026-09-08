@@ -89,6 +89,17 @@ SECTIONS {
   __data_link_end = ADDR(.data) + SIZEOF(.data);
   __data_load_start = LOADADDR(.data);
 
+  /* The scenes' statics overlay one region: only one scene runs at a
+     time (platform/lp_game.h; LP_SceneWipe zeroes the region on entry). */
+  OVERLAY ALIGN(4) : NOCROSSREFS {
+    .scene_classic { obj/platform/lp_scene_classic.o(.bss .bss.* COMMON) }
+    .scene_map     { obj/platform/lp_scene_map.o(.bss .bss.* COMMON) }
+    .scene_gallery { obj/platform/lp_scene_gallery.o(.bss .bss.* COMMON) }
+  } >RAM
+
+  __scene_link_start = ADDR(.scene_classic);
+  __scene_link_end = .;
+
   .bss ALIGN(4) (NOLOAD) : SUBALIGN(4) {
     *(.bss)
     *(.bss.*)

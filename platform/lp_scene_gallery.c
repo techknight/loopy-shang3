@@ -22,6 +22,7 @@
 #include "lp_platform.h"
 #include "lp_input.h"
 #include "lp_video.h"
+#include "lp_game.h"
 #include "lp_lz.h"
 
 #include "sh_assets.h"
@@ -70,7 +71,7 @@ static void DrawCells(unsigned count, int first_row)
 	LP_FbTouchAll();
 }
 
-void LP_SceneGallery(void)
+int LP_SceneGallery(void)
 {
 	int mode = 0;          // 0 pictures, 1 tile sheets
 	int idx = LP_SCENE_FROM;
@@ -126,6 +127,7 @@ void LP_SceneGallery(void)
 		}
 		LP_VideoPresent();
 	}
+	return LP_NEXT_HALT;
 }
 
 #endif

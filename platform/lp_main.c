@@ -23,9 +23,8 @@
 
 #include "lps.h"
 
+#include "lp_game.h"
 int LP_SoundUp(void);
-void LP_SceneGallery(void);
-void LP_SceneClassic(void);
 
 // Palette: 0 black; 1..15 a grey ramp for the top band; 16.. a few solid
 // colours for the boxes.
@@ -80,12 +79,45 @@ int main(void)
 	LP_ClockInit();
 	LP_TRACE(3);
 
+	{
+		// The scene chain (docs/game.md: sub_06033270's transitions). The
+		// build's SCENE= picks the first; LP_STAGE the stage; the RNG is
+		// seeded once, as main does, advanced LP_SCENE_FROM draws (376
+		// reproduces the board verified under BizHawk).
+		int next = LP_NEXT_HALT;
+		int n;
+
 #ifdef LP_SCENE_gallery
-	LP_SceneGallery();
+		next = LP_NEXT_GALLERY;
 #endif
 #ifdef LP_SCENE_classic
-	LP_SceneClassic();
+		next = LP_NEXT_CLASSIC;
 #endif
+		lp_game.mode = 0;
+		lp_game.stage = LP_STAGE;
+#ifdef LP_MODE_stage
+		lp_game.free_mode = 0;
+#else
+		lp_game.free_mode = 1;
+#endif
+		sh_rng_seed(&lp_game.rng, 0);
+		for (n = 0; n < LP_SCENE_FROM; ++n)
+			(void) sh_rng_next(&lp_game.rng);
+		while (next != LP_NEXT_HALT) {
+			LP_SceneWipe();
+			switch (next) {
+			case LP_NEXT_CLASSIC: next = LP_SceneClassic(); break;
+			case LP_NEXT_MAP: next = LP_SceneMap(); break;
+#ifdef LP_SCENE_gallery
+			case LP_NEXT_GALLERY: next = LP_SceneGallery(); break;
+#endif
+			default: next = LP_NEXT_HALT; break;
+			}
+		}
+		// A scene not ported yet: hold its last frame.
+		for (;;)
+			LP_VideoPresent();
+	}
 
 	for (i = 1; i < 16; ++i)
 		LP_PalSet(i, RGB555(i * 2, i * 2, i * 2));

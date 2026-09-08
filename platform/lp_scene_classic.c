@@ -45,6 +45,7 @@ int LP_SoundUp(void);
 
 #include "classic.h"
 #include "sh_layouts.h"
+#include "lp_game.h"
 #include "sh_assets.h"
 #include "sh_game.h"
 
@@ -1918,9 +1919,8 @@ static void Cursor(void)
 
 // --- the scene ---------------------------------------------------------------------
 
-void LP_SceneClassic(void)
+int LP_SceneClassic(void)
 {
-	sh_rng_t rng;
 	sh_cursor_in_t in;
 	uint32_t frame = 0;
 	unsigned i;
@@ -1936,10 +1936,11 @@ void LP_SceneClassic(void)
 	// The stage game at LP_STAGE (0x0609E5B8): the stage table's layout and
 	// picture (a bonus stage has none and is not ported: its picture falls
 	// back to the first).
-	stage = LP_STAGE;
+	stage = lp_game.stage;
 	pic_index = sh_stage_pic[stage] < 0 ? 0 : sh_stage_pic[stage];
 	sh_timer_init(&timer, 2);            // option 0x060A0D96's default 2: three minutes (docs/game.md)
 	sh_score_init(&score);
+	score.value = lp_game.score;         // the carried score (sub_0603EBC4's registration)
 	sh_topscore_init(&top, (int32_t) sh_rank_default[0][0].score);   // the mode's ranking table, entry 0
 	for (i = 0; i < 148; ++i) {
 		faces[i].points = sh_tile_face[style][i].points;
@@ -2000,19 +2001,10 @@ void LP_SceneClassic(void)
 	// StageBgm(stage) -- the free mode plays for its stage 0x0609E5B8 = 0.
 	LP_SfxInit();
 	LP_SfxPlayBgm(LP_SfxStageSong(STAGE_MODE ? (unsigned) stage : 0));
-	// Seed 0 as main does, advanced LP_SCENE_FROM draws (376 reproduces
-	// the board verified under BizHawk, docs/game.md).
-	sh_rng_seed(&rng, 0);
-	{
-		int n;
-
-		for (n = 0; n < LP_SCENE_FROM; ++n)
-			(void) sh_rng_next(&rng);
-	}
 	// GameMain's registration (frame 0): the cursor slides in; the Classic
 	// task itself registers at sub_06032A40 (frame 100): the deal and the
 	// build-up (sh_classic_register below).
-	sh_classic_start(&game, sh_layout_classic[stage], &rng, 2, !STAGE_MODE);
+	sh_classic_start(&game, sh_layout_classic[stage], &lp_game.rng, 2, !STAGE_MODE);
 	// The box clamp keeps the hand on the visible 256 columns rather than
 	// the original's 320 (docs/assets.md 1).
 	sh_cursor_screen(&game.cursor, CROP_X, CROP_X + LP_FB_W - 1);
@@ -2409,6 +2401,21 @@ void LP_SceneClassic(void)
 		}
 #endif
 		LP_VideoPresent();
+#ifdef LP_MODE_stage
+		// sub_06033270 after the clear's exit fade: the score carried, the
+		// stage advanced (sub_0603339E: 0x0609E5B8 += 1), the map next
+		// (stage 29 would be the ending; the ranking's name entry after a
+		// game over -- both unported: the frame is held).
+		if (clear.exit_on && !fade_a.active && !fade_b.active) {
+			lp_game.score = score.value;
+			if (stage >= 29)
+				return LP_NEXT_HALT;
+			lp_game.stage = (uint16_t) (stage + 1);
+			return LP_NEXT_MAP;
+		}
+		if (over.done)
+			return LP_NEXT_HALT;
+#endif
 	}
 }
 
