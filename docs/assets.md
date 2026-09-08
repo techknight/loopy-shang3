@@ -75,11 +75,12 @@ below.
    - **The ranking screen** (2026-09-09, docs/rank.md): the 304-px
      picture loses 24 columns of its border at each side; the naming's
      seconds (x 280..292) sit 8 px further left so both digits show.
-   - **The ending** (2026-09-09, docs/ending.md): the congratulation and
-     the hall are cropped to columns 32..287; the credits lines (296 px
-     from x 16) are **scaled to 256 columns** by nearest sampling, the
-     one place the port resamples text: a crop would cut the years or
-     the names.
+   - **The ending** (2026-09-09, docs/ending.md): the hall is cropped to
+     columns 32..287; the congratulation certificate (its text runs edge
+     to edge) and the credits lines (296 px from x 16) are **scaled to
+     256 columns** by nearest sampling, the two places the port resamples
+     text: a crop would cut the certificate's lines, the years or the
+     names (the user's call, 2026-09-10).
 2. **Players**: one controller port. The disassembly (docs/rules.md)
    shows every two-player mode is simultaneous -- both player blocks are
    polled in the same frame, two cursors on one shared board (Qingdao

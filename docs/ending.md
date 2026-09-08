@@ -105,8 +105,9 @@ the doors fully open at about +4565, the exit at +6207, the ranking at
   two pictures' colours (quantised together) in entries 1..190.
 - The crawl: each line is its own blob, unpacked into a 16-line ring as
   it enters, drawn each frame at its scrolled row above the sprites.
-  The lines (296 px from x 16) are scaled to 256 columns
-  (docs/assets.md 1). The pictures are cropped to columns 32..287.
+  The lines (296 px from x 16) and the congratulation certificate are
+  scaled to 256 columns; the hall is cropped to columns 32..287
+  (docs/assets.md 1).
 - The doors as column-wise scaled blits (a quad turned about a vertical
   axis keeps its columns vertical), the FIN mark as a scaled blit, the
   candles' sequence, the room's offsets (-10 to 0) as palette offsets.

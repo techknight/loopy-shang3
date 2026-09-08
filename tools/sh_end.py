@@ -14,10 +14,10 @@ descriptors 0x06071D54 / 0x06071D94 / 0x06071DD4 EndMain loads itself):
             pattern-name blocks (definitions 0x06071984: 296 x 16 or 288 x
             16); palette +0x30AB4 (16 colours)
 
-The port's screen is 256 wide: the pictures are cropped to columns
-32..287; the credits lines (296 px at x 16 of 320, so 16..311) are
-scaled to 256 columns by nearest sampling -- a crop would cut the years
-or the names (docs/assets.md 1). Each line is its own blob, unpacked as
+The port's screen is 256 wide: the hall is cropped to columns 32..287;
+the congratulation (a certificate whose text runs edge to edge) and the
+credits lines (296 px at x 16 of 320, so 16..311) are scaled to 256
+columns by nearest sampling -- a crop would cut the text (docs/assets.md 1). Each line is its own blob, unpacked as
 it enters the crawl (the scene's RAM). The palette: entries 191..255 stay the last
 stage's photograph (the game palette's photo region -- the stage 30
 picture is shown under the congratulation); the sprites' colours, the
@@ -109,20 +109,26 @@ def extract(store):
                 row = row[::-1]
             pic1[(cy + r) * PIC_W + cx:(cy + r) * PIC_W + cx + 8] = row
     hall = f[HALL:HALL + PIC_W * PIC_H]
+    # the congratulation scaled to 256 columns (output x reads x * 320 / 256)
+    pic1_s = bytearray()
+    for y in range(PIC_H):
+        pic1_s += bytes(pic1[y * PIC_W + (x * PIC_W) // OUT_W] for x in range(OUT_W))
     hist = {}
-    for src in (pic1, hall):
-        for y in range(PIC_H):
-            for v in src[y * PIC_W + CROP_X:y * PIC_W + CROP_X + OUT_W]:
-                if v:
-                    hist[ppal[v]] = hist.get(ppal[v], 0) + 1
+    for v in pic1_s:
+        if v:
+            hist[ppal[v]] = hist.get(ppal[v], 0) + 1
+    for y in range(PIC_H):
+        for v in hall[y * PIC_W + CROP_X:y * PIC_W + CROP_X + OUT_W]:
+            if v:
+                hist[ppal[v]] = hist.get(ppal[v], 0) + 1
     budget = PHOTO_BASE - 1 - len(colours)
     photo = sh_pal.quantise(hist, budget, colours)
     photo_base = 1 + len(colours)
     plut = [0] + [photo_base + sh_pal.nearest(ppal[i], photo) for i in range(1, 256)]
     pic1_out = bytearray()
     hall_out = bytearray()
+    pic1_out += bytes(plut[v] for v in pic1_s)
     for y in range(PIC_H):
-        pic1_out += bytes(plut[v] for v in pic1[y * PIC_W + CROP_X:y * PIC_W + CROP_X + OUT_W])
         hall_out += bytes(plut[v] for v in hall[y * PIC_W + CROP_X:y * PIC_W + CROP_X + OUT_W])
     merged = [None] + colours + photo
     while len(merged) < 256:
@@ -178,7 +184,7 @@ def header(m, lz_ref):
     words = [0 if c is None else sh_pal.loopy_word(c) for c in m['pal']]
     h = ['#ifndef SH_END_H', '#define SH_END_H', '',
          '// The ending (EndMain, docs/ending.md): CG_END\'s sprites, the congratulation',
-         '// and hall pictures (256 columns, one quantised palette), the 61 credits lines',
+         '// (scaled to 256 columns) and the hall (cropped), one quantised palette, the 61 credits lines',
          '// (scaled to 256 x 16 8bpp, index 0 clear, one blob each), the crawl tables', '// and the candle sequence.', '',
          f'#define SH_END_DEFS {len(m["defs"])}', f'#define SH_END_RAW {len(m["blob"])}',
          f'#define SH_END_PIC_W {OUT_W}', f'#define SH_END_PIC_H {PIC_H}', f'#define SH_END_CROP_X {CROP_X}',
