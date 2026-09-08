@@ -178,10 +178,6 @@ Nothing yet: M0 is the bring-up ROM.
   players, the stage and the password) and ConfMain (OPTIONS) are not
   ported: the title stays on idle, ARCADE MODE starts the stage game at
   the build's LP_STAGE, OPTIONS returns to the menu.
-- **The free mode at run time** (M4): the classic scene compiles as
-  either the free or the stage game (MODE=); the title's ORIGINAL MODE
-  can only start the game the build carries until the mode is a
-  run-time flag.
 - **The bonus title's rainbow** (M7, docs/bonus.md): extract the gouraud
   tables the BonusBoard quads and the face-up card use (VDP1 VRAM, loaded
   with CG_BNS?) and bake them into the sprites at extraction, so the

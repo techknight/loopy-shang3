@@ -48,10 +48,8 @@ int LP_SoundUp(void);
 #include "lp_game.h"
 #include "sh_assets.h"
 #include "sh_game.h"
-#ifdef LP_MODE_stage
 #include "bonus.h"
 #include "sh_bonus.h"
-#endif
 
 static sh_classic_t game;
 
@@ -64,7 +62,6 @@ static uint8_t delfx_pix[SH_DELFX_RAW_MAX];        // the style's removal-burst 
 static uint8_t shadow_pix[SH_SHADOW_RAW];          // the shadow pieces
 static uint8_t msg_pix[SH_MSG_RAW];                // the Message task's sprites
 static uint8_t mask_colour;    // the entry nearest CRAM 0x21F: the track, the boards' backdrop
-#ifdef LP_MODE_stage
 static uint8_t garc_bar[64];                       // CG_GARC definition 31, the timer bar's cell
 // StageBoard's art: the plate (definition 0x2D, 224x64), the stage's glyphs
 // (32x32 each, up to five), STAGE (0x40, 40x16) and two digits (0x35.., 8x16)
@@ -133,10 +130,11 @@ extern uint32_t dbg_ms_dissolve, dbg_ms_rest;
 #endif
 static void HudCells(void);
 static void StageBoardFrame(void);
-#define STAGE_MODE 1
-#else
-#define STAGE_MODE 0
-#endif
+// The mode at run time (0x0609E5B0 == 0): the stage game from the title's
+// ARCADE MODE / SelMain, or the free game (ORIGINAL MODE). Both are
+// compiled into every build; MODE= only picks the SCENE=classic boot.
+static uint8_t stage_mode;
+#define STAGE_MODE stage_mode
 static void MenuOpen(int kind);
 static int MenuFrame(const sh_cursor_in_t *in);
 static void MenuDraw(void);
@@ -250,10 +248,8 @@ static uint16_t cur_pal_base(unsigned i)
 {
 	if (i >= SH_PAL_TINT_BASE && i < SH_PAL_TINT_BASE + SH_PAL_TINT_N)
 		return reserve_base[i - SH_PAL_TINT_BASE];
-#ifdef LP_MODE_stage
 	if (bonus_pal_on && i >= SH_PAL_TILE_BASE && i < SH_PAL_TILE_BASE + SH_BONUS_COLOURS)
 		return sh_bonus_pal[i - SH_PAL_TILE_BASE];
-#endif
 	return sh_game_pal[style][pic_index][i];
 }
 
@@ -603,19 +599,13 @@ static void ComposeClip(void)
 {
 	Photo();
 	TilesLeft();
-#ifdef LP_MODE_stage
 	HudCells();
-#endif
 	Board();
-#ifdef LP_MODE_stage
 	BonusCompose();                          // the bonus game: buckets 6 and 0
 	StageBoardFrame();                       // bucket 0, on top, while it is up
-#endif
 	MenuDraw();                              // the boards, bucket 0
 	OverPlate();                             // NBG3's plate over all of it
-#ifdef LP_MODE_stage
 	ClearCompose();
-#endif
 }
 
 static void ComposeAll(void)
@@ -736,7 +726,6 @@ static void DelFxFrame(void)
 	}
 }
 
-#ifdef LP_MODE_stage
 // --- the stage game's HUD (docs/hud_timer.md, docs/hud_score.md) -------------------
 
 // NBG2 cell text at a pixel position (the port's re-laid HUD, docs/assets.md 1).
@@ -809,7 +798,7 @@ static void HudCells(void)
 {
 	char buf[7];
 
-	if (!hud_on || (clear.hud_gone && !bonus_pal_on))      // NBG0/1/2 off from T0+141 of the clear
+	if (!STAGE_MODE || !hud_on || (clear.hud_gone && !bonus_pal_on))      // NBG0/1/2 off from T0+141 of the clear
 		return;
 	// The HUD lives in rows 16..24 (the score row) and 200..232 (the panel
 	// and boxes); a tile's recompose in between need not visit its cells.
@@ -830,7 +819,6 @@ static void HudCells(void)
 	TextAt(0, HUD_TOP_X + 32, HUD_ROW_Y, buf);
 }
 
-#endif   /* LP_MODE_stage: the boards serve both modes */
 
 // --- The boards (docs/hud_boxes.md 4..6) --------------------------------------
 //
@@ -889,11 +877,7 @@ static int GarcHiIndex(int def)
 // returns 0 in the free mode).
 static int MenuTimeLeft(void)
 {
-#ifdef LP_MODE_stage
-	return sh_timer_op(&timer, 0, 0) > 0;
-#else
-	return 0;
-#endif
+	return STAGE_MODE && sh_timer_op(&timer, 0, 0) > 0;
 }
 
 // The registration: the work, the art (unpacked on each open: the four
@@ -1359,7 +1343,6 @@ static void OverDraw(void)
 	}
 }
 
-#ifdef LP_MODE_stage
 // The track (TimerMask: character 65, an 8x8 cell, stretched to 145x4 with
 // CMDCOLR 0x2210 -- CRAM entry 0x21F, near black) and the bar (Timer:
 // GARC definition 31 stretched to (w+1) x 3), into the framebuffer each
@@ -1460,7 +1443,7 @@ static void HudBar(void)
 {
 	static uint8_t solid[64];
 
-	if (!hud_on || timer.frozen)
+	if (!STAGE_MODE || !hud_on || timer.frozen)
 		return;
 	if (!solid[0])
 		memset(solid, mask_colour, sizeof solid);
@@ -1522,7 +1505,6 @@ static void ScoreFxFrame(void)
 			e->active = 0;
 	}
 }
-#endif
 
 // --- Message (docs/hud_boxes.md 1) ---------------------------------------------------
 
@@ -1580,7 +1562,6 @@ static void MessageFrame(void)
 	message.counter = (int16_t) ((message.counter + 1) & 0x7FFF);
 }
 
-#ifdef LP_MODE_stage
 // --- the stage clear (docs/stage_clear.md) --------------------------------------------
 
 // sub_06032F6A (T0+91): the cursors parked (20-frame slide, input off),
@@ -2329,8 +2310,6 @@ static void BonusFrame(const sh_cursor_in_t *in)
 	}
 }
 
-#endif
-
 // --- the cursor (PlCur's NBG0 frame) -----------------------------------------------
 
 static void Cursor(void)
@@ -2383,15 +2362,18 @@ int LP_SceneClassic(void)
 	// board bizhawk/board_dump.lua verified (docs/game.md); its picture is
 	// the free-mode table's entry 0x060A0E61 = 0 (ST01, verified by the
 	// CRAM dump of bizhawk/nbg2_dump.lua).
-#ifdef LP_MODE_stage
+	stage_mode = (uint8_t) !lp_game.free_mode;
+	bonus_stage = 0;
+	bonus_pal_on = 0;
+	bonus_totals_on = 0;
+	memset(&bonus, 0, sizeof bonus);
+	memset(&clear, 0, sizeof clear);
+	if (STAGE_MODE) {
 	// The stage game at LP_STAGE (0x0609E5B8): the stage table's layout and
 	// picture; a bonus stage (descA = CG_BNS) shows CG_BNS's picture, the
 	// pipeline's 22nd, and runs the bonus game after the clear (docs/bonus.md).
 	stage = lp_game.stage;
 	bonus_stage = (uint8_t) (sh_stage_pic[stage] < 0);
-	bonus_pal_on = 0;
-	bonus_totals_on = 0;
-	memset(&bonus, 0, sizeof bonus);
 	pic_index = bonus_stage ? SH_ST_COUNT : sh_stage_pic[stage];
 	sh_timer_init(&timer, 2);            // option 0x060A0D96's default 2: three minutes (docs/game.md)
 	sh_score_init(&score);
@@ -2401,10 +2383,10 @@ int LP_SceneClassic(void)
 		faces[i].points = sh_tile_face[style][i].points;
 		faces[i].time = sh_tile_face[style][i].time;
 	}
-#else
+	} else {
 	stage = 29;
 	pic_index = sh_free_pic[0];
-#endif
+	}
 	TintReset();
 	reserve_base[PAL_WHITE - SH_PAL_TINT_BASE] = 0x7FFF;
 	// GameMain frame 0: black (colour offsets A and B at -31), no tint yet.
@@ -2443,13 +2425,13 @@ int LP_SceneClassic(void)
 	LP_LzUnpack(shadow_pix, &sh_shadow_lz);
 	LP_LzUnpack(msg_pix, &sh_msg_lz);
 	memset(delfx, 0, sizeof delfx);
-#ifdef LP_MODE_stage
-	LP_LzUnpack(garc_bar, &sh_garc_lz[31]);
-	StageBoardInit();
 	stage_board_on = 0;
-	LP_LzUnpack(scorefx_pix, &sh_scorefx_lz);
-	memset(scorefx, 0, sizeof scorefx);
-#endif
+	if (STAGE_MODE) {
+		LP_LzUnpack(garc_bar, &sh_garc_lz[31]);
+		StageBoardInit();
+		LP_LzUnpack(scorefx_pix, &sh_scorefx_lz);
+		memset(scorefx, 0, sizeof scorefx);
+	}
 
 	LP_PadHoldInit();
 	// GameMain's registration (sub_06032494) starts the stage's song:
@@ -2463,7 +2445,7 @@ int LP_SceneClassic(void)
 	// The box clamp keeps the hand on the visible 256 columns rather than
 	// the original's 320 (docs/assets.md 1).
 	sh_cursor_screen(&game.cursor, CROP_X, CROP_X + LP_FB_W - 1);
-#ifdef LP_MODE_stage
+	if (STAGE_MODE) {
 	sh_classic_hud(&game, &timer, &score, &top);
 	sh_classic_faces(&game, faces);
 	{
@@ -2476,7 +2458,7 @@ int LP_SceneClassic(void)
 
 		sh_classic_boxes(&game, help, back, lamp);
 	}
-#endif
+	}
 	ComposeAll();
 	prev_left = game.board.left;
 	prev_sel = game.board.player[0].selected;
@@ -2571,14 +2553,12 @@ int LP_SceneClassic(void)
 			sh_classic_debug_clear(&game);
 		if (in.r == 60 && game.state == SH_CL_PLAY)
 			sh_classic_debug_stuck(&game);
-#ifdef LP_MODE_stage
-		if (in.r == 0 && game.state == SH_CL_PLAY && timer.rem > 120)
+		if (STAGE_MODE && in.r == 0 && game.state == SH_CL_PLAY && timer.rem > 120)
 			timer.rem = timer.disp = 120;
-#endif
 #endif
 		sh_classic_frame(&game, &in, frame++);
 
-#ifdef LP_MODE_stage
+		if (STAGE_MODE) {
 		// The HUD tasks' frames (Eve pool order: after the mode task).
 		sh_timer_frame(&timer, gm_frame);
 		if (timer.beep >= 0)
@@ -2594,7 +2574,7 @@ int LP_SceneClassic(void)
 				CellPos((unsigned) game.events[i].cell, &x, &y);
 				ScoreFxStart(game.events[i].arg, x + CROP_X, y);
 			}
-#endif
+		}
 		// The boards' tasks (Eve pool order: after the mode, which polls
 		// their result the next frame -- here the same frame), and the
 		// selected item's flash / the seconds.
@@ -2657,13 +2637,10 @@ int LP_SceneClassic(void)
 				for (k = 0; k < 3; ++k)
 					from[k] = (int8_t) tint_off[k];
 				LP_ColRampStart(&ramp, game.events[i].arg, -1, -1, from, to);
-#ifdef LP_MODE_stage
-				ClearStart();
-#endif
+				if (STAGE_MODE)
+					ClearStart();
 			}
-#ifdef LP_MODE_stage
 		ClearFrame(&in);
-#endif
 
 		// What changed on the board this frame, and the rectangles it
 		// touches: a tile placed (the build-up) or removed (a match's
@@ -2706,13 +2683,11 @@ int LP_SceneClassic(void)
 			ComposeAll();
 		}
 		hint_served = 0;
-#ifdef LP_MODE_stage
-		if (game.help != prev_help || game.back != prev_back) {
+		if (STAGE_MODE && (game.help != prev_help || game.back != prev_back)) {
 			prev_help = game.help;
 			prev_back = game.back;
 			ComposeRect(HELP_X, HELP_Y, 64, 16);
 		}
-#endif
 		sel = game.board.player[0].selected;
 		if (sel != prev_sel) {
 			if (!sel && !game.hint_lit)
@@ -2738,10 +2713,11 @@ int LP_SceneClassic(void)
 #endif
 		// The burst (bucket 2) lies under the cursor (NBG0 above the sprites).
 		DelFxFrame();
-#ifdef LP_MODE_stage
+		if (STAGE_MODE) {
 		HudBar();
 		ScoreFxFrame();
 		OverMask(BAR_X, BAR_Y, 145, 4);      // the bar lies under NBG3's plate
+		}
 #ifdef LP_DEBUG_CLEAR
 		if (clear.active) {
 			// the clear's frame counter as a bar (t / 4 px) at the top left
@@ -2753,12 +2729,9 @@ int LP_SceneClassic(void)
 			LP_FbTouch(0, 2, LP_FB_W, 2);
 		}
 #endif
-#endif
 		// Bucket 6: above the tiles' buckets, under the cursor's NBG0.
 		MessageFrame();
-#ifdef LP_MODE_stage
 		ClearDraw();
-#endif
 		Cursor();
 		OverDraw();                          // the letters: priority 7, above everything
 #ifdef LP_DEBUG_FRAME
@@ -2776,12 +2749,10 @@ int LP_SceneClassic(void)
 			if (last_ms) {
 				acc[0] += now - last_ms;
 				acc[1] += work_t1 - work_t0;
-#ifdef LP_MODE_stage
 				if (clear.active) {
 					acc[2] += dbg_ms_dissolve;
 					acc[3] += dbg_ms_rest;
 				} else
-#endif
 				{
 					acc[2] += work_t2 - work_t1;
 					acc[3] += now - work_t2;
@@ -2856,7 +2827,7 @@ int LP_SceneClassic(void)
 		}
 #endif
 		LP_VideoPresent();
-#ifdef LP_MODE_stage
+		if (STAGE_MODE) {
 		// sub_06033270 after the clear's exit fade: the score carried, the
 		// stage advanced (sub_0603339E: 0x0609E5B8 += 1), the map next
 		// (stage 29 would be the ending; the ranking's name entry after a
@@ -2870,7 +2841,7 @@ int LP_SceneClassic(void)
 		}
 		if (over.done)
 			return LP_NEXT_HALT;
-#endif
+		}
 	}
 }
 

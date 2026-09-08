@@ -102,7 +102,9 @@ endif
 # MODE=free|stage: which game SCENE=classic boots into -- the free mode (the
 # title's first item: layout 29 over picture ST01, no timer or score) or the
 # stage game at STAGE (0-based; the stage table's layout and picture, timer,
-# score, HUD). FROM= advances the RNG before the deal either way.
+# score, HUD). Both games are compiled into every build (the mode is
+# lp_game.free_mode at run time: the title's items pick it); MODE= only
+# sets that boot's mode. FROM= advances the RNG before the deal either way.
 MODE ?= free
 STAGE ?= 0
 CFLAGS += -DLP_MODE_$(MODE) -DLP_STAGE=$(STAGE)
