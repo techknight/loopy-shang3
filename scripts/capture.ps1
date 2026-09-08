@@ -36,6 +36,14 @@ param(
     # anything that only exists while a button is held -- a directional sprite,
     # for instance, or the fact that holding fire stops the player moving.
     [string]$HoldKey = "",
+    # Let the emulator write the shots itself (its F10: the raw video buffer
+    # to a loopymse_*.png beside the ROM, moved to -Out). Works with the
+    # desktop session disconnected, where CopyFromScreen has no screen.
+    [switch]$EmuShot,
+    # Post the key messages to the emulator's window (WM_KEYDOWN / WM_KEYUP
+    # with the scan code SDL reads) instead of injecting them into the
+    # system input queue, which a disconnected desktop session drops.
+    [switch]$PostKeys,
     # Shoot the raw VDP raster instead of the window as the user sees it.
     #
     # The default emulator settings are for looking, not for measuring: with
@@ -67,6 +75,7 @@ $sig = @'
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
 [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, UIntPtr wParam, IntPtr lParam);
 [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint uCode, uint uMapType);
 [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
 [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
@@ -140,14 +149,41 @@ $vk = @{
 $KEYEVENTF_KEYUP = 0x2
 $KEYEVENTF_EXTENDEDKEY = 0x1
 
-function Send-Key([int]$code, [int]$holdMs) {
+# One key transition, by either route. $sys: F10 and Alt combinations
+# arrive as WM_SYSKEYDOWN / WM_SYSKEYUP.
+function Key-Down([int]$code, [bool]$sys = $false) {
     $scan = [Win32Cap]::MapVirtualKey([uint32]$code, 0)
-    # Arrow keys need the extended-key flag.
-    $ext = 0
-    if ($code -in 0x25, 0x26, 0x27, 0x28) { $ext = $KEYEVENTF_EXTENDEDKEY }
-    [Win32Cap]::keybd_event([byte]$code, [byte]$scan, [uint32]$ext, [UIntPtr]::Zero)
+    $isExt = $code -in 0x25, 0x26, 0x27, 0x28
+    if ($PostKeys) {
+        $lp = [int64](1 -bor ($scan -shl 16))
+        if ($isExt) { $lp = $lp -bor (1 -shl 24) }
+        $msg = if ($sys) { 0x104 } else { 0x100 }
+        [Win32Cap]::PostMessage($script:h, [uint32]$msg, [UIntPtr]$code, [IntPtr]$lp) | Out-Null
+    } else {
+        $ext = 0
+        if ($isExt) { $ext = $KEYEVENTF_EXTENDEDKEY }
+        [Win32Cap]::keybd_event([byte]$code, [byte]$scan, [uint32]$ext, [UIntPtr]::Zero)
+    }
+}
+function Key-Up([int]$code, [bool]$sys = $false) {
+    $scan = [Win32Cap]::MapVirtualKey([uint32]$code, 0)
+    $isExt = $code -in 0x25, 0x26, 0x27, 0x28
+    if ($PostKeys) {
+        $lp = [int64](1 -bor ($scan -shl 16) -bor 0xC0000000)
+        if ($isExt) { $lp = $lp -bor (1 -shl 24) }
+        $msg = if ($sys) { 0x105 } else { 0x101 }
+        [Win32Cap]::PostMessage($script:h, [uint32]$msg, [UIntPtr]$code, [IntPtr]$lp) | Out-Null
+    } else {
+        $ext = $KEYEVENTF_KEYUP
+        if ($isExt) { $ext = $ext -bor $KEYEVENTF_EXTENDEDKEY }
+        [Win32Cap]::keybd_event([byte]$code, [byte]$scan, [uint32]$ext, [UIntPtr]::Zero)
+    }
+}
+
+function Send-Key([int]$code, [int]$holdMs) {
+    Key-Down $code
     Start-Sleep -Milliseconds $holdMs
-    [Win32Cap]::keybd_event([byte]$code, [byte]$scan, [uint32]($ext -bor $KEYEVENTF_KEYUP), [UIntPtr]::Zero)
+    Key-Up $code
     Start-Sleep -Milliseconds 250
 }
 
@@ -179,7 +215,7 @@ if ($HoldKey -ne "") {
         $hscan = [Win32Cap]::MapVirtualKey([uint32]$holdCode, 0)
         $hext = 0
         if ($holdCode -in 0x25, 0x26, 0x27, 0x28) { $hext = $KEYEVENTF_EXTENDEDKEY }
-        [Win32Cap]::keybd_event([byte]$holdCode, [byte]$hscan, [uint32]$hext, [UIntPtr]::Zero)
+        Key-Down $holdCode
         # The pad is sampled once a field, so give it a few fields to register
         # and for the game to redraw at the new facing.
         Start-Sleep -Milliseconds 500
@@ -223,22 +259,42 @@ Start-Sleep -Milliseconds 400
 $base = [System.IO.Path]::GetFileNameWithoutExtension($Out)
 $ext = [System.IO.Path]::GetExtension($Out)
 
+$romDir = Split-Path -Parent $romFull
+# The shots go beside -Out (which may be absolute), numbered when several.
+$outBaseDir = $outDir
+if ([System.IO.Path]::IsPathRooted($Out)) { $outBaseDir = Split-Path -Parent $Out }
+elseif ((Split-Path -Parent $Out) -ne "") { $outBaseDir = Join-Path $outDir (Split-Path -Parent $Out) }
 for ($s = 1; $s -le $Shots; $s++) {
-    $bmp = New-Object System.Drawing.Bitmap $w, $ht
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
-
-    $name = if ($Shots -eq 1) { $Out } else { "${base}_${s}${ext}" }
-    $bmp.Save((Join-Path $outDir $name), [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose(); $bmp.Dispose()
+    $name = if ($Shots -eq 1) { [System.IO.Path]::GetFileName($Out) } else { "${base}_${s}${ext}" }
+    $outDir = $outBaseDir
+    if ($EmuShot) {
+        $before = Get-Date
+        Key-Down 0x79 $true
+        Start-Sleep -Milliseconds 60
+        Key-Up 0x79 $true
+        $got = $null
+        for ($t = 0; $t -lt 20 -and $got -eq $null; $t++) {
+            Start-Sleep -Milliseconds 100
+            $got = Get-ChildItem -Path $romDir -Filter "loopymse_*.png" -ErrorAction SilentlyContinue |
+                Where-Object { $_.LastWriteTime -ge $before.AddSeconds(-1) } |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        }
+        if ($got -eq $null) { Write-Output "NO EMULATOR SHOT (F10 not seen)"; continue }
+        Move-Item -Force $got.FullName (Join-Path $outDir $name)
+    } else {
+        $bmp = New-Object System.Drawing.Bitmap $w, $ht
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+        $bmp.Save((Join-Path $outDir $name), [System.Drawing.Imaging.ImageFormat]::Png)
+        $g.Dispose(); $bmp.Dispose()
+    }
     Write-Output "saved $name"
 
     if ($s -lt $Shots) { Start-Sleep -Milliseconds $ShotIntervalMs }
 }
 
 if ($holdCode -ne 0) {
-    [Win32Cap]::keybd_event([byte]$holdCode, [byte]$hscan,
-        [uint32]($hext -bor $KEYEVENTF_KEYUP), [UIntPtr]::Zero)
+    Key-Up $holdCode
 }
 
 $p.Kill()
