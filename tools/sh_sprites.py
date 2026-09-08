@@ -143,6 +143,7 @@ NBG2_DESC = 0x0606FD64            # the NBG2 cell descriptor (PN = CG_GKEEP)
 FREE_TABLE = 0x06066A20           # the free mode's picture table (index 0x060A0E61), 21 entries
 FREE_TABLE_N = 21
 TINT_TABLE = 0x060671BE           # sub_06033B60's picture tint: 6 x {r, g, b} s16
+GOURAUD_TABLES = 0x060671DC       # ColorGour's five descriptors: 4 vertices x {r, g, b} s16 each
 NBG2_CLASSIC_LAST = 20            # defs 0..17 the frame (0x0603948A), 18..20 the fonts (0x06028978)
 KINDS_TABLE = 0x060689F8          # 36 bytes, docs/game.md (follows the edge tables)
 

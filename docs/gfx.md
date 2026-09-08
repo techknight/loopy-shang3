@@ -140,7 +140,8 @@ laid out so the blobs are shared:
 | 0 | transparent / black | all |
 | 1..96 | every distinct colour of the HUD sprites, cursor frames, Classic NBG2 cells and banners, exactly (a sorted census: 8 + 51 + 21 + 13 + 12 colours, with overlaps) | all 63 palettes |
 | 97..175 | the tile style's colours (its A and B sheets minus the fixed ones: 74 / 76 / 79 for styles 0..2; the B sheets add nothing) | every stage of a style |
-| 176..255 | the photograph, quantised to 80 entries | one stage |
+| 176..191 | reserve: the platform's run-time copies of a tinted face's colours (the selection and hint tint, `docs/assets.md`); a face uses at most 21 colours, 16 covers 90% of them and the rest fall to the nearest copy | set at run time |
+| 192..255 | the photograph, quantised to 64 entries | one stage |
 
 So the sprite, cursor, frame and banner blobs are remapped once, the tile
 blobs once per style, the photo blobs once per stage; a stage's palette is
@@ -161,30 +162,31 @@ Measured error of the photographs (distance in 5-bit RGB units, over all
 
 | Stage | colours | entries used | mean | rms | max |
 |---|---|---|---|---|---|
-| ST01 | 253 | 80 | 0.38 | 0.68 | 4.24 |
-| ST02 | 256 | 80 | 0.50 | 0.78 | 4.47 |
-| ST03 | 255 | 77 | 0.43 | 0.67 | 1.41 |
-| ST04 | 252 | 79 | 0.29 | 0.63 | 5.39 |
-| ST05 | 255 | 80 | 0.43 | 0.73 | 3.00 |
-| ST06 | 253 | 79 | 0.38 | 0.65 | 1.73 |
-| ST07 | 253 | 78 | 0.47 | 0.74 | 2.45 |
-| ST08 | 255 | 77 | 0.43 | 0.67 | 1.41 |
-| ST09 | 253 | 80 | 0.44 | 0.88 | 4.69 |
-| ST10 | 256 | 80 | 0.38 | 0.71 | 4.24 |
-| ST11 | 255 | 80 | 0.43 | 0.68 | 1.73 |
-| ST12 | 253 | 80 | 0.33 | 0.68 | 5.48 |
-| ST13 | 255 | 79 | 0.35 | 0.62 | 3.32 |
-| ST14 | 255 | 80 | 0.47 | 0.84 | 6.40 |
-| ST15 | 254 | 80 | 0.52 | 0.90 | 6.00 |
-| ST16 | 255 | 80 | 0.41 | 0.77 | 5.20 |
-| ST17 | 250 | 80 | 0.54 | 0.90 | 5.39 |
-| ST18 | 255 | 78 | 0.42 | 0.66 | 1.41 |
-| ST19 | 254 | 80 | 0.38 | 0.65 | 3.00 |
-| ST20 | 254 | 79 | 0.47 | 0.77 | 2.45 |
-| ST21 | 254 | 80 | 0.27 | 0.58 | 5.00 |
+| ST01 | 253 | 64 | 0.45 | 0.74 | 4.47 |
+| ST02 | 256 | 64 | 0.64 | 0.92 | 4.58 |
+| ST03 | 255 | 63 | 0.50 | 0.73 | 1.41 |
+| ST04 | 252 | 64 | 0.38 | 0.71 | 5.39 |
+| ST05 | 255 | 64 | 0.59 | 0.91 | 3.74 |
+| ST06 | 253 | 63 | 0.47 | 0.75 | 2.45 |
+| ST07 | 253 | 62 | 0.60 | 0.86 | 2.45 |
+| ST08 | 255 | 62 | 0.50 | 0.73 | 1.73 |
+| ST09 | 253 | 64 | 0.52 | 0.95 | 7.48 |
+| ST10 | 256 | 64 | 0.46 | 0.78 | 4.24 |
+| ST11 | 255 | 64 | 0.50 | 0.75 | 2.24 |
+| ST12 | 253 | 64 | 0.41 | 0.79 | 5.92 |
+| ST13 | 255 | 64 | 0.43 | 0.71 | 4.36 |
+| ST14 | 255 | 64 | 0.64 | 1.02 | 6.40 |
+| ST15 | 254 | 64 | 0.67 | 1.08 | 6.00 |
+| ST16 | 255 | 64 | 0.54 | 0.90 | 6.78 |
+| ST17 | 250 | 64 | 0.70 | 1.09 | 5.83 |
+| ST18 | 255 | 63 | 0.51 | 0.75 | 2.24 |
+| ST19 | 254 | 64 | 0.47 | 0.74 | 3.46 |
+| ST20 | 254 | 63 | 0.56 | 0.86 | 3.74 |
+| ST21 | 254 | 63 | 0.37 | 0.70 | 5.00 |
 
-A mean about half a 5-bit step (the photographs' 250-odd colours cluster
-tightly) with a worst pixel 1.4-6.4 steps off: the last ten entries of
+A mean of 0.4-0.7 of a 5-bit step over 64 entries (the photographs'
+250-odd colours cluster tightly; 16 entries went to the tint reserve,
+which cost about 0.1 of a step) with a worst pixel 1.4-7.5 steps off: the last ten entries of
 the budget go to the colours a weighted cut would strand (before that
 the worst pixel was 5-10 steps off), and a photo pixel never shares an
 entry with the fixed region, because the game tints the picture's CRAM

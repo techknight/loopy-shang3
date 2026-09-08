@@ -189,12 +189,16 @@ def remap_lut(pal, cmap, entries=None, pix=None):
 class Layout:
     """The merged palette's structure for a scene: see the module doc."""
 
-    def __init__(self, fixed, tiles):
+    def __init__(self, fixed, tiles, reserve=0):
         self.fixed = list(fixed)                  # [(r,g,b)] at 1..
         self.tiles = [list(t) for t in tiles]     # per style, at 1+F..
         self.tile_slots = max(len(t) for t in tiles) if tiles else 0
         self.tile_base = 1 + len(self.fixed)
-        self.photo_base = self.tile_base + self.tile_slots
+        # `reserve` entries the platform sets at run time (the selection
+        # tint's copies of a face's colours, docs/gfx.md), then the photo.
+        self.tint_base = self.tile_base + self.tile_slots
+        self.tint_slots = reserve
+        self.photo_base = self.tint_base + reserve
         self.photo_budget = 256 - self.photo_base
         self._fixed_map = {c: 1 + i for i, c in enumerate(self.fixed)}
 
@@ -284,11 +288,14 @@ def photo_remap(layout, pix, pal):
     return photo, out, stats
 
 
-def game_layout(scene):
+TINT_ENTRIES = 16   # the game screen's run-time tint reserve (docs/gfx.md)
+
+
+def game_layout(scene, reserve=TINT_ENTRIES):
     """The game scene's layout from sh_sprites.Store.game_scene(): fixed =
     CG_GAME sprites, the cursor frames (NBG0), the Classic NBG2 cells, the
-    21 banners;
-    a style's tiles = its A and B sheets."""
+    21 banners; a style's tiles = its A and B sheets; `reserve` entries
+    for the platform's selection tint; the photo takes the rest."""
     fixed_surfaces = list(scene['game32']) + list(scene['game16']) + list(scene['nbg0']) + list(scene['nbg2'])
     for k in sorted(scene):
         if k.startswith('st'):
@@ -299,7 +306,7 @@ def game_layout(scene):
     for s in range(3):
         t = census(list(scene[f'paia{s + 1}']) + list(scene[f'paib{s + 1}']))
         tiles.append([c for c in t if c not in fixed_set])
-    return Layout(fixed, tiles)
+    return Layout(fixed, tiles, reserve)
 
 
 # --- selftest on synthetic data ---------------------------------------------------

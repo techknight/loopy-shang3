@@ -391,6 +391,7 @@ def main(argv):
          '// The merged palette\'s regions (tools/sh_pal.py).',
          f'#define SH_PAL_FIXED_N {len(lay.fixed)}\t\t// [1, 1+N): HUD sprites, frame, banners -- same in every palette',
          f'#define SH_PAL_TILE_BASE {lay.tile_base}', f'#define SH_PAL_TILE_N {lay.tile_slots}\t\t// the style\'s tile colours',
+         f'#define SH_PAL_TINT_BASE {lay.tint_base}', f'#define SH_PAL_TINT_N {lay.tint_slots}\t\t// the platform\'s tinted-face copies (docs/assets.md 6)',
          f'#define SH_PAL_PHOTO_BASE {lay.photo_base}', f'#define SH_PAL_PHOTO_N {lay.photo_budget}\t\t// the stage photograph', '']
     for sym, raw, packed, fn in gblobs:
         g.append(f'extern const uint8_t {sym}[];')
@@ -478,6 +479,8 @@ def main(argv):
     free_pic = [int(e['name'][5:7]) - 1 if e['name'].startswith('CG_ST') else -1
                 for e in store.stage_table(sh_sprites.FREE_TABLE, sh_sprites.FREE_TABLE_N)]
     tint = [[store.prog.s16(sh_sprites.TINT_TABLE + 6 * k + 2 * j) for j in range(3)] for k in range(6)]
+    gour = [[[store.prog.s16(sh_sprites.GOURAUD_TABLES + 24 * k + 6 * v + 2 * j) for j in range(3)]
+             for v in range(4)] for k in range(5)]
     g += ['};', '',
           '// The stage table 0x06066C6C, entry per stage 0..29: the picture index',
           '// (sh_st_lz / sh_game_pal[style][.] / sh_game_banner_lz), -1 for a bonus',
@@ -493,6 +496,12 @@ def main(argv):
           '// entry = the mode 0x0609E5A8 (0..3) when the stage has no picture to',
           '// reveal or in the free mode, 4 for a picture stage; 5 is unused (31s).',
           c_array('int8_t', 'sh_tint', '[6][3]', [v for t in tint for v in t], str, 3), '',
+          '// The ColorGour descriptors 0x060671DC (sub_06032A40 registers five, one per',
+          '// VDP1 gouraud table 0..4): four key colours {r, g, b}, which the task',
+          '// rotates over the four vertices every 16 frames and eases between; the',
+          '// selection is drawn with table 0 (player 1), 1 (player 2), the hint with',
+          '// 3 (or 2): pixel + key - 16 per channel (docs/rules.md, docs/assets.md 6).',
+          c_array('int8_t', 'sh_gouraud', '[5][4][3]', [v for t in gour for vert in t for v in vert], str, 12), '',
           '// The merged palette per tile style and stage picture, Loopy RGB555: the',
           '// fixed and tile regions are the same for every stage of a style, only',
           '// [SH_PAL_PHOTO_BASE, 256) differs, so the sprite and tile blobs are shared.',

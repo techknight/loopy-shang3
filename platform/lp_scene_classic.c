@@ -59,7 +59,14 @@ static int pic_index;  // the picture: the free mode's table entry 0x060A0E61
 // the photograph's palette entries, and the ramp that changes them.
 static lp_colramp_t ramp;
 static int tint_off[3];
-static uint8_t sel_colour;   // the selection outline's entry (debt: the gouraud tint)
+// The selection tint (docs/assets.md 6): a tinted face is drawn through
+// the reserve [SH_PAL_TINT_BASE, +SH_PAL_TINT_N) -- each of its colours
+// gets a copy with the flat offset (the mean of the gouraud table's four
+// keys, minus 16) -- via a LUT over the tile region. The copies are kept
+// while any tinted tile is on screen and dropped when none is.
+static uint8_t tint_lut[256];   // tile index -> reserve entry (0 = unassigned)
+static unsigned tint_used;      // copies assigned
+static int tint_off[3];         // the current table's flat offset
 
 static void PhotoPalette(void)
 {
@@ -119,6 +126,71 @@ static void Blit(const uint8_t *src, int w, int h, int x, int y)
 static void BlitDef(const uint8_t *blob, const sh_def_t *d, int x, int y)
 {
 	Blit(blob + d->off, d->w, d->h, x + d->hx, y + d->hy);
+}
+
+// A tile-region colour's tinted copy in the reserve: assigned on first
+// use; past the reserve, the nearest copy already assigned.
+static uint8_t TintEntry(uint8_t v)
+{
+	uint16_t base = sh_game_pal[style][pic_index][v];
+	uint16_t want;
+	unsigned i, best = 0, bestd = ~0u;
+
+	if (tint_lut[v])
+		return tint_lut[v];
+	want = LP_ColOffset(base, tint_off[0], tint_off[1], tint_off[2]);
+	if (tint_used < SH_PAL_TINT_N) {
+		uint8_t e = (uint8_t) (SH_PAL_TINT_BASE + tint_used++);
+
+		LP_PalSet(e, want);
+		tint_lut[v] = e;
+		return e;
+	}
+	for (i = 1; i < 256; ++i)
+		if (tint_lut[i]) {
+			uint16_t have = LP_ColOffset(sh_game_pal[style][pic_index][i], tint_off[0], tint_off[1], tint_off[2]);
+			int dr = ((have >> 10) & 31) - ((want >> 10) & 31);
+			int dg = ((have >> 5) & 31) - ((want >> 5) & 31);
+			int db = (have & 31) - (want & 31);
+			unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
+
+			if (d < bestd) {
+				bestd = d;
+				best = tint_lut[i];
+			}
+		}
+	tint_lut[v] = (uint8_t) best;
+	return (uint8_t) best;
+}
+
+// The tinted face: gouraud table `table`'s flat offset (docs/assets.md 6).
+static void BlitDefTinted(const uint8_t *blob, const sh_def_t *d, int x, int y, int table)
+{
+	const uint8_t *src = blob + d->off;
+	int w = d->w, h = d->h;
+	int sx = x + d->hx, sy = y + d->hy;
+	int x0 = sx < clip_x0 ? clip_x0 - sx : 0, y0 = sy < clip_y0 ? clip_y0 - sy : 0;
+	int x1 = sx + w > clip_x1 ? clip_x1 - sx : w;
+	int y1 = sy + h > clip_y1 ? clip_y1 - sy : h;
+	int r, c, k;
+
+	for (k = 0; k < 3; ++k)
+		tint_off[k] = (sh_gouraud[table][0][k] + sh_gouraud[table][1][k] +
+		               sh_gouraud[table][2][k] + sh_gouraud[table][3][k] + 2) / 4 - 16;
+	for (r = y0; r < y1; ++r) {
+		const uint8_t *s = src + r * w + x0;
+		uint8_t *dst = board_img + (sy + r) * LP_FB_W + sx + x0;
+
+		for (c = x0; c < x1; ++c, ++s, ++dst)
+			if (*s)
+				*dst = TintEntry(*s);
+	}
+}
+
+static void TintReset(void)
+{
+	memset(tint_lut, 0, sizeof tint_lut);
+	tint_used = 0;
 }
 
 // --- the backdrop: photograph and text ---------------------------------------
@@ -198,8 +270,12 @@ static void Tile(unsigned c)
 	int x, y, e;
 
 	CellPos(c, &x, &y);
-	if (vis & 0x10)
-		BlitDef(tiles, &sh_tile_def_a[cell], x, y);
+	if (vis & 0x10) {
+		if (k->state & SH_ST_SEL)
+			BlitDefTinted(tiles, &sh_tile_def_a[cell], x, y, 0);
+		else
+			BlitDef(tiles, &sh_tile_def_a[cell], x, y);
+	}
 	e = sh_tile_edge[style][game.face_down][0][(vis & 0xC) >> 2];
 	if ((vis & 0xC) && e)
 		BlitDef(tiles, &sh_tile_def_a[e], x, y);
@@ -207,33 +283,7 @@ static void Tile(unsigned c)
 	if ((vis & 3) && e)
 		BlitDef(tiles, &sh_tile_def_a[e], x, y);
 	// The shadow pieces (sh_game_edge, CG_GAME ids drawn with a colour
-	// override) and the selection's gouraud tint are not composed yet:
-	// docs/assets.md debt. A selected tile gets a white outline meanwhile.
-	if (k->state & SH_ST_SEL) {
-		const sh_def_t *d = &sh_tile_def_a[cell];
-		int bx = x + d->hx, by = y + d->hy, i;
-
-		for (i = 0; i < d->w; ++i) {
-			int px = bx + i;
-
-			if (px < clip_x0 || px >= clip_x1)
-				continue;
-			if (by >= clip_y0 && by < clip_y1)
-				board_img[by * LP_FB_W + px] = sel_colour;
-			if (by + d->h - 1 >= clip_y0 && by + d->h - 1 < clip_y1)
-				board_img[(by + d->h - 1) * LP_FB_W + px] = sel_colour;
-		}
-		for (i = 0; i < d->h; ++i) {
-			int py = by + i;
-
-			if (py < clip_y0 || py >= clip_y1)
-				continue;
-			if (bx >= clip_x0 && bx < clip_x1)
-				board_img[py * LP_FB_W + bx] = sel_colour;
-			if (bx + d->w - 1 >= clip_x0 && bx + d->w - 1 < clip_x1)
-				board_img[py * LP_FB_W + bx + d->w - 1] = sel_colour;
-		}
-	}
+	// override) are not composed yet: docs/assets.md debt.
 }
 
 // Back to front: layers 0..4, rows top to bottom, columns left to right,
@@ -349,21 +399,7 @@ void LP_SceneClassic(void)
 	pic_index = sh_free_pic[0];
 	for (i = 0; i < 256; ++i)
 		LP_PalSet(i, sh_game_pal[style][pic_index][i]);
-	// The brightest fixed entry outlines the selection.
-	sel_colour = 1;
-	{
-		unsigned best = 0;
-
-		for (i = 1; i < SH_PAL_TILE_BASE; ++i) {
-			uint16_t c = sh_game_pal[style][pic_index][i];
-			unsigned lum = ((c >> 10) & 31) + 2 * ((c >> 5) & 31) + (c & 31);
-
-			if (lum > best) {
-				best = lum;
-				sel_colour = (uint8_t) i;
-			}
-		}
-	}
+	TintReset();
 	// The play-time tint, sh_tint[mode] in the free mode (sub_06033B60(1)
 	// at GameMain frame 0x1E, under the fade-in from black -- the port
 	// starts tinted; the fade-in comes with the scene flow).
@@ -431,6 +467,8 @@ void LP_SceneClassic(void)
 		}
 		sel = game.board.player[0].selected;
 		if (sel != prev_sel) {
+			if (!sel)
+				TintReset();
 			if (prev_sel && game.board.tile[prev_sel - 1].cell >= 0)
 				ComposeTile((unsigned) game.board.tile[prev_sel - 1].cell);
 			if (sel && game.board.tile[sel - 1].cell >= 0)
@@ -488,12 +526,12 @@ void LP_SceneClassic(void)
 			for (k = 0; k < 10; ++k)
 				for (by = 0; by < 8; ++by)
 					for (bx = 0; bx < 8; ++bx)
-						fb[by * LP_FB_W + k * 10 + bx] = flags[k] ? sel_colour : 2;
+						fb[by * LP_FB_W + k * 10 + bx] = flags[k] ? 1 : 2;
 			// Second row: lost_after as 8 bits, MSB first.
 			for (k = 0; k < 8; ++k)
 				for (by = 10; by < 18; ++by)
 					for (bx = 0; bx < 8; ++bx)
-						fb[by * LP_FB_W + k * 10 + bx] = ((lost_after >> (7 - k)) & 1) ? sel_colour : 2;
+						fb[by * LP_FB_W + k * 10 + bx] = ((lost_after >> (7 - k)) & 1) ? 1 : 2;
 			LP_FbTouch(0, 0, 100, 18);
 		}
 #endif

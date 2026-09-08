@@ -65,6 +65,17 @@ below.
    time, so the tinted picture carries the quantisation error of the
    full-colour one (visible as speckling in smooth skies; debt below).
 
+6. **Selection and hint tint**: the original draws a selected tile
+   (and a hint-lit one) through a VDP1 gouraud table whose four vertex
+   colours the ColorGour task rotates every 16 frames and eases between
+   (`sh_gouraud`, `docs/rules.md`) -- a shimmering gradient across the
+   face. The Loopy's palette framebuffer cannot add a per-pixel gradient
+   to an 8bpp tile, so the port tints the face flat with the mean of the
+   four keys (table 0: (-4, -4, +6) per channel; the mean does not change
+   as the keys rotate), through 16 reserved palette entries
+   (`docs/gfx.md`). The animation is lost; the colour is the average the
+   original shows.
+
 ## Additions (not in the original)
 
 - Loopy XN-110 mouse support, standing in for the Saturn mouse the game
@@ -81,9 +92,6 @@ Nothing yet: M0 is the bring-up ROM.
   256-colour photograph (`docs/gfx.md`, error per stage). The ten
   outlier entries removed the speckles the play-time tint exposed; the
   remaining error is banding measured at a mean under half a step.
-- **Tile selection tint** (M3, `platform/lp_scene_classic.c`): the
-  original draws the selected tile with a gouraud tint (docs/rules.md);
-  the port outlines it in palette entry 1 until a tint path exists.
 - **Tile shadow pieces** (M3): `sh_game_edge` (the CG_GAME edge ids the
   drawer submits with a colour override, CMDCOLR 0x2210) are not composed.
 - **The initial tint ramp** (M3): the original ramps the picture from
