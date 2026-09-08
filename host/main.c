@@ -138,7 +138,7 @@ static void BoardTest(void)
 	for (i = 0; i < 18; i += 2)
 		CHECK(sh_kind(b.facegrid[b.pairs[i]]) == sh_kind(b.facegrid[b.pairs[i + 1]]));
 	for (i = 0; i < 18; i += 2) {
-		sh_player_t p = { 0, 0 };
+		sh_player_t p = { 0, 0, 0 };
 		int c1 = b.pairs[i], c2 = b.pairs[i + 1];
 
 		CHECK(sh_board_pick(&b, &p, c1) == SH_PICK_SELECT);
@@ -364,7 +364,7 @@ static void ClassicTest(void)
 	TestLayout(layout);
 	sh_rng_seed(&r, 0);
 	memset(&in, 0, sizeof in);
-	in.up = in.down = in.left = in.right = in.l = in.r = -1;
+	in.up = in.down = in.left = in.right = in.l = in.r = in.start = -1;
 	in.pick = -1;
 	sh_classic_start(&g, layout, &r, 0, 1);
 	sh_classic_register(&g);
@@ -424,6 +424,122 @@ static void ClassicTest(void)
 	CHECK(g.countdown >= 0x76 && g.countdown <= 0x78);   // 0x78, less the frames run since the clear
 }
 
+// The stage game's HUD records on the synthetic layout: the timer's
+// refill sweep and count-down, the match's score and time bonus, the
+// pause and the time-up path (docs/hud_timer.md, docs/hud_score.md).
+static void StageTest(void)
+{
+	static sh_classic_t g;
+	static sh_face_info_t faces[148];
+	sh_timer_t timer;
+	sh_score_t score;
+	sh_topscore_t top;
+	uint32_t layout[SH_LAYOUT_WORDS];
+	sh_rng_t r;
+	sh_cursor_in_t in;
+	uint32_t frame = 0;
+	int i, c1, c2, l, row, col;
+
+	// Points and time are per kind (four faces a kind), as the real table.
+	for (i = 0; i < 148; ++i) {
+		faces[i].points = (uint8_t) ((((i - 1) / 4) & 1) ? 3 : 1);
+		faces[i].time = 12;
+	}
+	TestLayout(layout);
+	sh_rng_seed(&r, 5);
+	sh_timer_init(&timer, 0);
+	CHECK(timer.max == 3600 && timer.step == 45);
+	sh_score_init(&score);
+	sh_topscore_init(&top, 1500);
+	sh_classic_start(&g, layout, &r, 0, 0);
+	sh_classic_hud(&g, &timer, &score, &top);
+	sh_classic_faces(&g, faces);
+	sh_classic_register(&g);
+	CHECK(timer.rem == 3600 && timer.disp == 0 && timer.running == 0);
+	memset(&in, 0, sizeof in);
+	in.up = in.down = in.left = in.right = in.l = in.r = in.pick = in.start = -1;
+	// The refill sweep: disp climbs 45 a frame while the mode builds.
+	sh_timer_frame(&timer, frame);
+	CHECK(timer.disp == 45 && timer.bar_w == 1);
+	for (i = 0; i < 90; ++i)
+		sh_timer_frame(&timer, frame);
+	CHECK(timer.disp == 3600 && timer.bar_w == 143 && timer.bar_on);
+	sh_classic_go(&g);
+	for (i = 0; i < 40; ++i) {
+		sh_classic_frame(&g, &in, frame++);
+		sh_timer_frame(&timer, frame);
+	}
+	CHECK(g.state == SH_CL_PLAY && timer.running == 1);
+	CHECK(timer.rem < 3600);   // counting once the build-up ended
+	// A match: 100 (or 300) points and 120 frames.
+	{
+		int16_t rem0;
+		int32_t pts;
+
+		c1 = g.board.pairs[0];
+		c2 = g.board.pairs[1];
+		pts = faces[g.board.cell[c1].face].points * 100;
+		l = (c1 - SH_GRID_ORIGIN) / SH_GRID_LAYER;
+		row = ((c1 - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS;
+		col = (c1 - SH_GRID_ORIGIN) % SH_GRID_COLS;
+		sh_cursor_teleport(&g.cursor, g.board.origin_x + col * 8 - l * 4 + 4, g.board.origin_y + row * 10 - l * 4 + 4);
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = 0;
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = -1;
+		sh_classic_frame(&g, &in, frame++);
+		l = (c2 - SH_GRID_ORIGIN) / SH_GRID_LAYER;
+		row = ((c2 - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS;
+		col = (c2 - SH_GRID_ORIGIN) % SH_GRID_COLS;
+		sh_cursor_teleport(&g.cursor, g.board.origin_x + col * 8 - l * 4 + 4, g.board.origin_y + row * 10 - l * 4 + 4);
+		sh_classic_frame(&g, &in, frame++);
+		rem0 = timer.rem;
+		in.pick = 0;
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = -1;
+		CHECK(g.animating == 1);
+		CHECK(score.value == pts);
+		CHECK(timer.rem == (rem0 + 120 > 3600 ? 3600 : rem0 + 120));   // the bonus, clamped to the max
+		sh_score_frame(&score);
+		CHECK(score.dirty && score.shown == pts);
+		sh_topscore_frame(&top, &score);
+		CHECK(top.value == 1500 && top.dirty);   // the first frame writes the cells
+		sh_topscore_frame(&top, &score);
+		CHECK(!top.dirty);
+		// The timer stops while the tiles die.
+		sh_classic_frame(&g, &in, frame++);
+		CHECK(timer.running == 0);
+		for (i = 0; i < 13; ++i)
+			sh_classic_frame(&g, &in, frame++);
+		CHECK(g.animating == 0 && timer.running == 1);
+	}
+	// Pause: Start stops the timer and reports.
+	in.start = 0;
+	sh_classic_frame(&g, &in, frame++);
+	CHECK(timer.running == 0 && g.nevents && g.events[0].type == SH_EV_PAUSE);
+	in.start = -1;
+	// Time up: with 1 frame left the next running frame ends the stage.
+	timer.rem = 1;
+	timer.disp = 1;
+	sh_classic_frame(&g, &in, frame++);
+	sh_timer_frame(&timer, frame);
+	CHECK(timer.rem == 0);
+	sh_classic_frame(&g, &in, frame++);
+	CHECK(g.state == SH_CL_NOMOVES && g.countdown == 300);
+	CHECK(g.nevents >= 2 && g.events[0].type == SH_EV_MESSAGE && g.events[0].arg == 2);
+	// Six-character formatting.
+	{
+		char buf[7];
+
+		sh_format6(0, buf);
+		CHECK(strcmp(buf, "     0") == 0);
+		sh_format6(1200, buf);
+		CHECK(strcmp(buf, "  1200") == 0);
+		sh_format6(999999, buf);
+		CHECK(strcmp(buf, "999999") == 0);
+	}
+}
+
 static void SelfTest(void)
 {
 	sh_rng_t r;
@@ -441,6 +557,7 @@ static void SelfTest(void)
 	}
 	BoardTest();
 	ClassicTest();
+	StageTest();
 }
 
 int main(int argc, char **argv)
@@ -479,7 +596,7 @@ int main(int argc, char **argv)
 		sh_classic_register(&g);
 		sh_classic_go(&g);
 		memset(&in, 0, sizeof in);
-		in.up = in.down = in.left = in.right = in.l = in.r = in.pick = -0x8000;
+		in.up = in.down = in.left = in.right = in.l = in.r = in.pick = in.start = -0x8000;
 		for (f = 0; f < 360; ++f)
 			sh_classic_frame(&g, &in, frame++);
 		printf("after 360 frames: state %d cursor (%d,%d) cstate %d enabled %d\n", g.state,

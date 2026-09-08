@@ -14,6 +14,8 @@
 #include <stdint.h>
 #include "board.h"
 #include "cursor.h"
+#include "timer.h"
+#include "score.h"
 
 // States (+0x52).
 enum {
@@ -32,13 +34,21 @@ enum {
 	SH_EV_MESSAGE = 2,     // arg = message id (2 time up, 3 no moves, 5 cleared)
 	SH_EV_BGM = 3,         // arg = song
 	SH_EV_DELFX = 4,       // arg = the removing player; cell = the tile's cell (PaiDelEffect at its draw point)
-	SH_EV_REVEAL = 5       // arg = frames: ramp the picture's tint away (AutoColRamOffsetSet)
+	SH_EV_REVEAL = 5,      // arg = frames: ramp the picture's tint away (AutoColRamOffsetSet)
+	SH_EV_SCOREFX = 6,     // arg = points (1 or 3: points*100 shown); cell = the tile's cell (ScoreEffect)
+	SH_EV_PAUSE = 7,       // Start in the stage game: PauseBoard (state 7; not ported yet)
+	SH_EV_CONTINUE = 8     // the no-moves / time-up countdown ended: ContinueBoard (state 5; not ported yet)
 };
 typedef struct {
 	uint8_t type;
 	uint8_t arg;
 	int16_t cell;
 } sh_event_t;
+
+typedef struct {
+	uint8_t points;   // 1 or 3
+	uint8_t time;     // 12, 24 or 48 (x10 frames added to the timer)
+} sh_face_info_t;
 #define SH_EVENTS_MAX 8
 
 typedef struct {
@@ -54,6 +64,13 @@ typedef struct {
 	uint32_t build_i;      // the scan position, as a cell index
 	unsigned placed;       // tiles placed so far in the build-up
 	uint8_t face_down;     // +0x58
+	// The stage game's HUD records (NULL in the free mode, where the APIs
+	// return 0), and the tile records' points / time bonus by face 1..144
+	// (0x0606893C[style] +6/+7; 148 entries, index = face).
+	sh_timer_t *timer;
+	sh_score_t *score;
+	sh_topscore_t *top;
+	const sh_face_info_t *faces;
 	const uint32_t *layout;    // the stage's layout words, for the registration's deal
 	sh_rng_t *rng;
 	uint8_t shuffle_option;
@@ -71,8 +88,15 @@ typedef struct {
 void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
                       sh_rng_t *rng, unsigned shuffle_option, int free_mode);
 
+// The stage game's HUD records and the face table, before the
+// registration; the free mode leaves them NULL.
+void sh_classic_hud(sh_classic_t *g, sh_timer_t *timer, sh_score_t *score, sh_topscore_t *top);
+void sh_classic_faces(sh_classic_t *g, const sh_face_info_t *faces);
+
 // sub_0603EBC4, the Classic task's registration (sub_06032A40, GameMain
-// frame 100): the deal, then the build-up runs one tile a frame.
+// frame 100): the deal, then the build-up runs one tile a frame. The
+// stage game also sets the score (carried value), the timer's rate,
+// refills and stops it (0x0603F220..).
 void sh_classic_register(sh_classic_t *g);
 
 // GameMain's "go" (+0x6F = 1, set by sub_06032D34 fifty frames after the

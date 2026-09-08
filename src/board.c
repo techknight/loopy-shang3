@@ -258,6 +258,7 @@ sh_pick_t sh_board_pick(sh_board_t *b, sh_player_t *p, int c)
 		k->state = (uint8_t) (mine | SH_ST_DYING);
 		t1->death = 0;
 		b->tile[k->face - 1].death = 0;
+		p->selected_last = p->selected;
 		p->selected = 0;
 		return SH_PICK_MATCH;
 	}

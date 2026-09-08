@@ -38,8 +38,31 @@ void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
 	sh_cursor_slide_home(&g->cursor);
 }
 
+void sh_classic_hud(sh_classic_t *g, sh_timer_t *timer, sh_score_t *score, sh_topscore_t *top)
+{
+	g->timer = timer;
+	g->score = score;
+	g->top = top;
+}
+
+void sh_classic_faces(sh_classic_t *g, const sh_face_info_t *faces)
+{
+	g->faces = faces;
+}
+
 void sh_classic_register(sh_classic_t *g)
 {
+	// Stage start (sub_0603EE34's registration side, 0x0603F220..0x0603F36A):
+	// the score's carried value (0 on a fresh game), the top score from the
+	// ranking table, the timer's rate (+0x9AF2: 1, +1 per continue), a
+	// refill and a stop.
+	if (g->score)
+		sh_score_op(g->score, 1, g->score->value);
+	if (g->timer) {
+		sh_timer_op(g->timer, 1, 1);
+		sh_timer_op(g->timer, 2, 0);
+		sh_timer_op(g->timer, 5, 0);
+	}
 	sh_board_deal(&g->board, g->layout, g->rng, g->shuffle_option);
 	// The deal leaves the cell grid empty; state 0 builds it up a tile a
 	// frame (sub_06040660) from the face grid.
@@ -80,6 +103,8 @@ static void BuildUp(sh_classic_t *g)
 		g->go = 2;
 		sh_cursor_enable(&g->cursor, 1);
 	}
+	if (g->timer)
+		sh_timer_op(g->timer, 4, 0);
 }
 
 // The drawer's per-tile death count (sub_0603F962): a dying tile counts
@@ -111,6 +136,10 @@ static void Animate(sh_classic_t *g)
 				--b->left;
 				g->changed = 1;
 				Event(g, SH_EV_DELFX, (int) (player & 1), (int) c);
+				// ScoreEffect(0, points*100, 0, 0, pos) in the stage game
+				// (0x0603FC28), for a tile with points.
+				if (!g->free_mode && g->faces && t->points)
+					Event(g, SH_EV_SCOREFX, t->points, (int) c);
 			}
 		}
 	}
@@ -149,13 +178,29 @@ static void Picks(sh_classic_t *g, const sh_cursor_in_t *in)
 			ci->picking = 1;
 			Event(g, SH_EV_SE, 0x13, cell);
 			g->animating = 1;
+			// 0x06040E1C..: score += points*100 (sub_060356F8(p, 2, v)),
+			// timer += time*10 (sub_0603443A(p, 3, v)) from the face table.
+			if (g->faces) {
+				const sh_face_info_t *f = &g->faces[b->cell[cell].face];
+
+				// record +11 = points for both tiles (ScoreEffect reads it)
+				b->tile[b->cell[cell].face - 1].points = f->points;
+				b->tile[p->selected_last - 1].points = f->points;
+				if (g->score)
+					sh_score_op(g->score, 2, (int32_t) f->points * 100);
+				if (g->timer)
+					sh_timer_op(g->timer, 3, (int) f->time * 10);
+			}
 			break;
 		}
 	}
 }
 
+// sub_06032D34: refill the timer (op 2) and set +0x6F = 1.
 void sh_classic_go(sh_classic_t *g)
 {
+	if (g->timer)
+		sh_timer_op(g->timer, 2, 0);
 	if (g->go == 0)
 		g->go = 1;
 }
@@ -169,6 +214,17 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 			BuildUp(g);
 		break;
 	case SH_CL_PLAY:
+		// The stage body (sub_0603EE34 state 1): the timer runs while
+		// nothing animates (op 4 / 5 every frame); Start opens the pause
+		// board and stops it (state 7; the port reports the event).
+		if (g->timer)
+			sh_timer_op(g->timer, g->animating ? 5 : 4, 0);
+		if (!g->free_mode && in->start == 0 && !g->animating) {
+			if (g->timer)
+				sh_timer_op(g->timer, 5, 0);
+			Event(g, SH_EV_PAUSE, 0, -1);
+			break;
+		}
 		Animate(g);
 		Picks(g, in);
 		// sub_06040786 when the board changed and nothing animates.
@@ -183,9 +239,20 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 			} else if (g->status == 1) {
 				g->state = SH_CL_NOMOVES;
 				g->countdown = 300;
+				if (g->timer)
+					sh_timer_op(g->timer, 5, 0);
 				Event(g, SH_EV_MESSAGE, 3, -1);
 				Event(g, SH_EV_BGM, 0x17, -1);
 			}
+		}
+		// Time up (sub_0603443A(0, 0) == 0, stage game only: the API
+		// returns 0 in the free mode and the body skips the test there).
+		if (g->state == SH_CL_PLAY && g->timer && sh_timer_op(g->timer, 0, 0) == 0) {
+			g->state = SH_CL_NOMOVES;
+			g->countdown = 300;
+			sh_timer_op(g->timer, 5, 0);
+			Event(g, SH_EV_MESSAGE, 2, -1);
+			Event(g, SH_EV_BGM, 0x17, -1);
 		}
 		break;
 	case SH_CL_CLEARED:
@@ -199,8 +266,11 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 		}
 		break;
 	case SH_CL_NOMOVES:
-		if (--g->countdown <= 0)
+		// 300 frames, then ContinueBoard (state 5).
+		if (--g->countdown <= 0) {
+			Event(g, SH_EV_CONTINUE, 0, -1);
 			g->state = SH_CL_DONE;
+		}
 		break;
 	default:
 		break;

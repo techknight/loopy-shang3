@@ -61,6 +61,7 @@ typedef struct {
 typedef struct {
 	uint8_t index;        // 0 or 1
 	uint8_t selected;     // selected face, 0 = none
+	uint8_t selected_last; // the face the last completed pair started with (for the match's records)
 } sh_player_t;
 
 typedef struct {
