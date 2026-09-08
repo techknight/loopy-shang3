@@ -89,6 +89,16 @@ record, `sub_06022078`) sounds. At the end: cell cleared, record +8 = -1,
 `PaiDelEffect(kind, pos)` (`sub_06037C3E`, the burst) and, in the stage
 game, `ScoreEffect(0, points*100, ...)` (`sub_0603805C`).
 
+The sequence (started on the twelfth frame with `sub_060293CC`: counter
+0x7FFF, index 0, the first id drawn that frame; stepped by
+`sub_060293DA`: an entry shows for its frames, the frames == 0 entry
+turns the counter negative and the tile is removed that same frame) is
+one of ten per tile set, {tile-sheet id 44..163, frames} (0x06072318..,
+`sh_tile_seq`); the face's SE (record +8) sounds as it starts. Both
+only with the option; without it, or for a plain tile, the tile is
+removed on the twelfth frame. The port: `Animate` in src/classic.c, the
+frame drawn in the face's place by the scene.
+
 ### Hints and undo
 
 - Hint (`sub_060408A0`, on +0x53 == 1): per-kind free counts over the free

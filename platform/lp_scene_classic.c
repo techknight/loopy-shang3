@@ -542,7 +542,13 @@ static void Tile(unsigned c)
 	int x, y, e;
 
 	CellPos(c, &x, &y);
-	if (vis & 0x10) {
+	if (t->playing && (vis & 0x10)) {
+		// the removal sequence's frame in the face's place (ids 44..163 of
+		// the tile sheet, the same 16x24 hot spot), untinted
+		int si = sh_tile_face[style][k->face].seq;
+
+		BlitDef(tiles, &sh_tile_def_a[sh_tile_seq[style][si][t->seq_index][0]], x, y);
+	} else if (vis & 0x10) {
 		// The drawer's gouraud table by state bits 7-6 (docs/hints_undo.md
 		// 1): 2 = selected by P1 -> table 0; 1 = hint-lit -> table 2 when
 		// the state is exactly 0x40, else 3; 0 = none.
@@ -2526,7 +2532,16 @@ int LP_SceneClassic(void)
 	sh_cursor_screen(&game.cursor, CROP_X, CROP_X + LP_FB_W - 1);
 	if (STAGE_MODE) {
 	sh_classic_hud(&game, &timer, &score, &top);
+	// every mode: the special kinds' removal sequences and sounds (the
+	// drawer's, whatever the mode); 0x0609E59F = the option, or on in the demo
+	for (i = 0; i < 148; ++i) {
+		int si = sh_tile_face[style][i].seq;
+
+		faces[i].se = sh_tile_face[style][i].se;
+		faces[i].seq = si >= 0 ? sh_tile_seq[style][si] : 0;
+	}
 	sh_classic_faces(&game, faces);
+	game.anim_on = (uint8_t) (lp_game.demo ? 1 : lp_game.option[LP_OPT_ANIM]);
 	{
 		// The cursor-over rectangles in the original's screen pixels: the
 		// boxes as the port lays them (x = 2 of the 256 screen = 36), the
@@ -2755,16 +2770,29 @@ int LP_SceneClassic(void)
 				if (game.board.tile[i].cell >= 0)
 					sh_board_visibility_near(&game.board, (unsigned) game.board.tile[i].cell);
 			}
-		for (i = 0; i < SH_TILES; ++i) {
-			int16_t c = game.board.tile[i].cell;
+		{
+			unsigned playing = 0;
 
-			if (c != prev_cell[i]) {
-				if (prev_cell[i] >= 0)
-					ComposeTile((unsigned) prev_cell[i]);
-				if (c >= 0)
-					ComposeTile((unsigned) c);
-				prev_cell[i] = c;
+			for (i = 0; i < SH_TILES; ++i)
+				if (game.board.tile[i].cell >= 0 && game.board.tile[i].playing)
+					++playing;
+			for (i = 0; i < SH_TILES; ++i) {
+				int16_t c = game.board.tile[i].cell;
+
+				if (c != prev_cell[i]) {
+					if (prev_cell[i] >= 0)
+						ComposeTile((unsigned) prev_cell[i]);
+					if (c >= 0)
+						ComposeTile((unsigned) c);
+					prev_cell[i] = c;
+				} else if (c >= 0 && game.board.tile[i].playing && playing <= 4) {
+					ComposeTile((unsigned) c);      // the sequence's frame changes
+				}
 			}
+			// a pair at a time in play; the debug clear sets forty going,
+			// cheaper as one pass
+			if (playing > 4)
+				ComposeAll();
 		}
 		// Hints lit or cleared, or the boxes' counts changed: the whole
 		// board (many tiles change tint) or the box rows.

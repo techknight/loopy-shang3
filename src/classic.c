@@ -135,8 +135,14 @@ static void BuildUp(sh_classic_t *g)
 		sh_timer_op(g->timer, 4, 0);
 }
 
+static int SeqStep(sh_tile_t *t, const uint8_t (*seq)[2]);
+
 // The drawer's per-tile death count (sub_0603F962): a dying tile counts
-// 0..11, then is removed with the PaiDelEffect burst.
+// 0..11; on the twelfth frame a special kind with the animations option
+// (0x0609E59F) starts its sequence (sub_060293CC: counter 0x7FFF, index
+// 0) and sounds its SE, and plays it (sub_060293DA) until the terminator
+// turns the counter negative; then it is removed with the PaiDelEffect
+// burst (docs/rules.md).
 static void Animate(sh_classic_t *g)
 {
 	sh_board_t *b = &g->board;
@@ -148,11 +154,22 @@ static void Animate(sh_classic_t *g)
 
 		if (k->face && (k->state & 0x38) == SH_ST_DYING) {
 			sh_tile_t *t = &b->tile[k->face - 1];
+			const sh_face_info_t *fi = g->faces ? &g->faces[k->face] : 0;
 
-			if (t->death < 11) {
+			if (!t->playing && t->death < 11) {
 				t->death += 1;
 				g->animating = 1;
+			} else if (!t->playing && g->anim_on && fi && fi->seq) {
+				t->playing = 1;
+				t->seq_index = 0;
+				t->death = 0x7FFF;
+				if (fi->se >= 0)
+					Event(g, SH_EV_SE, fi->se, (int) c);
+				g->animating = 1;
+			} else if (t->playing && SeqStep(t, fi->seq)) {
+				g->animating = 1;
 			} else {
+				t->playing = 0;
 				// sub_0603F962's end: PaiDelEffect(((state & 0xC0) >> 6) - 2 =
 				// the removing player, the tile's position).
 				unsigned player = ((k->state & 0xC0) >> 6) - 2u;
@@ -171,6 +188,19 @@ static void Animate(sh_classic_t *g)
 			}
 		}
 	}
+}
+
+// sub_060293DA on the tile's record (+0 counter, +2 index): 1 while the
+// sequence runs, 0 once the terminator set the counter negative.
+static int SeqStep(sh_tile_t *t, const uint8_t (*seq)[2])
+{
+	if (t->death + 1 == seq[t->seq_index][1]) {
+		t->seq_index += 1;
+		t->death = (int16_t) (seq[t->seq_index][1] ? 0 : -1);
+	} else {
+		t->death = (int16_t) ((t->death + 1) & 0x7FFF);
+	}
+	return t->death >= 0;
 }
 
 static int Over(const sh_rect_t *r, int x, int y)
@@ -368,6 +398,8 @@ void sh_classic_debug_stuck(sh_classic_t *g)
 	g->changed = 1;
 }
 
+// Every tile set dying by player 1 at once: the drawer's death counts,
+// the special tiles' sequences and the bursts follow, then the clear.
 void sh_classic_debug_clear(sh_classic_t *g)
 {
 	unsigned f;
@@ -375,14 +407,12 @@ void sh_classic_debug_clear(sh_classic_t *g)
 	for (f = 0; f < SH_TILES; ++f) {
 		int16_t c = g->board.tile[f].cell;
 
-		if (c >= 0) {
-			g->board.cell[c].face = 0;
-			g->board.cell[c].state = 0;
-			g->board.tile[f].cell = -1;
-			g->board.tile[f].death = -1;
+		if (c >= 0 && !(g->board.cell[c].state & SH_ST_DYING)) {
+			g->board.cell[c].state = (uint8_t) (SH_ST_SEL_P1 | SH_ST_DYING);
+			g->board.tile[f].death = 0;
+			g->board.tile[f].playing = 0;
 		}
 	}
-	g->board.left = 0;
 	g->board.player[0].selected = 0;
 	g->changed = 1;
 }

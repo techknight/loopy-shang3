@@ -285,8 +285,32 @@ def main(argv):
     golden['game.tile_def_b'] = sha(defs_bytes(tile_defs['paib']))
     # tile-kind records and edge tables
     faces = [store.tile_records(st) for st in range(3)]
-    golden['game.tile_face'] = sha(b''.join(struct.pack('>IhBBb', r['anim'], r['cell'], r['points'], r['time'], r['se'])
-                                            for recs in faces for r in recs))
+    # the special faces' removal sequences (0x06072318..): per style the
+    # distinct {s16 id, s16 frames} tables (the frames == 0 entry ends one)
+    # and each record's index into them (-1: a plain tile)
+    seqs, seq_index = [], []
+    for recs in faces:
+        table, by_addr, idx = [], {}, []
+        for r in recs:
+            a = r['anim']
+            if a == 0:
+                idx.append(-1)
+                continue
+            if a not in by_addr:
+                s = []
+                while True:
+                    i, f = struct.unpack('>hh', store.prog.read(a + 4 * len(s), 4))
+                    s.append((i, f))
+                    if f == 0:
+                        break
+                by_addr[a] = len(table)
+                table.append(s)
+            idx.append(by_addr[a])
+        seqs.append(table)
+        seq_index.append(idx)
+    golden['game.tile_face'] = sha(b''.join(struct.pack('>bhBBb', si, r['cell'], r['points'], r['time'], r['se'])
+                                            for recs, idx in zip(faces, seq_index) for r, si in zip(recs, idx)))
+    golden['game.tile_seq'] = sha(b''.join(struct.pack('>hh', i, f) for t in seqs for s in t for i, f in s))
     edges = store.edge_tables()
     flat_edges = [v for st in edges['sheet'] for va in st for k in va for v in k] + \
         [v for k in edges['game_hidden'] for v in k] + [v for k in edges['game'] for v in k]
@@ -590,13 +614,29 @@ def main(argv):
           '// 0x0606746C / 0x06067B5C / 0x0606824C, 148 records indexed by FACE (0 empty,',
           '// 1..144 tiles, 145/146 Qingdao goals, 147 the wall = the face-down back).',
           '// cell: tile-sheet definition (sprite id - 0xB8); points 1/3; time 12/24/48',
-          '// (x10 frames); se: sound, -1 none; anim: sequence address, 0 static.',
-          'typedef struct { uint32_t anim; int16_t cell; uint8_t points, time; int8_t se; } sh_tile_face_t;',
+          '// (x10 frames); se: sound, -1 none; seq: the removal sequence in',
+          '// sh_tile_seq[style] (the special kinds), -1 static.',
+          'typedef struct { int8_t seq; int16_t cell; uint8_t points, time; int8_t se; } sh_tile_face_t;',
           f'static const sh_tile_face_t sh_tile_face[SH_TILE_STYLES][{sh_sprites.TILE_RECORDS}] = {{']
-    for recs in faces:
+    for recs, idx in zip(faces, seq_index):
         g.append('\t{')
-        for r in recs:
-            g.append(f'\t\t{{ 0x{r["anim"]:08X}u, {r["cell"]}, {r["points"]}, {r["time"]}, {r["se"]} }},')
+        for r, si in zip(recs, idx):
+            g.append(f'\t\t{{ {si}, {r["cell"]}, {r["points"]}, {r["time"]}, {r["se"]} }},')
+        g.append('\t},')
+    seq_n = max(len(t) for t in seqs)
+    seq_max = max(len(s) for t in seqs for s in t)
+    g += ['};', '',
+          '// The special tiles\' removal sequences (0x06072318.., docs/rules.md): {tile-sheet',
+          '// definition id (sprite 0xB8 + id), frames}; the frames == 0 entry ends the',
+          '// sequence (sub_060293CC / sub_060293DA), unused rows padded with zeros.',
+          f'#define SH_TILE_SEQS {seq_n}', f'#define SH_TILE_SEQ_MAX {seq_max}',
+          f'static const uint8_t sh_tile_seq[SH_TILE_STYLES][SH_TILE_SEQS][SH_TILE_SEQ_MAX][2] = {{']
+    for t in seqs:
+        g.append('\t{')
+        for k in range(seq_n):
+            s = t[k] if k < len(t) else []
+            s = s + [(0, 0)] * (seq_max - len(s))
+            g.append('\t\t{ ' + ', '.join(f'{{ {i}, {f} }}' for i, f in s) + ' },')
         g.append('\t},')
     g += ['};', '',
           '// 3D edges (the Classic drawer 0x0603F962; tools/sh_sprites.py has the',

@@ -70,6 +70,7 @@ static struct {
 	int scroll;              // 0x060A0E8C: NBG0's y
 	// the sprite tasks (pool E544)
 	uint8_t banri_on, shan_on, menu_on, sun_on, cur_on, copy1_on, copy3_on;
+	uint8_t baked;           // the port: the three logos composed into the photograph once still
 	int16_t banri_id;        // BanriLogo +0x22: -1 none yet
 	int16_t banri_state;     // +0x64: 0 the sequence, 1 the flip
 	int8_t seq_i, seq_left;  // sub_060293CC's index and counter
@@ -117,6 +118,39 @@ LP_RAMFUNC static void SpriteAt(unsigned def, int sx, int sy)
 				*dst = *s;
 	}
 	LP_FbTouch(sx + x0, sy + y0, x1 - x0, y1 - y0);
+}
+
+// The port: once the pan is done and TRIPLE THREAT lies flat, the three
+// logos never move again, so they are composed into the photograph's top
+// rows (the backdrop at scroll 0) and no longer redrawn every frame --
+// the per-frame restore and blit of some 40 KB was what made the tickers
+// stutter on the SH-1. Their palette entries are the sprites' own, so
+// colour offset A still tints them as before (docs/title.md 5).
+static void BakeInto(uint8_t *img, unsigned def, int x, int y)
+{
+	const sh_def_t *d = &sh_title_def[def];
+	int sx = x + d->hx - CROP_X, sy = y + d->hy;
+	int r, c;
+
+	for (r = 0; r < d->h; ++r) {
+		const uint8_t *s = spr_pix + d->off + r * d->w;
+		uint8_t *dst = img + (sy + r) * SH_TITLE_BM_W;
+
+		if (sy + r < 0 || sy + r >= LP_FB_H)
+			continue;
+		for (c = 0; c < d->w; ++c)
+			if (s[c] && sx + c >= 0 && sx + c < SH_TITLE_BM_W)
+				dst[sx + c] = s[c];
+	}
+}
+
+static void BakeLogos(void)
+{
+	BakeInto(bm_pix, DEF_ACTIVISION, 160, 151);
+	BakeInto(bm_pix, DEF_SHANGHAI, 160, 48);
+	BakeInto(bm_pix, DEF_TRIPLE, 160, 132);
+	tm.baked = 1;
+	LP_FbBackdropScroll(0, 0);              // the whole surface owed
 }
 
 // The same at the original's (x, y) through the definition's hot spot.
@@ -436,7 +470,8 @@ static void TitleFrame(const sh_cursor_in_t *in)
 			Pick();
 	}
 	// PRESS START (0x0602B8DA): Start after 30 frames opens the menu, SFX 1
-	if (!tm.exiting && tm.t1 > 0x1E && tm.state == 1 && in->start == 0) {
+	if (!tm.exiting && tm.t1 > 0x1E && tm.state == 1 &&
+	    (in->start == 0 || (LP_PadMouse() && in->pick == 0))) {
 		tm.state = 2;
 		LP_SfxPlaySe(1);
 	}
@@ -448,7 +483,8 @@ static void TitleFrame(const sh_cursor_in_t *in)
 	}
 	// 0x0602B9D4: a return (state -1), or Start during the intro: the
 	// sprite tasks re-registered with the logos in place, the pan done
-	if (tm.state == -1 || (tm.state == 0 && !tm.exiting && in->start == 0)) {
+	if (tm.state == -1 || (tm.state == 0 && !tm.exiting &&
+	                       (in->start == 0 || (LP_PadMouse() && in->pick == 0)))) {
 		tm.state = (int8_t) (tm.from == 0 ? 1 : 2);
 		tm.skip = 1;
 		tm.copy1_on = tm.copy3_on = 0;         // EveDelAll(E544)
@@ -540,16 +576,21 @@ int LP_SceneTitle(void)
 			LP_FbBackdropScroll(0, (unsigned) tm.scroll);
 			last_scroll = tm.scroll;
 		}
+		if (!tm.baked && tm.state != 0 && tm.scroll == 0 && tm.shan_on && tm.sun_on &&
+		    tm.banri_on && tm.banri_id == DEF_TRIPLE && tm.banri_angle == 0)
+			BakeLogos();
 		LP_FbClear();
 		// bucket 7, LIFO: the later-registered tasks draw beneath
 		TickersDraw();
 		if (tm.cur_on || tm.menu_on)
 			MenuDraw();
-		if (tm.sun_on)
-			Sprite(DEF_ACTIVISION, 160, 151);
-		if (tm.shan_on)
-			Sprite(DEF_SHANGHAI, 160, 48);
-		BanriDraw();
+		if (!tm.baked) {
+			if (tm.sun_on)
+				Sprite(DEF_ACTIVISION, 160, 151);
+			if (tm.shan_on)
+				Sprite(DEF_SHANGHAI, 160, 48);
+			BanriDraw();
+		}
 #ifdef LP_DEBUG_INPUT
 		LP_InputDebugDraw();
 #endif

@@ -63,6 +63,8 @@ typedef struct {
 typedef struct {
 	uint8_t points;   // 1 or 3
 	uint8_t time;     // 12, 24 or 48 (x10 frames added to the timer)
+	int8_t se;        // the face's sound at its removal, -1 none (record +8)
+	const uint8_t (*seq)[2];   // the special kind's removal sequence {id, frames}, NULL plain
 } sh_face_info_t;
 #define SH_EVENTS_MAX 8
 
@@ -99,6 +101,7 @@ typedef struct {
 	const uint32_t *layout;    // the stage's layout words, for the registration's deal
 	sh_rng_t *rng;
 	uint8_t shuffle_option;
+	uint8_t anim_on;       // 0x0609E59F: the special tiles' removal sequences and sounds
 	uint8_t registered;    // the Classic task exists (sub_0603EBC4 ran: dealt, building)
 	uint8_t go;            // GameMain +0x6F: 1 set by sub_06032D34, 2 once the mode saw it
 	int status;            // the last sub_06040786 result

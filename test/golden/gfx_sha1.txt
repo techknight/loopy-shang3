@@ -106,7 +106,8 @@ dbc91f9f4d152a68ece147538dfc551197c12064  game.st16
 ce63306eed4db015dabf545e8c5cd2e510c9f682  game.st21
 55f270988a5fdaf2dd6b0ddea93ea294aebda505  game.tile_def_a
 21bf0e935bdf37c490f7149f5d6c54158f1deeda  game.tile_def_b
-a9194735ccefa99efd7c6d67eb03eedd33b7932f  game.tile_face
+f5ece08adc5a6ce2afe6fc67d241a2dd5de384ed  game.tile_face
+90806e3b83bdab851a1efacbee88621e0fcc7bae  game.tile_seq
 6d1d941555cfe5193d3f8419054c127bf9088ed6  game.tiles.paia1
 ca1e91b3dab46f925bbcb088b5c45d33dbf3d433  game.tiles.paia2
 c678116022e698ecc1c5737eb3c9bd2dcafa27a2  game.tiles.paia3

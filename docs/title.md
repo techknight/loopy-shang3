@@ -140,6 +140,13 @@ exiting: when the fade record 0x0609ECE0 is done: sub_0602BB70 (pools E550/E544 
   280 px wide: `tools/sh_title.py` scales it to the 256-px screen
   (docs/assets.md 1).
 
+- The port composes the three logos into the photograph's top rows once
+  the pan is done and TRIPLE THREAT lies flat, and stops redrawing them:
+  restoring and blitting them every frame made the tickers stutter on
+  the SH-1. Their entries stay the sprites' (colour offset A).
+- The XN-110 mouse has no Start button (the Saturn mouse has): a click
+  on PRESS START, or during the intro, counts as Start (docs/assets.md).
+
 ## Open
 
 - Which button confirms besides A and C: the C counter is tested

@@ -190,6 +190,10 @@ below.
 
 ## Additions (not in the original)
 
+- **A mouse click as Start on the title** (2026-09-10, docs/title.md):
+  the XN-110 has no Start button, so PRESS START and the intro's skip
+  accept the mouse's pick when a mouse is plugged.
+
 - Loopy XN-110 mouse support, standing in for the Saturn mouse the game
   declares in its IP header (`JAMT`); mapped through the original's own
   cursor path (M3, `docs/input.md`).
@@ -210,9 +214,6 @@ below.
   demo cycles Classic, Great Wall, Beijing and Qingdao with its count;
   the port's shows Classic every time (the count still picks the tile
   set and the cursor style).
-- **The tile animations option** (M4, docs/config.md): kept and saved,
-  but the special tiles' removal sequences (0x06072318..) are not
-  played by the classic scene yet, on or off.
 - **The other games in the select** (M5, docs/select.md): SelMain is
   ported, but Great Wall and Beijing are denied at the first pick (SFX
   0x2E) until their modes exist; Golden Tile needs two pads.

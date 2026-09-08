@@ -50,8 +50,10 @@ typedef struct {
 
 // Tile record (+0x3DF8, 12 bytes per face-1).
 typedef struct {
-	int16_t death;    // death-animation counter 0..11, -1 = removed
-	int16_t unused[3];
+	int16_t death;    // +0: the death count 0..11, then the removal sequence's counter (-1 = removed)
+	int16_t seq_index;   // +2: the sequence's entry while playing
+	uint8_t playing;  // the port: the special tile's sequence is running (death is its counter)
+	uint8_t unused[3];
 	int16_t cell;     // cell index, -1 = off board
 	uint8_t vis;      // visibility bits (0x10 top, 0x08/0x04 right edge halves, 0x02/0x01 bottom edge halves)
 	uint8_t points;   // 1 or 3 once matched

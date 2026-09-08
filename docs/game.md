@@ -167,7 +167,7 @@ different pictures.
 Three tables (tile set 0x0609E5A0 = option 0x060A0D9E): 0x0606746C,
 0x06067B5C, 0x0606824C, entries 0..148:
 
-| +0 | u32 | animation sequence (0 for plain tiles; the special 15 kinds point at 0x06072318.. and are played when removed if option 0x060A0D97 is set, `sub_0603F962`) |
+| +0 | u32 | animation sequence (0 for plain tiles; the special kinds point at 0x06072318.. and are played when removed if option 0x060A0D97 is set, `sub_0603F962`; `sh_tile_seq` / the record's `seq` index in the port, docs/rules.md) |
 | +4 | u16 | sprite cell: 0..41 (`+ 0xB8` = the VDP1 sprite number of the face; flowers 34..37, seasons 38..41, wall 42 for face 147, 43 = Qingdao goal faces 145/146) |
 | +6 | u8 | points: 1, or 3 for the special kinds (score = points*100 in Classic/Greatwall, *10 in Beijing) |
 | +7 | u8 | time bonus: 12, 24 or 48 (flowers/seasons) -> `*10` frames added to the timer per match |
