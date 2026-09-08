@@ -50,7 +50,8 @@ enum {
 	LP_NEXT_TITLE,         // TitleMain (sub_0602B22C)
 	LP_NEXT_SELECT,        // SelMain (sub_0602E8D2)
 	LP_NEXT_CONFIG,        // ConfMain (sub_0602C586): not ported, back to the title
-	LP_NEXT_RANK           // RankMain (sub_0602D9EC(1)) after a game over
+	LP_NEXT_RANK,          // RankMain (sub_0602D9EC(1)) after a game over
+	LP_NEXT_END            // EndMain (sub_06030A84) after the last stage
 };
 
 int LP_SceneClassic(void);
@@ -59,6 +60,7 @@ int LP_SceneGallery(void);
 int LP_SceneTitle(void);
 int LP_SceneSelect(void);
 int LP_SceneRank(void);
+int LP_SceneEnd(void);
 
 // Zero the scene overlay before a scene starts.
 void LP_SceneWipe(void);

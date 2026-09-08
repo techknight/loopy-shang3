@@ -98,6 +98,7 @@ SECTIONS {
     .scene_title   { obj/platform/lp_scene_title.o(.bss .bss.* COMMON) }
     .scene_select  { obj/platform/lp_scene_select.o(.bss .bss.* COMMON) }
     .scene_rank    { obj/platform/lp_scene_rank.o(.bss .bss.* COMMON) }
+    .scene_end     { obj/platform/lp_scene_end.o(.bss .bss.* COMMON) }
   } >RAM
 
   __scene_link_start = ADDR(.scene_classic);

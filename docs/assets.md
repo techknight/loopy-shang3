@@ -75,6 +75,11 @@ below.
    - **The ranking screen** (2026-09-09, docs/rank.md): the 304-px
      picture loses 24 columns of its border at each side; the naming's
      seconds (x 280..292) sit 8 px further left so both digits show.
+   - **The ending** (2026-09-09, docs/ending.md): the congratulation and
+     the hall are cropped to columns 32..287; the credits lines (296 px
+     from x 16) are **scaled to 256 columns** by nearest sampling, the
+     one place the port resamples text: a crop would cut the years or
+     the names.
 2. **Players**: one controller port. The disassembly (docs/rules.md)
    shows every two-player mode is simultaneous -- both player blocks are
    polled in the same frame, two cursors on one shared board (Qingdao
@@ -132,7 +137,10 @@ below.
    sampling (its corners are symmetric in the original). The bonus
    game's registration ramps (the cards' shadows from frame 20, the
    miss count from frame 0, 50 frames each) are the same dissolve; the
-   totals' NBG2 ramp back to opaque (the boxes' return) is a cut.
+   totals' NBG2 ramp back to opaque (the boxes' return) is a cut. The
+   ending's NBG2 ramps (the congratulation in over 180 frames and out
+   over 180 as the hall replaces the photograph, the credits in over 60)
+   are the same dissolve.
 9. **The banner and the stamp** sit in the margins the crop removes
    (x 265..304 and 12..114 of 320), so the port keeps their distance to
    the nearest edge: the banner 30 px left, the stamp 34 px right of the
@@ -181,6 +189,9 @@ Nothing yet: M0 is the bring-up ROM.
 
 ## Debt register
 
+- **The ending's rotation parameter** (M5, docs/ending.md): EndMain
+  toggles a bit of 0x060A0EB0 (an RBG0 parameter) that is not traced;
+  the port draws the last stage's photograph as it was.
 - **The front end's other scenes** (M4, docs/title.md): DemoMain (the
   attract after 2100 idle frames) and ConfMain (OPTIONS) are not ported:
   the title stays on idle, OPTIONS returns to the menu.

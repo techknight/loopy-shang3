@@ -2836,10 +2836,9 @@ int LP_SceneClassic(void)
 		// game over -- both unported: the frame is held).
 		if (clear.exit_on && !fade_a.active && !fade_b.active) {
 			lp_game.score = score.value;
-			if (stage >= 29)
-				return LP_NEXT_HALT;
 			lp_game.stage = (uint16_t) (stage + 1);
-			return LP_NEXT_MAP;
+			// sub_060333B2: the stage advanced, the ending (EndMain_reg)
+			return stage >= 29 ? LP_NEXT_END : LP_NEXT_MAP;
 		}
 		if (over.done) {
 			// sub_0603336E: the scores saved, the ranking updated

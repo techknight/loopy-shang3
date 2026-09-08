@@ -283,7 +283,7 @@ flag `sub_06032DA0` gives a left/right stage select.
 - `sub_06033270` (next scene): game over (+0x67) -> RankNaming
   (`sub_0602D99C`, CG_RANK) or title; Qingdao -> the next round
   (CG_GAME again, 0x0609E5C0 counts); stage 29 -> ending (CG_END,
-  `sub_060333B2`); otherwise `sub_0603339E`: `0x0609E5B8 += 1`, the map
+  `sub_060333B2`, docs/ending.md); otherwise `sub_0603339E`: `0x0609E5B8 += 1`, the map
   (`sub_0602FA88`, CG_MAP with the Point/Road/Flag tasks) and a new
   GameMain.
 - Game over: `sub_06033148` (GameOver task, fade 300 frames, then
