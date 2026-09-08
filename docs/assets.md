@@ -29,9 +29,16 @@ below.
 1. **Width** (`HFIT=crop`): 320 -> 256 px. Art keeps its pixel size; the HUD
    and background margins are re-laid out. Per-screen decisions are logged
    here as they are made.
-2. **Players** (`PLAYERS=hotseat`): one controller port. Turn-based
-   two-player modes alternate on one pad; simultaneous ones are dropped.
-   Which modes are which is decided from the disassembly (M5).
+2. **Players** (`PLAYERS=hotseat`): one controller port. The disassembly
+   (docs/rules.md, 2026-09-08) shows every two-player mode is
+   simultaneous: both player blocks are polled in the same frame, two
+   cursors on one shared board (Qingdao mirrors the halves). There is no
+   turn-based mode for hot-seat to keep, so under the standing decision
+   the two-player game (SelMain's 1P/2P toggle, 0x060A0D94 = 3) is not
+   ported and the toggle is removed; the single-player game and the
+   title's single-cursor free mode (0x0609E5B0 == 1) are. **Open for the
+   user**: whether a turn-alternating adaptation of 2P Classic/Qingdao is
+   wanted instead (a deviation, not in the original).
 3. **Sound effects** (`SFX=gestures`): the uPD937 has no PCM path. Each of
    the disc's 84 ADPCM effects is stood in for by a short MIDI gesture
    (`assets/audio/sfx.toml`).
