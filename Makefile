@@ -192,9 +192,14 @@ $(GEN_HEADERS) $(GEN_ASM) &: tools/extract_sh.py tools/saturn_disc.py tools/sh_g
 src/sh_gen/sh_tables.h: tools/sh_tables.py tools/saturn_disc.py tools/disc_manifest.json $(OBJDIR)/.flags
 	python3 tools/sh_tables.py --emit $@
 
+# The audio bake (docs/audio.md): the driver's sequences and the effects'
+# gestures through the hand-made maps in assets/audio/.
+src/sh_gen/sh_audio.h: tools/sh_audio.py tools/sat_seq.py tools/sat_snd.py tools/sat_adpcm.py tools/saturn_disc.py assets/audio/instruments.toml assets/audio/sfx.toml $(OBJDIR)/.flags
+	python3 tools/sh_audio.py -o $@
+
 rom: $(ROM) $(ROMSWP)
 
-$(OBJS): $(GEN_HEADERS) src/sh_gen/sh_tables.h
+$(OBJS): $(GEN_HEADERS) src/sh_gen/sh_tables.h src/sh_gen/sh_audio.h
 
 $(ELF): $(OBJS)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@

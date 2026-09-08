@@ -1,0 +1,417 @@
+# The sound effects as synth gestures (docs/audio.md "Effects").
+#
+# The Loopy has no PCM path, so each of SE.SND's ADPCM effects the port
+# needs is stood in for by a short MIDI phrase on channel 2, played by
+# loopy-soundlib's effect engine (lps_sfx.h: 8 ms steps, at most two
+# notes sounding, a program change clears the channel before each one).
+# Each design below is drawn from the effect's numbers -- tools/sat_adpcm.py
+# --features: audible length (to -20 dB), attack, RMS envelope in 8 ms
+# steps, autocorrelation pitch at the start / middle / end -- at the rate
+# the game plays them, 12,000 Hz (SE 83: 22,050 Hz).  Nobody has listened
+# yet; the numbers are the brief, the ears come later.
+#
+# [sfx.ID]  ID = the effect number PlaySe is called with (hex or decimal)
+#   for       what the game plays it for (docs/audio_engine.md section 4)
+#   why       the effect's numbers and how the gesture follows them
+#   program   uPD937 preset for the gesture (0..109; 39 = kit)
+#   priority  beat | ambient | ui | pickup | hazard | fatal (lps_voice.h);
+#             higher wins the channel, equal also wins (a retrigger)
+#   steps     [{at = ms, note = N, gate = ms}, ...] with optional
+#             op = "note" (default) | "layer" (strike again, no release:
+#             louder) | "bend" (msb = 0..127, 64 = centre, +-2 semitones)
+#             | "prog" (program = N); gate 0 = never released (the next
+#             effect's program change clears it)
+#   duration  ms, optional: default = the last note's end
+#
+# [extra.NAME]: gestures the game has no effect id for, exported as
+# SH_SFX_<NAME> (the timer's warning beep, docs/hud_timer.md).
+#
+# Not designed (index 0xFF, silent): 0x51/0x52 (a debug toggle), 0x53 (a
+# dead hook), the ConfMain sound test's other ids, and everything only the
+# dropped two-player and non-Classic modes reach (docs/assets.md).
+
+# ---- menus and boxes ---------------------------------------------------
+
+[sfx.0x06]
+for = "cursor moved (mode / config item / map)"
+why = "56 ms blip, instant attack, A#5 (923 Hz) throughout: one short pluck at that pitch"
+program = 96
+priority = "ui"
+steps = [{at = 0, note = 82, gate = 48}]
+
+[sfx.0x07]
+for = "value changed / letter cursor / menu scroll"
+why = "16 ms tick at A#5: the shortest gate the engine has, on the same pluck"
+program = 96
+priority = "ui"
+steps = [{at = 0, note = 82, gate = 16}]
+
+[sfx.0x08]
+for = "letter entered / menu item opened"
+why = "48 ms, pitch rising into D7 (2400 Hz) by the end: a high tick, a fourth above the cursor blip"
+program = 96
+priority = "ui"
+steps = [{at = 0, note = 94, gate = 32}]
+
+[sfx.0x09]
+for = "letter deleted"
+why = "16 ms tick at F#6 (1500 Hz): a tick between the two above"
+program = 96
+priority = "ui"
+steps = [{at = 0, note = 90, gate = 16}]
+
+[sfx.0x0B]
+for = "HelpBox / BackBox opens"
+why = "656 ms, 208 ms swell to the peak then a 450 ms decay, pitch A#4-C5 (462-522 Hz, MIDI 70-72): a sustained tone rising into place"
+program = 100
+priority = "ui"
+steps = [
+    {at = 0, op = "bend", msb = 40},
+    {at = 0, note = 70, gate = 480},
+    {at = 96, op = "bend", msb = 56},
+    {at = 192, op = "bend", msb = 64},
+]
+
+[sfx.0x0C]
+for = "confirm (SelMain, RankNaming, MapMain, WinBox2, ConfMain)"
+why = "760 ms, 200 ms plateau then a 500 ms decay, steady G3 (197 Hz): a struck octave G3+G4 on the piano decays the same way"
+program = 1
+priority = "ui"
+steps = [
+    {at = 0, note = 55, gate = 560},
+    {at = 8, note = 67, gate = 560},
+]
+
+[sfx.0x0D]
+for = "box closed (menu, after BackBox / PauseBoard)"
+why = "656 ms in three pulses (0-110, 110-250, 250-400 ms) at A5, G4, A5 (857/400/857 Hz): three plucks, high-low-high"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 81, gate = 96},
+    {at = 112, note = 67, gate = 120},
+    {at = 256, note = 81, gate = 200},
+]
+
+[sfx.0x0E]
+for = "pause / config reset to defaults"
+why = "728 ms, 400 ms plateau then decay, bright and noisy (zero crossings 2178/s), pitch estimates scattered A#5 / C4 / G5: a synth tone bending down over the plateau, a power-down"
+program = 108
+priority = "ui"
+steps = [
+    {at = 0, op = "bend", msb = 96},
+    {at = 0, note = 72, gate = 480},
+    {at = 160, op = "bend", msb = 64},
+    {at = 320, op = "bend", msb = 32},
+]
+
+[sfx.0x0F]
+for = "cancel / back to title"
+why = "584 ms, plateau 250 ms then decay, pitch falling F5 -> G3 -> G2 (706/194/98 Hz): three plucks stepping down, the last held"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 77, gate = 112},
+    {at = 120, note = 67, gate = 112},
+    {at = 240, note = 55, gate = 320},
+]
+
+[sfx.0x32]
+for = "HelpBox / BackBox / PauseBoard closes"
+why = "424 ms, a 232 ms swell to the peak then a 200 ms decay, pitch F#6 -> C#6 (1500/1091 Hz): two high synth tones, the second a fourth down, over the swell's length"
+program = 108
+priority = "ui"
+steps = [
+    {at = 0, note = 90, gate = 200},
+    {at = 208, note = 85, gate = 208},
+]
+
+[sfx.0x02]
+for = "TryAgainBoard choice confirmed"
+why = "176 ms plateau, pitch C#3 -> E3 (136/162 Hz): a low bloop rising a minor third"
+program = 87
+priority = "ui"
+steps = [
+    {at = 0, note = 49, gate = 64},
+    {at = 64, note = 52, gate = 112},
+]
+
+[sfx.0x34]
+for = "name entry done / new record"
+why = "1096 ms in six pulses about 180 ms apart, F#4-B4 (364-480 Hz) with each pulse swelling: an arpeggio fanfare climbing from F#4"
+program = 96
+priority = "pickup"
+steps = [
+    {at = 0, note = 66, gate = 160},
+    {at = 176, note = 70, gate = 160},
+    {at = 352, note = 73, gate = 160},
+    {at = 528, note = 78, gate = 160},
+    {at = 704, note = 82, gate = 160},
+    {at = 880, note = 85, gate = 216},
+]
+
+# ---- the board ---------------------------------------------------------
+
+[sfx.0x13]
+for = "pair matched and removed (score + time bonus)"
+why = "240 ms, 40 ms attack, bright (zero crossings 1415/s), pitch B4 in the middle, F#5 at the start and end (500/750 Hz): a short B4 pickup into an F#5 ding"
+program = 96
+priority = "pickup"
+steps = [
+    {at = 0, note = 71, gate = 40},
+    {at = 40, note = 78, gate = 200},
+]
+
+[sfx.0x15]
+for = "tile-removal effect, tile set 0 (PaiDelEffect)"
+why = "328 ms in three pulses (0-90, 100-200, 200-300 ms) falling C4, B3, G3 (267/245/197 Hz): three plucks stepping down; ambient so the score ding (0x13) always wins the channel"
+program = 96
+priority = "ambient"
+steps = [
+    {at = 0, note = 60, gate = 80},
+    {at = 104, note = 59, gate = 80},
+    {at = 208, note = 55, gate = 112},
+]
+
+[sfx.0x1B]
+for = "selected tile deselected"
+why = "192 ms in two pulses (0-70, 90-190 ms) at E6 (1333 Hz): a high double tick"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 88, gate = 48},
+    {at = 96, note = 88, gate = 88},
+]
+
+[sfx.0x1D]
+for = "tile-removal effect, tile sets 1 and 2"
+why = "648 ms, 64 ms attack, plateau then a long decay, noisy (zero crossings 1809/s) around B3: a shatter -- two long kit slots struck together; ambient like 0x15"
+program = 39
+priority = "ambient"
+steps = [
+    {at = 0, note = 49, gate = 320},
+    {at = 8, note = 56, gate = 400},
+]
+
+[sfx.0x2D]
+for = "board dealing tick (every tile of the deal)"
+why = "120 ms in two bursts (0-30, 40-120 ms), F#6 (1500 Hz) then noise: one short high pluck; beat priority so anything else talks over the deal"
+program = 96
+priority = "beat"
+steps = [{at = 0, note = 90, gate = 32}]
+
+[sfx.0x2E]
+for = "invalid pick / denied"
+why = "80 ms, low (zero crossings 415/s, G1 at the start): a low buzz, struck twice for loudness"
+program = 87
+priority = "ui"
+steps = [
+    {at = 0, note = 40, gate = 72},
+    {at = 8, op = "layer", note = 40},
+]
+
+[sfx.0x3C]
+for = "tiles slide (Greatwall wall shift) / hit mark (Beijing)"
+why = "192 ms, instant peak then a plateau, C2-B1 (62-66 Hz): a low thud, the kick doubled"
+program = 39
+priority = "ui"
+steps = [
+    {at = 0, note = 36, gate = 104},
+    {at = 8, op = "layer", note = 36},
+]
+
+[sfx.0x3D]
+for = "stage board appears"
+why = "232 ms flat at the peak then a quick decay, noisy (zero crossings 914/s), pitch climbing F#2 -> B6 -> G5: a synth tone swooping up over 130 ms"
+program = 108
+priority = "ui"
+steps = [
+    {at = 0, op = "bend", msb = 16},
+    {at = 0, note = 67, gate = 208},
+    {at = 64, op = "bend", msb = 64},
+    {at = 128, op = "bend", msb = 112},
+]
+
+# ---- tile animation voices (54..71; per tile set {69,71} / {63,66} / {54,59})
+#
+# These are speech (one to two seconds each at 12 kHz), which no gesture
+# can be.  Each is a one- to three-note phrase on the bowed pad following
+# the clip's pitch contour and length, at ambient priority so every game
+# sound wins the channel over them.
+
+[sfx.54]
+for = "tile voice (set 2)"
+why = "1224 ms, loud and very bright (zero crossings 3737/s), E5 at the start then E6 for the rest: a high phrase leaping an octave"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 76, gate = 300},
+    {at = 304, note = 88, gate = 880},
+]
+
+[sfx.55]
+for = "tile voice (set 2)"
+why = "1024 ms, F5 at the start falling to C4 for the rest (706/261 Hz): a call dropping a twelfth"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 77, gate = 240},
+    {at = 248, note = 60, gate = 760},
+]
+
+[sfx.56]
+for = "tile voice (set 2)"
+why = "872 ms, 400 ms attack, C4 -> A4 -> B4 (261/429/500 Hz): a rising question"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 60, gate = 400},
+    {at = 400, note = 69, gate = 240},
+    {at = 640, note = 71, gate = 232},
+]
+
+[sfx.57]
+for = "tile voice (set 2)"
+why = "944 ms in three noisy pulses at 0, 400 and 800 ms: a laugh in three, stepping down"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 67, gate = 120},
+    {at = 400, note = 65, gate = 120},
+    {at = 800, note = 64, gate = 144},
+]
+
+[sfx.58]
+for = "tile voice (set 2)"
+why = "1024 ms, E5 -> C#3 -> B5 (667/140/1000 Hz): down then up"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 76, gate = 300},
+    {at = 304, note = 49, gate = 300},
+    {at = 608, note = 83, gate = 416},
+]
+
+[sfx.59]
+for = "tile voice (set 2)"
+why = "1080 ms, D5 at the start then D4 (600/293 Hz): a call dropping an octave"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 74, gate = 300},
+    {at = 304, note = 62, gate = 776},
+]
+
+[sfx.62]
+for = "tile voice (set 1)"
+why = "1360 ms, 528 ms attack, G2 -> D6 -> D3 (98/1200/146 Hz): a low tone with a high middle"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 43, gate = 500},
+    {at = 504, note = 86, gate = 400},
+    {at = 904, note = 50, gate = 456},
+]
+
+[sfx.63]
+for = "tile voice (set 1)"
+why = "1360 ms, 320 ms attack, B1 -> F#2 -> C#3 (62/92/136 Hz), rising slowly: a low growl climbing (B1 folded up to B2, the synth's floor is 36)"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 47, gate = 600},
+    {at = 600, note = 54, gate = 400},
+    {at = 1000, note = 61, gate = 360},
+]
+
+[sfx.64]
+for = "tile voice (set 1)"
+why = "1440 ms, the loudest clip, steady C3 (133 Hz): one long note, doubled for loudness"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 48, gate = 1400},
+    {at = 8, op = "layer", note = 48},
+]
+
+[sfx.65]
+for = "tile voice (set 1)"
+why = "1272 ms, 376 ms attack, D4 -> B2 -> C3 (293/124/130 Hz): a fall of a tenth then a step up"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 62, gate = 400},
+    {at = 400, note = 47, gate = 400},
+    {at = 800, note = 48, gate = 472},
+]
+
+[sfx.66]
+for = "tile voice (set 1)"
+why = "1120 ms, 752 ms swell, steady D2 (74 Hz): a low hum"
+program = 90
+priority = "ambient"
+steps = [{at = 0, note = 38, gate = 1120}]
+
+[sfx.67]
+for = "tile voice (set 0)"
+why = "1848 ms, 1144 ms swell, A#4 at the start, C3 at the end (462/132 Hz): a long fall"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 70, gate = 900},
+    {at = 904, note = 48, gate = 944},
+]
+
+[sfx.68]
+for = "tile voice (set 0)"
+why = "1488 ms, 680 ms swell, loud, B4 -> E5 -> A#3 (480/667/235 Hz): up a fourth then down"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 71, gate = 500},
+    {at = 504, note = 76, gate = 500},
+    {at = 1008, note = 58, gate = 480},
+]
+
+[sfx.69]
+for = "tile voice (set 0)"
+why = "504 ms in five quick pulses, G5 rising to F#6 (800/1500 Hz): a giggle, five plucks climbing"
+program = 96
+priority = "ambient"
+steps = [
+    {at = 0, note = 79, gate = 80},
+    {at = 104, note = 81, gate = 80},
+    {at = 208, note = 83, gate = 80},
+    {at = 312, note = 86, gate = 80},
+    {at = 416, note = 90, gate = 88},
+]
+
+[sfx.70]
+for = "tile voice (set 0)"
+why = "864 ms, unpitched, two parts (0-250 ms loud, 500-800 ms): two mid kit hits"
+program = 39
+priority = "ambient"
+steps = [
+    {at = 0, note = 43, gate = 200},
+    {at = 504, note = 43, gate = 300},
+]
+
+[sfx.71]
+for = "tile voice (set 0)"
+why = "1704 ms, quiet for 500 ms then loud from 700 ms, unpitched: a short soft note, then a long doubled one"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 55, gate = 400},
+    {at = 704, note = 60, gate = 1000},
+    {at = 712, op = "layer", note = 60},
+]
+
+# ---- gestures without an effect id ------------------------------------
+
+[extra.beep]
+for = "the Timer's warning beep, sub_060AB910(7, x) (docs/hud_timer.md); its original sound is open"
+why = "a 40 ms blip at A6, hazard priority so it is heard over the deal and the voices"
+program = 96
+priority = "hazard"
+steps = [{at = 0, note = 93, gate = 40}]

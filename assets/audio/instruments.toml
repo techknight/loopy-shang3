@@ -1,0 +1,162 @@
+# Which uPD937 preset stands in for each program of the Saturn tone bank
+# (docs/audio.md "Instruments").  Every note, its time and its length come
+# off the disc through tools/sat_seq.py; this file only says what timbre
+# plays it, because the Loopy's synth cannot play the bank's PCM samples.
+#
+# The choice is a first pass from numbers, to be revised by ear:
+#   - the bank side (tools/sh_audio.py --bank): each zone's loop flag
+#     (LPCTL: looped = sustains while held, one-shot = rings its sample out
+#     whatever the gate, since every one-shot here has release rate 0),
+#     envelope (D1R/DL/D2R: decaying or held), LFO (vibrato), attack,
+#     spectral centroid of the loop relative to its fundamental (dull ..
+#     bright), and how the sequences use it (note range, mean gate, count);
+#   - the preset side: lps_inst.h's by-ear names, programs.json's
+#     structure (a 95-sample single-cycle loop is a synth wave, a 13,000-
+#     sample looped sample is strings, program 39 is the 16-zone kit) and
+#     the reference project's map (assets/audio/instruments.toml there).
+#
+# Fields:
+#   program    uPD937 preset 0..109 (39 = the kit)
+#   hold_ms    a one-shot on the Saturn rings for its sample's length no
+#              matter the gate (RR 0); the baker lengthens gates to this
+#   transpose  semitones added to the written note (default 0)
+#   why        the reasoning, for the next person
+#   keys       kit only: Saturn key -> Loopy kit slot (lps_inst.h LPS_KIT_Z*)
+#
+# Channel plan (tools/sh_audio.py): music on channels 0, 1 and 3 (6, 4, 4
+# notes) -- a song's three most-played presets, the most polyphonic on 0 --
+# and every effect on channel 2 (assets/audio/sfx.toml).
+
+[inst.0]
+# 16-zone drum kit laid out on the GM map: 36 kick (73 ms click), 37 stick,
+# 38 snare (61 ms, dull), 39 clap (206 ms, 120 ms attack), 42/44/46 the same
+# 326 ms noise with closed / pedal / open envelopes, 43/47/50 a 140 ms very
+# bright shaker, 49/53 a 602 ms crash (53 pitched lower: ride bell), 51 a
+# 290 ms ride, 54 a 155 ms tambourine, 60/62 a 90 ms bongo/conga.  Used in
+# 27 of 29 songs; keys by count: 38 (1513), 36 (1022), 42 (473), 62 (196),
+# 60 (108), 54 (80), 39 (47), 49 (40), 51 (32), 46 (23), 47 (17), 53 (14).
+program = 39
+hold_ms = 150
+why = "the only kit; slots chosen by sample length (2k short hits, 4k mid, 7.5k/10k long: cymbals; 52 is looped: ride)"
+
+[inst.0.keys]
+36 = 36   # kick -> Z0, the lowest slot, the reference's bass drum
+37 = 71   # side stick -> Z11 (2k, short)
+38 = 39   # snare -> Z1 (4k), the reference's snare-like hit
+39 = 43   # clap -> Z2 (4k)
+40 = 39
+41 = 45   # low tom -> Z3
+42 = 71   # closed hat -> Z11 (2k, high)
+43 = 81   # bright shaker -> Z13 (2k, high)
+44 = 71   # pedal hat
+45 = 45
+46 = 49   # open hat -> Z4 (7.5k: a longer decay)
+47 = 81
+48 = 62
+49 = 56   # crash -> Z6, the longest one-shot (10.4k)
+50 = 81
+51 = 52   # ride -> Z5, the looped 10k sample
+52 = 56
+53 = 52   # ride bell -> Z5
+54 = 96   # tambourine -> Z15 (2k, top slot)
+55 = 56
+56 = 65
+57 = 56
+58 = 67
+59 = 52
+60 = 62   # hi bongo -> Z7 (4k), the reference's "pop"
+61 = 65
+62 = 65   # mute hi conga -> Z8 (4k)
+63 = 67
+64 = 69
+
+[inst.1]
+# Looped 2-cycle wave (loop 337 samples = 2 periods of C4 at base key 72:
+# it sounds an octave below the written note), centroid 0.7 x fundamental
+# = near-sine, no decay, RR 19.  247 notes, keys 40-60, mean gate 381
+# ticks (long); songs 3, 5, 12, 21, 23.  A sustained soft bass.
+program = 87
+why = "LPS_PROG_BASS: sopwith's Bass / doom's synth-bass ostinato; a single-cycle looped synth wave like this one"
+
+[inst.2]
+# The same sample as program 1 with a decay (D1R 10, DL 8, D2R 7, RR 22):
+# a plucked bass.  1952 notes, keys 38-64, gate 235; in 23 of 29 songs --
+# the bass line of nearly every stage tune.
+program = 19
+why = "LPS_PROG_BASS_19 (doom E1M4): a looped bass with an attack (1392-sample sample, 47-sample loop)"
+
+[inst.3]
+# Looped, base key 96 sounding an octave lower, centroid 0.7 x = soft,
+# slight initial decay (D1R 16, DL 1) then held, vibrato LFO (0x4E60).
+# 537 notes, keys 64-88, gate 278; songs 0, 1, 3, 4, 5, 11, 12, 13, 15.
+# A soft high lead with vibrato: flute / recorder territory.
+program = 90
+why = "LPS_PROG_BOWED_PAD (doom E1M3 lead): a soft sustained lead"
+
+[inst.4]
+# One-shot (no loop, RR 0: rings its 301 ms sample out), base 84 sounding
+# an octave lower, centroid 1.3 x, 20 ms attack.  5309 notes -- the most
+# played program by far -- keys 46-100, mean gate 38 ticks (staccato), in
+# 26 songs, up to 5 at once (seq 10).  The plucked lead of the game: a
+# koto / marimba-like pluck.
+program = 96
+hold_ms = 250
+why = "LPS_PROG_KALIMBA (sopwith): the library's named pluck; non-layered, so 6 notes on channel 0"
+
+[inst.5]
+# One-shot like program 4 but brighter (centroid 1.8 x) and longer (332
+# ms).  570 notes, keys 55-88, gate 105; songs 0, 3, 4, 13, 24, 27.
+program = 1
+hold_ms = 280
+why = "LPS_PROG_PIANO (sopwith Piano / doom harpsichord): a brighter struck tone than the kalimba"
+
+[inst.6]
+# Looped, sustained, slow attack (220 ms to peak), vibrato, bright
+# (centroid 3.6 x), RR 19.  466 notes, keys 57-88, gate 325; songs 2, 3,
+# 5, 13, 14, 15, 16, 19, 22.  A bright swelling lead: a synth brass line.
+program = 108
+why = "LPS_PROG_SYNTH (sopwith): bright and sustained without being layered (64/105 brass are layered and halve the polyphony)"
+
+[inst.7]
+# Looped, sustained, base 84 sounding an octave lower, centroid 1.3 x
+# (soft), RR 15.  188 notes, keys 66-83, gate 244; songs 6, 11, 22.
+program = 16
+why = "LPS_PROG_ORGAN (sopwith): a soft held tone"
+
+[inst.8]
+# Looped, slow attack (AR 15: 190 ms), sustained, soft (1.3 x), vibrato.
+# 1825 notes, keys 43-103, gate 323; 13 songs, up to 8 at once (seq 21).
+# The pad / string section.
+program = 100
+why = "LPS_PROG_STRINGS (doom E1M2/E1M5, 'a dead-on SC-55 match'): the longest looped sample in the ROM"
+
+[inst.9]
+# Looped, bright (2.1 x), vibrato, RR 17.  86 notes, keys 52-88, gate 274;
+# songs 12, 17, 27, never more than 2 at once.
+program = 64
+why = "LPS_PROG_BRASS (sopwith Brass / doom brass-saw); layered, but never more than 2 at once so it fits channel 1 or 3"
+
+[inst.10]
+# Looped, very bright (centroid 8.2 x: a buzz), instant release (RR 31).
+# 498 notes, keys 47-71, gate 247; songs 13, 14, 16, 17, 22, 24, 28.
+program = 4
+why = "LPS_PROG_GUITAR (sopwith Guitar / doom distortion guitar): the buzzy one"
+
+[inst.11]
+# Looped 190-sample wave, very bright (8.1 x), decaying (D1R 12, DL 5,
+# D2R 9), vibrato.  86 notes, keys 35-72, gate 313; songs 13, 16, 17, 23, 28.
+program = 1
+why = "a bright decaying tone: the piano/harpsichord again (shares a channel with program 5 when both occur)"
+
+[inst.12]
+# Looped 15-cycle wave with a fast decay (D1R 10, DL 8, D2R 11, RR 12).
+# 43 notes, keys 40-47, gate 20 ticks: short low plucks; songs 21, 28.
+program = 41
+why = "LPS_PROG_BASS_41 (doom E1M6): a short plucked bass"
+
+[inst.13]
+# Single-cycle wave at C4 (169 samples = 1.00 period), decaying (D1R 17,
+# DL 18, D2R 19).  128 notes, keys 52-64, gate 20 ticks: the title's fast
+# blips (seq 27 only, one at a time).
+program = 2
+why = "LPS_PROG_MUSIC_BOX (doom E1M6 intro): a decaying blip; layered, but the part is monophonic"

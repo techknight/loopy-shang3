@@ -20,6 +20,9 @@
 #include "lp_input.h"
 
 #include "lps.h"
+#if __has_include("sh_audio.h")
+#include "sh_audio.h"
+#endif
 
 static uint8_t sound_up;
 
@@ -28,6 +31,13 @@ void LP_SoundInit(void)
 	lps_config_t cfg = LPS_CONFIG_DEFAULT;
 
 	cfg.use_internal_clock = 0;
+#ifdef SH_HAVE_AUDIO
+	// The bake's plan (docs/audio.md): music on the channels its mask
+	// names, effects on theirs.
+	cfg.plan = LPS_PLAN_CUSTOM;
+	cfg.music_chmask = SH_AUDIO_MUSIC_MASK;
+	cfg.sfx_chmask = SH_AUDIO_SFX_MASK;
+#endif
 
 	if (LPS_Init(&cfg) == LPS_OK)
 		sound_up = 1;

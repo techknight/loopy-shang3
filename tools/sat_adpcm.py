@@ -265,7 +265,7 @@ def main(argv):
     ap.add_argument('--out', default=os.path.join(REPO, 'build', 'se'))
     ap.add_argument('--features', action='store_true')
     ap.add_argument('--json', metavar='FILE', help='write the features as JSON')
-    ap.add_argument('--dump', type=int, metavar='N')
+    ap.add_argument('--dump', type=lambda x: int(x, 0), metavar='N', help='one effect (decimal or 0x..)')
     ap.add_argument('--verify', action='store_true')
     ap.add_argument('--field-rate', action='store_true',
                     help='use the record field / 8 (24 kHz) instead of the code\'s / 16')

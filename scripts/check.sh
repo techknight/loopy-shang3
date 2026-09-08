@@ -19,6 +19,9 @@ echo "== core goldens"
 echo "== decoders against the disc"
 python3 tools/sh_gfx.py --selftest
 python3 tools/extract_sh.py --check
+echo "== audio bake against the disc"
+python3 tools/sat_seq.py --selftest
+python3 tools/sh_audio.py --selftest
 
 echo "== tree guard"
 scripts/hooks/pre-commit --all
