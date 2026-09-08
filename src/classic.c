@@ -51,6 +51,13 @@ void sh_classic_faces(sh_classic_t *g, const sh_face_info_t *faces)
 	g->faces = faces;
 }
 
+void sh_classic_boxes(sh_classic_t *g, sh_rect_t help, sh_rect_t back, sh_rect_t lamp)
+{
+	g->help_rect = help;
+	g->back_rect = back;
+	g->lamp_rect = lamp;
+}
+
 void sh_classic_register(sh_classic_t *g)
 {
 	// Stage start (sub_0603EE34's registration side, 0x0603F220..0x0603F36A):
@@ -64,6 +71,16 @@ void sh_classic_register(sh_classic_t *g)
 		sh_timer_op(g->timer, 2, 0);
 		sh_timer_op(g->timer, 5, 0);
 	}
+	// +0x53 / +0x54 / +0x57 cleared at every deal; the boxes hold 2 of 3
+	// at stage start (sub_06034CF6(p, 1, 2); sub_0603376E carries them).
+	g->hint_req = 0;
+	g->hint_lit = 0;
+	g->undo_req = 0;
+	g->snapshots = 0;
+	g->box_max = 3;
+	g->help = 2;
+	g->back = 2;
+	g->boxes_on = (uint8_t) (!g->free_mode);
 	sh_board_deal(&g->board, g->layout, g->rng, g->shuffle_option);
 	// The deal leaves the cell grid empty; state 0 builds it up a tile a
 	// frame (sub_06040660) from the face grid.
@@ -150,7 +167,67 @@ static void Animate(sh_classic_t *g)
 	}
 }
 
-// sub_06040C5C -> sub_06040D5C: one player's pick handling per frame.
+static int Over(const sh_rect_t *r, int x, int y)
+{
+	return x >= r->x0 && x < r->x1 && y >= r->y0 && y < r->y1;
+}
+
+// sub_06040A30: the snapshot with the scores (docs/hints_undo.md 5).
+static void Snapshot(sh_classic_t *g)
+{
+	sh_snapshot_t *s;
+
+	if (g->snapshots >= 72)
+		return;
+	s = &g->snap[g->snapshots++];
+	sh_board_snapshot(&g->board, s);
+	s->score = g->score ? g->score->value : 0;
+	s->score2 = 0;
+	s->top = g->top ? g->top->value : 0;
+}
+
+// sub_06040AF4 (docs/hints_undo.md 6), per frame.
+static void Undo(sh_classic_t *g)
+{
+	const sh_snapshot_t *s;
+
+	if (g->undo_req == 0)
+		return;
+	g->undo_req--;
+	if (g->snapshots == 0) {
+		g->undo_req = 0;
+		return;
+	}
+	s = &g->snap[--g->snapshots];
+	sh_board_restore(&g->board, s);
+	if (g->score && g->score->value > s->score)
+		sh_score_op(g->score, 1, s->score);
+	if (g->top)
+		sh_topscore_op(g->top, 1, s->top);
+	g->hint_lit = 0;
+	g->changed = 1;      // +0x9AF5: the edges; the port recomposes on the cell changes
+}
+
+// sub_0604083E (docs/hints_undo.md 3), per frame.
+static void HintRequest(sh_classic_t *g)
+{
+	if (g->hint_req == 1) {
+		if (!g->animating) {
+			sh_board_hint_light(&g->board);
+			g->hint_lit = 1;
+			g->hint_req = 0;
+		}
+		return;
+	}
+	if (g->hint_req == 2 && g->hint_lit) {
+		sh_board_hint_clear(&g->board);
+		g->hint_lit = 0;
+	}
+	g->hint_req = 0;
+}
+
+// sub_06040C5C -> sub_06040D5C: one player's pick handling per frame
+// (docs/hints_undo.md 4: the boxes first, then the tile).
 static void Picks(sh_classic_t *g, const sh_cursor_in_t *in)
 {
 	sh_board_t *b = &g->board;
@@ -160,28 +237,79 @@ static void Picks(sh_classic_t *g, const sh_cursor_in_t *in)
 	// Classic clears the pick-in-progress flag on every frame but the
 	// press frame (0x06040C5C); PlCur releases its click on that.
 	ci->picking = 0;
-	if (g->animating)
-		return;
+	if (g->undo_req)
+		return;                     // the guard: no picks while an undo counts down
 	if (in->pick == 0) {
-		int cell = sh_board_hit(b, ci->x >> 16, ci->y >> 16);
-		sh_pick_t r = sh_board_pick(b, p, cell);
+		int cell, x = ci->x >> 16, y = ci->y >> 16;
+		sh_pick_t r;
 
+		// A dying tile blocks the boxes, not the tile picks (0x06040D84).
+		if (!g->animating && g->boxes_on) {
+			if (!g->hint_lit && Over(&g->help_rect, x, y)) {
+				if (g->help == 0) {
+					Event(g, SH_EV_SE, 0x2E, -1);
+					return;
+				}
+				g->help--;
+				Event(g, SH_EV_SE, 0xB, -1);
+				g->hint_req = 1;
+				Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
+				ci->picking = 1;
+				return;
+			}
+			if (g->snapshots > 0) {
+				if (Over(&g->back_rect, x, y)) {
+					if (g->back == 0) {
+						Event(g, SH_EV_SE, 0x2E, -1);
+						return;
+					}
+					g->back--;
+					Event(g, SH_EV_SE, 0xE, -1);
+					g->undo_req = 1;          // restored later this frame
+					Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
+					ci->picking = 1;
+					return;
+				}
+				if (Over(&g->lamp_rect, x, y)) {
+					// TimerLamp op 1 (the flash), ResetBoard (state 4),
+					// timer stop: reported; the board is not ported yet.
+					if (g->timer)
+						sh_timer_op(g->timer, 5, 0);
+					Event(g, SH_EV_RESET, 0, -1);
+					return;
+				}
+			}
+		}
+		cell = sh_board_hit(b, x, y);
+		// sub_06040A30 pushes the snapshot before the pair's states change:
+		// the same test the pick makes, taken first.
+		if (cell >= 0 && p->selected && b->cell[cell].face &&
+		    !(b->cell[cell].state & (SH_ST_SEL | SH_ST_DYING)) &&
+		    sh_board_is_free(b, (unsigned) cell) &&
+		    sh_kind(b->cell[cell].face) == sh_kind(p->selected))
+			Snapshot(g);
+		r = sh_board_pick(b, p, cell);
 		switch (r) {
 		case SH_PICK_NONE:
 			break;
 		case SH_PICK_REJECT:
 		case SH_PICK_MISMATCH:
 			ci->picking = 1;
-			Event(g, SH_EV_MESSAGE, 2, cell);
+			Event(g, SH_EV_MESSAGE, 0, 2);     // sub_06033F56(0, 2)
 			Event(g, SH_EV_SE, 0x2E, cell);
 			break;
 		case SH_PICK_SELECT:
 			ci->picking = 1;
+			if (g->hint_lit)
+				g->hint_req = 1;           // re-light around the new selection
 			Event(g, SH_EV_SE, 0x13, cell);
+			Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
 			break;
 		case SH_PICK_MATCH:
 			ci->picking = 1;
 			Event(g, SH_EV_SE, 0x13, cell);
+			Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
+			g->hint_req = 2;
 			g->animating = 1;
 			// 0x06040E1C..: score += points*100 (sub_060356F8(p, 2, v)),
 			// timer += time*10 (sub_0603443A(p, 3, v)) from the face table.
@@ -243,6 +371,17 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 		}
 		Animate(g);
 		Picks(g, in);
+		// sub_06041270: the cancel button clears the player's own selection
+		// (SFX 0x1B, message off; re-light if hints are lit).
+		if (in->cancel == 0 && !g->undo_req && g->board.player[0].selected) {
+			sh_board_cancel(&g->board, &g->board.player[0]);
+			Event(g, SH_EV_SE, 0x1B, -1);
+			Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
+			if (g->hint_lit)
+				g->hint_req = 1;
+		}
+		HintRequest(g);
+		Undo(g);
 		// sub_06040786 when the board changed and nothing animates.
 		if (g->changed && !g->animating) {
 			g->changed = 0;

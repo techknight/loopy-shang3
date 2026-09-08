@@ -390,10 +390,11 @@ Two mechanisms, both stepped from V-blank-IN (`loc_0602767A` ->
 - **The picture tint** (`sub_06033B60(what, frames)`): the stage picture
   is shown through this ramp on RBG0's bank (`(bank & 0x7F) << 9`, 256
   entries) with the offsets of the table **0x060671BE** (6 x {r, g, b}
-  s16; `sh_tint` in sh_game.h): entry = the mode 0x0609E5A8 when
-  0x0609E58E (a picture to reveal) is 0 -- Classic (-15, -4, -15),
-  Greatwall (-15, -11, -4), Beijing (-6, -18, -6), Qingdao (-4, -9,
-  -17) -- and entry 4 (5, -5, -15) for a picture stage. `what`: 0 = from
+  s16; `sh_tint` in sh_game.h): entry = the mode 0x0609E5A8 for a
+  picture stage (0x0609E58E == 0) -- Classic (-15, -4, -15), Greatwall
+  (-15, -11, -4), Beijing (-6, -18, -6), Qingdao (-4, -9, -17) -- and
+  entry 4 (5, -5, -15) for a bonus stage (0x0609E58E == 1; the flag's
+  polarity per `docs/stage_clear.md`). `what`: 0 = from
   the tint to 0 (the reveal: the mode tasks on a clear, 0x32 frames);
   1 = from 0 to the tint (`sub_0603355A`, the scene's fade-in at
   GameMain frame 0x1E; the frame count is whatever r5 holds, the

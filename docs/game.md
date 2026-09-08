@@ -17,7 +17,7 @@ follow `docs/disasm.md`; "inferred" marks a reading not confirmed twice.
 | 0x0609E5B0 (u32) | 1 = the title's first item, the **free mode**: one cursor, no timer or score, an in-game menu (WinBox(2)); 0 = the stage game from SelMain (`docs/rules.md`, "Free mode") | TitleMain 0x0602B888; `sub_0603348E(3)` |
 | 0x0609E59D (u8) | 1 = free mode re-entered: take mode/stage from 0x060A0E66 / 0x060A0E62 (`sub_06032494`) | TitleMain, `sub_0603348E` |
 | 0x0609E59E (u8) | 1 = attract demo (no best-stage update, settings not copied) | `sub_0602D4BC` |
-| 0x0609E58E (u8) | 1 = this stage has a picture to reveal (stage table entry != 0x0606EC24 = CG_BNS); 0 = bonus stage | `sub_06032494` |
+| 0x0609E58E (u8) | **1 = a bonus stage** (the stage table entry's descA == 0x0606EC24 = CG_BNS, 0x06032646); 0 = a picture stage. (Earlier notes had it inverted; `docs/stage_clear.md`.) | `sub_06032494` |
 | 0x0609E599 (u8) | debug flag (Z+R, `docs/input.md`) enables cheats and the stage select | |
 | 0x0609E59F / A0 / A1 (u8) | copies of options 0x060A0D97 / 9E / 9F at game start | `sub_06032494` |
 | 0x060A0D95..A1 | the option bytes (defaults `sub_0602D45C`): 95 shuffle strength (2), 96 time limit (2 = 3 min; 5 = none), 97 special-tile animations (1), 98 help/undo boxes enabled (1), 99 BGM, 9A SFX, 9B stereo, 9E tile set 0..2, 9F ?, A0/A1 key config P1/P2 | `sub_0602D45C`, ConfMain |

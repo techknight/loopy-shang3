@@ -38,8 +38,15 @@ enum {
 	SH_EV_REVEAL = 5,      // arg = frames: ramp the picture's tint away (AutoColRamOffsetSet)
 	SH_EV_SCOREFX = 6,     // arg = points (1 or 3: points*100 shown); cell = the tile's cell (ScoreEffect)
 	SH_EV_PAUSE = 7,       // Start in the stage game: PauseBoard (state 7; not ported yet)
-	SH_EV_CONTINUE = 8     // the no-moves / time-up countdown ended: ContinueBoard (state 5; not ported yet)
+	SH_EV_CONTINUE = 8,    // the no-moves / time-up countdown ended: ContinueBoard (state 5; not ported yet)
+	SH_EV_RESET = 9        // the reset lamp clicked: ResetBoard (state 4; not ported yet)
 };
+
+// A HUD box on screen (the cursor-over tests of docs/hints_undo.md 4 are
+// cell rectangles in the original; the port's re-laid boxes give theirs).
+typedef struct {
+	int16_t x0, y0, x1, y1;   // inclusive-exclusive pixels
+} sh_rect_t;
 typedef struct {
 	uint8_t type;
 	uint8_t arg;
@@ -60,7 +67,15 @@ typedef struct {
 	uint8_t changed;       // +0x55: re-run the no-move test
 	uint8_t animating;     // +0x9AF3: a tile is dying (blocks picks)
 	uint8_t free_mode;     // 0x0609E5B0 == 1: no timer, no score
-	uint8_t hint_pending;  // +0x53 (hints not ported yet: kept for parity)
+	uint8_t hint_req;      // +0x53: 1 light, 2 clear
+	uint8_t hint_lit;      // +0x54
+	uint8_t undo_req;      // +0x56: 1 one undo, 0x48 rewind
+	uint8_t snapshots;     // +0x57
+	sh_snapshot_t snap[72];   // +0x44B8: one per match
+	// HelpBox / BackBox (docs/hud_boxes.md 2): counts, max 3 (0x060A24AA/AE)
+	uint8_t help, back, box_max;
+	uint8_t boxes_on;      // option 0x060A0D98: the boxes exist (stage game)
+	sh_rect_t help_rect, back_rect, lamp_rect;   // the cursor-over rectangles
 	uint16_t build_col, build_row, build_layer;   // +0x9AEC/+0x9AEE/+0x9AF0
 	uint32_t build_i;      // the scan position, as a cell index
 	unsigned placed;       // tiles placed so far in the build-up
@@ -88,6 +103,10 @@ typedef struct {
 // / 0x06032C30).
 void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
                       sh_rng_t *rng, unsigned shuffle_option, int free_mode);
+
+// The HUD boxes' cursor-over rectangles (the stage game's HelpBox,
+// BackBox and reset lamp), in screen pixels of the original.
+void sh_classic_boxes(sh_classic_t *g, sh_rect_t help, sh_rect_t back, sh_rect_t lamp);
 
 // The stage game's HUD records and the face table, before the
 // registration; the free mode leaves them NULL.

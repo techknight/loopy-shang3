@@ -242,6 +242,8 @@ static void BlitDef(const uint8_t *blob, const sh_def_t *d, int x, int y)
 
 // A tile-region colour's tinted copy in the reserve: assigned on first
 // use; past the reserve, the nearest copy already assigned.
+static int tint_table = -1;     // the table the reserve's copies were made with
+
 static uint8_t TintEntry(uint8_t v)
 {
 	uint16_t base = sh_game_pal[style][pic_index][v];
@@ -309,6 +311,12 @@ static void BlitDefTinted(const uint8_t *blob, const sh_def_t *d, int x, int y, 
 	int y1 = sy + h > clip_y1 ? clip_y1 - sy : h;
 	int r, c, k;
 
+	// One reserve, one table at a time: the hints' two tables and the
+	// selection's share the 16 copies, so a second table in the same
+	// composition falls to the nearest copies of the first (docs/assets.md 6).
+	if (tint_table < 0)
+		tint_table = table;
+	table = tint_table;
 	for (k = 0; k < 3; ++k)
 		tint_off[k] = (sh_gouraud[table][0][k] + sh_gouraud[table][1][k] +
 		               sh_gouraud[table][2][k] + sh_gouraud[table][3][k] + 2) / 4 - 16;
@@ -326,6 +334,7 @@ static void TintReset(void)
 {
 	memset(tint_lut, 0, sizeof tint_lut);
 	tint_used = 0;
+	tint_table = -1;
 }
 
 // --- the backdrop: photograph and text ---------------------------------------
@@ -430,8 +439,17 @@ static void Tile(unsigned c)
 
 	CellPos(c, &x, &y);
 	if (vis & 0x10) {
-		if (k->state & SH_ST_SEL)
-			BlitDefTinted(tiles, &sh_tile_def_a[cell], x, y, 0);
+		// The drawer's gouraud table by state bits 7-6 (docs/hints_undo.md
+		// 1): 2 = selected by P1 -> table 0; 1 = hint-lit -> table 2 when
+		// the state is exactly 0x40, else 3; 0 = none.
+		int table = -1;
+
+		if ((k->state & 0xC0) == SH_ST_SEL_P1)
+			table = 0;
+		else if ((k->state & 0xC0) == SH_ST_HINT)
+			table = k->state == SH_ST_HINT ? 2 : 3;
+		if (table >= 0)
+			BlitDefTinted(tiles, &sh_tile_def_a[cell], x, y, table);
 		else
 			BlitDef(tiles, &sh_tile_def_a[cell], x, y);
 	}
@@ -657,7 +675,8 @@ static void TextAt(int font, int px, int py, const char *str)
 #define HELP_X 2
 #define HELP_Y 208
 #define BACK_Y 216
-static int help_count = 2, back_count = 2;   // the boxes hold 2 at stage start (docs/rules.md)
+#define help_count (game.help)
+#define back_count (game.back)
 
 static void HudBoxes(void)
 {
@@ -1131,7 +1150,7 @@ void LP_SceneClassic(void)
 	sh_cursor_in_t in;
 	uint32_t frame = 0;
 	unsigned i;
-	uint8_t prev_left, prev_sel;
+	uint8_t prev_left, prev_sel, prev_hint = 0, prev_help = 0, prev_back = 0, hint_served = 0;
 	int16_t prev_cell[SH_TILES];
 
 	style = 0;
@@ -1222,6 +1241,16 @@ void LP_SceneClassic(void)
 #ifdef LP_MODE_stage
 	sh_classic_hud(&game, &timer, &score, &top);
 	sh_classic_faces(&game, faces);
+	{
+		// The cursor-over rectangles in the original's screen pixels: the
+		// boxes as the port lays them (x = 2 of the 256 screen = 36), the
+		// reset lamp where the original has it (cells 11..12, rows 27..28).
+		sh_rect_t help = { HELP_X + CROP_X, HELP_Y, HELP_X + CROP_X + 56, HELP_Y + 8 };
+		sh_rect_t back = { HELP_X + CROP_X, BACK_Y, HELP_X + CROP_X + 56, BACK_Y + 8 };
+		sh_rect_t lamp = { 88, 216, 104, 232 };
+
+		sh_classic_boxes(&game, help, back, lamp);
+	}
 #endif
 	ComposeAll();
 	prev_left = game.board.left;
@@ -1263,9 +1292,9 @@ void LP_SceneClassic(void)
 
 				LP_ColRampStart(&fade_b, 0x32, -1, -1, black, zero);
 				// sub_06033B60(1, 1): the tint's table entry is the mode's
-				// (0) -- in the stage game too: 0x0609E58E reads 0 there and
-				// the CRAM bank shows (-15, -4, -15) (bizhawk/stage_probe.lua,
-				// 2026-09-09); entry 4's use is open (docs/gfx_engine.md).
+				// (0) for a picture stage; entry 4 is a bonus stage's
+				// (0x0609E58E == 1, docs/stage_clear.md; the free mode and
+				// stage 1 measured (-15, -4, -15) under BizHawk).
 				for (i = 0; i < 3; ++i)
 					to[i] = sh_tint[0][i];
 				LP_ColRampStart(&ramp, 1, -1, -1, zero, to);
@@ -1306,6 +1335,7 @@ void LP_SceneClassic(void)
 			}
 			++gm_frame;
 		}
+		hint_served = game.hint_req == 1;      // a request pending: served by this frame
 		sh_classic_frame(&game, &in, frame++);
 
 #ifdef LP_MODE_stage
@@ -1391,9 +1421,24 @@ void LP_SceneClassic(void)
 				prev_cell[i] = c;
 			}
 		}
+		// Hints lit or cleared, or the boxes' counts changed: the whole
+		// board (many tiles change tint) or the box rows.
+		if (game.hint_lit != prev_hint || (game.hint_lit && game.hint_req == 0 && hint_served)) {
+			prev_hint = game.hint_lit;
+			TintReset();
+			ComposeAll();
+		}
+		hint_served = 0;
+#ifdef LP_MODE_stage
+		if (game.help != prev_help || game.back != prev_back) {
+			prev_help = game.help;
+			prev_back = game.back;
+			ComposeRect(HELP_X, HELP_Y, 64, 16);
+		}
+#endif
 		sel = game.board.player[0].selected;
 		if (sel != prev_sel) {
-			if (!sel)
+			if (!sel && !game.hint_lit)
 				TintReset();
 			if (prev_sel && game.board.tile[prev_sel - 1].cell >= 0)
 				ComposeTile((unsigned) game.board.tile[prev_sel - 1].cell);

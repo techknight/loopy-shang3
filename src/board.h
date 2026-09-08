@@ -122,6 +122,25 @@ void sh_board_visibility_near(sh_board_t *b, unsigned c);
 // sub_06040786: 0 = cleared, -1 = playable, 1 = no moves.
 int sh_board_status(sh_board_t *b);
 
+// Hints (docs/hints_undo.md 1-2). sub_060408A0: every free tile of a kind
+// with two or more free tiles gets state 0x40 (0x44 when the kind matches
+// a player's selection; a selected tile keeps its own bits plus 0x04).
+// sub_060409BC: 0x40/0x44 -> 0, 0x84 -> 0x80, 0xC4 -> 0xC0.
+void sh_board_hint_light(sh_board_t *b);
+void sh_board_hint_clear(sh_board_t *b);
+
+// The undo snapshot (docs/hints_undo.md 5-6): per face its cell, or -1
+// when absent or dying; the scores travel with it in the core.
+typedef struct {
+	int16_t cell[SH_TILES];
+	int32_t score, score2, top;
+} sh_snapshot_t;
+void sh_board_snapshot(const sh_board_t *b, sh_snapshot_t *s);
+// sub_06040AF4's board part: every snapped tile back in place with state
+// 0 (nothing is cleared), records +8 / +11, `left` recounted, both
+// selections dropped. Returns the tile count.
+unsigned sh_board_restore(sh_board_t *b, const sh_snapshot_t *s);
+
 static inline unsigned sh_kind(unsigned face)
 {
 	return (face - 1u) >> 2;

@@ -514,6 +514,68 @@ static void StageTest(void)
 			sh_classic_frame(&g, &in, frame++);
 		CHECK(g.animating == 0 && timer.running == 1);
 	}
+	// Hints and undo (docs/hints_undo.md): a HelpBox click lights the free
+	// pairs, a match clears them; a BackBox click after a match brings the
+	// pair back on the frame of the click, with the score.
+	{
+		sh_rect_t help = { 36, 208, 92, 216 }, back = { 36, 216, 92, 224 }, lamp = { 88, 216, 104, 232 };
+		int lit = 0, n;
+		int32_t before;
+
+		sh_classic_boxes(&g, help, back, lamp);
+		sh_cursor_teleport(&g.cursor, 40, 210);
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = 0;
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = -1;
+		CHECK(g.help == 1 && g.hint_lit == 1);
+		for (n = 0; n < SH_GRID_CELLS; ++n)
+			if (g.board.cell[n].face && (g.board.cell[n].state & 0xC0) == SH_ST_HINT)
+				++lit;
+		CHECK(lit >= 2);
+		// A second click while lit falls through to the (empty) tile test.
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = 0;
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = -1;
+		CHECK(g.help == 1);
+		// The next pair: the match pushes a snapshot and clears the hints.
+		before = score.value;
+		c1 = g.board.pairs[2];
+		c2 = g.board.pairs[3];
+		l = (c1 - SH_GRID_ORIGIN) / SH_GRID_LAYER;
+		row = ((c1 - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS;
+		col = (c1 - SH_GRID_ORIGIN) % SH_GRID_COLS;
+		sh_cursor_teleport(&g.cursor, g.board.origin_x + col * 8 - l * 4 + 4, g.board.origin_y + row * 10 - l * 4 + 4);
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = 0;
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = -1;
+		sh_classic_frame(&g, &in, frame++);
+		l = (c2 - SH_GRID_ORIGIN) / SH_GRID_LAYER;
+		row = ((c2 - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS;
+		col = (c2 - SH_GRID_ORIGIN) % SH_GRID_COLS;
+		sh_cursor_teleport(&g.cursor, g.board.origin_x + col * 8 - l * 4 + 4, g.board.origin_y + row * 10 - l * 4 + 4);
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = 0;
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = -1;
+		CHECK(g.animating == 1 && g.snapshots == 2 && g.hint_lit == 0);
+		CHECK(score.value > before);
+		for (i = 0; i < 14; ++i)
+			sh_classic_frame(&g, &in, frame++);
+		CHECK(g.animating == 0 && g.board.left == 14);
+		// Undo: the BackBox click restores the pair and the score.
+		sh_cursor_teleport(&g.cursor, 40, 218);
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = 0;
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = -1;
+		CHECK(g.back == 1 && g.snapshots == 1 && g.board.left == 16);
+		CHECK(score.value == before);
+		CHECK(g.board.cell[c1].face && g.board.cell[c2].face);
+		CHECK(g.board.player[0].selected == 0);
+	}
 	// Pause: Start stops the timer and reports.
 	in.start = 0;
 	sh_classic_frame(&g, &in, frame++);

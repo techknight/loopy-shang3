@@ -56,8 +56,10 @@ blocks, one shared board and timer, per-player scores and help/undo boxes.
 There is no turn order in any mode; the port's hot-seat must be two live
 cursors, not alternation.
 
-1. Pick pressed, no animation running (+0x9AF3 == 0), HUD boxes not hit:
-   hit test (`docs/game.md`); no tile -> feedback +0x14 = 0.
+1. Pick pressed, HUD boxes not hit (the boxes are tested only while no
+   tile is dying, +0x9AF3 == 0; the tile pick itself is taken regardless
+   -- `docs/hints_undo.md` 4): hit test (`docs/game.md`); no tile ->
+   feedback +0x14 = 0.
 2. Tile hit but not free, or already selected by anyone (state bit 7), or
    dying -> mismatch message `sub_06033F56(0,2)` + SFX 0x2E (a dying tile is
    silently ignored).

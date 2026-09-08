@@ -389,3 +389,92 @@ void sh_board_visibility_near(sh_board_t *b, unsigned c)
 
 	VisibilityRange(b, row - 3, row + 4, col - 4, col + 5);
 }
+
+// sub_060408A0 (docs/hints_undo.md 1).
+void sh_board_hint_light(sh_board_t *b)
+{
+	uint8_t count[SH_KINDS];
+	unsigned n, i;
+
+	memset(count, 0, sizeof count);
+	n = sh_board_free_list(b);
+	for (i = 0; i < n; ++i)
+		++count[sh_kind(b->cell[b->freelist[i]].face)];
+	for (i = 0; i < n; ++i) {
+		sh_cell_t *k = &b->cell[b->freelist[i]];
+		unsigned kind = sh_kind(k->face);
+		int p;
+
+		if (count[kind] < 2)
+			continue;
+		if (k->state & SH_ST_SEL) {
+			k->state |= SH_ST_HINT_UNDER;
+			continue;
+		}
+		k->state = SH_ST_HINT;
+		for (p = 0; p < 2; ++p)
+			if (b->player[p].selected && sh_kind(b->player[p].selected) == kind)
+				k->state |= SH_ST_HINT_UNDER;
+	}
+}
+
+// sub_060409BC (docs/hints_undo.md 2).
+void sh_board_hint_clear(sh_board_t *b)
+{
+	unsigned f;
+
+	for (f = 0; f < SH_TILES; ++f) {
+		sh_cell_t *k;
+		uint8_t s;
+
+		if (b->tile[f].cell < 0)
+			continue;
+		k = &b->cell[b->tile[f].cell];
+		s = k->state;
+		if (s == SH_ST_HINT || s == (SH_ST_HINT | SH_ST_HINT_UNDER))
+			k->state = 0;
+		else if (s == (SH_ST_SEL_P1 | SH_ST_HINT_UNDER))
+			k->state = SH_ST_SEL_P1;
+		else if (s == (SH_ST_SEL_P2 | SH_ST_HINT_UNDER))
+			k->state = SH_ST_SEL_P2;
+	}
+}
+
+// sub_06040A30's board part: a face's cell, or -1 when off the board or
+// dying (docs/hints_undo.md 5).
+void sh_board_snapshot(const sh_board_t *b, sh_snapshot_t *s)
+{
+	unsigned f;
+
+	for (f = 0; f < SH_TILES; ++f) {
+		int16_t c = b->tile[f].cell;
+
+		s->cell[f] = (int16_t) ((c >= 0 && !(b->cell[c].state & SH_ST_DYING)) ? c : -1);
+	}
+}
+
+// sub_06040AF4's board part (docs/hints_undo.md 6).
+unsigned sh_board_restore(sh_board_t *b, const sh_snapshot_t *s)
+{
+	unsigned f, left = 0;
+
+	for (f = 0; f < SH_TILES; ++f) {
+		int16_t c = s->cell[f];
+		sh_cell_t *k;
+
+		if (c < 0)
+			continue;
+		k = &b->cell[c];
+		k->state = 0;
+		k->face = (uint8_t) (f + 1);
+		k->pstate = 0;
+		k->pface = (uint8_t) (f + 1);
+		b->tile[f].cell = c;
+		b->tile[f].points = 0;
+		++left;
+	}
+	b->left = (uint8_t) left;
+	b->player[0].selected = 0;
+	b->player[1].selected = 0;
+	return left;
+}
