@@ -130,6 +130,10 @@ void sh_classic_go(sh_classic_t *g);
 // free mode (not ported: ends the slice).
 void sh_classic_unpause(sh_classic_t *g, int result);
 
+// Test hook: every tile gone at once (the next frame's status test sees
+// the clear).
+void sh_classic_debug_clear(sh_classic_t *g);
+
 // One game frame: the mode task's run (0x0603EDB0 -> sub_0603EE34 for
 // the stage game, sub_0603F470 for the free mode), then the cursor's.
 // `in` carries the pad/mouse sampling; `game_frame` is 0x0609E5C8.

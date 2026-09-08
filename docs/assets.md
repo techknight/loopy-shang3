@@ -93,6 +93,23 @@ below.
    a shadow is as dark as the nearest existing colour allows -- exact
    over the tinted photograph's green ramp, approximate on tile faces.
 
+8. **The stage clear's fades** (`docs/stage_clear.md`): the original
+   ramps the HUD's colour-calculation ratio to fully transparent over 50
+   frames and, for the ghost stamps, blends five copies at ratios 10..30
+   as the real one flies in. A palette framebuffer has no per-pixel
+   blend, so the port dissolves the HUD with a 4x4 ordered dither over
+   the same 50 frames (the picture beneath shows through in a growing
+   pattern) and draws only the real stamp's flight: the five ghosts are
+   omitted. The stamp's quad is drawn axis-aligned with nearest
+   sampling (its corners are symmetric in the original).
+9. **The banner and the stamp** sit in the margins the crop removes
+   (x 265..304 and 12..114 of 320), so the port keeps their distance to
+   the nearest edge: the banner 30 px left, the stamp 34 px right of the
+   original's positions (deviation 1). Their motion, the wipe and the
+   bounce keep the original's frame counts (the bounce shifts the whole
+   display through the bitmap scroll register, as RBG0's scroll did).
+   The port stops on the black frame where the map screen would load.
+
 ## Additions (not in the original)
 
 - Loopy XN-110 mouse support, standing in for the Saturn mouse the game

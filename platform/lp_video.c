@@ -221,6 +221,15 @@ uint8_t LP_Entropy(void)
 // FbRestore() and docs/perf.md.
 static uint8_t framebuffer[LP_FB_W * LP_FB_H] __attribute__((aligned(4)));
 static int back_page;
+// A whole-screen vertical offset applied at the flip (the bitmap's scroll
+// register, free): the picture bounce of the stage clear. Rows past the
+// page wrap into the other page's, which holds the same scene then.
+static int fb_display_shift;
+
+void LP_FbDisplayShift(int dy)
+{
+	fb_display_shift = dy & 511;
+}
 
 // What the last frame drew over the backdrop, as one horizontal span
 // per band of eight scanlines.
@@ -1572,7 +1581,7 @@ void LP_VideoFlip(void)
 	// ~39 blank lines. Everything below is bounded well inside that: worst
 	// case is 2 KB of map rows + 512 B palette + 512 B OAM + one 16-bit
 	// page-flip store.
-	VDP.BM_SCROLLY[0] = PAGE_SCROLLY(back_page);
+	VDP.BM_SCROLLY[0] = (uint16_t) ((PAGE_SCROLLY(back_page) + fb_display_shift) & 511);
 	back_page ^= 1;
 
 	if (scroll_dirty) {

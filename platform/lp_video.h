@@ -281,6 +281,11 @@ void LP_FbBackdropAdopt(const uint8_t *image);
 // starfield passes 256 to keep seam-straddling tiles intact.
 void LP_FbBackdropWrap(const uint8_t *image, unsigned rows);
 
+// Shift the whole displayed page vertically by dy rows at the next
+// present (the bitmap scroll register: no framebuffer work). Rows past
+// the page's end wrap into the other page.
+void LP_FbDisplayShift(int dy);
+
 // Shift the restored backdrop (wrapping): destination (x,y) reads
 // source ((x+ox) mod W, (y+oy) mod rows). Reset by LP_FbBackdrop().
 void LP_FbBackdropScroll(unsigned ox, unsigned oy);

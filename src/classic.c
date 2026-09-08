@@ -338,6 +338,25 @@ void sh_classic_go(sh_classic_t *g)
 		g->go = 1;
 }
 
+void sh_classic_debug_clear(sh_classic_t *g)
+{
+	unsigned f;
+
+	for (f = 0; f < SH_TILES; ++f) {
+		int16_t c = g->board.tile[f].cell;
+
+		if (c >= 0) {
+			g->board.cell[c].face = 0;
+			g->board.cell[c].state = 0;
+			g->board.tile[f].cell = -1;
+			g->board.tile[f].death = -1;
+		}
+	}
+	g->board.left = 0;
+	g->board.player[0].selected = 0;
+	g->changed = 1;
+}
+
 void sh_classic_unpause(sh_classic_t *g, int result)
 {
 	if (g->state != SH_CL_PAUSED)

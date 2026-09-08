@@ -84,6 +84,44 @@ typedef struct {
 #define SCOREFX_MAX 8
 static lp_scorefx_t scorefx[SCOREFX_MAX];
 static uint8_t mask_colour;    // the entry nearest CRAM 0x21F: the track, the boards' backdrop
+// The stage clear (docs/stage_clear.md): the Scroll's banner reveal, the
+// Stamp's flight and bounce, the exit fade. Frames count from T0+91, the
+// mode task's sub_06032F6A.
+static struct {
+	uint8_t active;
+	uint16_t t;              // frames since sub_06032F6A
+	uint8_t hud_gone;        // GameMain +0x66 (T0+141): the HUD layers off
+	// Scroll (registered at t = 58 = S; frames k since)
+	int32_t banner_x;        // 16.16, the original's screen x less BANNER_DX
+	int32_t wipe_y;          // +0x4C, 16.16
+	uint8_t scroll_state;    // 0 slide, 1 wipe, 2 done
+	uint8_t wipe_on;         // +0x40 == 0: the strip and mask drawn
+	// Stamp (the real one: registered at S+186, flies 10, then bounces)
+	uint8_t stamp_state;     // 0 not yet, 1 flying, 2 landed, 3 still
+	int16_t stamp_frames;
+	int32_t sx, sy;          // 16.16 position
+	int32_t ax, ay, cx, cy;  // 16.16 corners A and C relative to (sx, sy)
+	int32_t bounce_angle;    // 16.16, 256.0 = a turn
+	int32_t bounce_amp;      // 16.16, from 4.0
+	int32_t bounce_last;     // the picture's scroll, one frame behind
+	uint8_t exit_on;         // sub_06033270 ran: fade to black
+	uint8_t banner[SH_BANNER_W * SH_BANNER_H];
+	uint8_t strip[40 * 8];
+	uint8_t stamp[104 * 32];
+} clear;
+// The banner (x 265..304 of 320) and the stamp's rest (x 12..114) sit in
+// the margins the 34 px crop removes, so the port re-lays them: the banner
+// 30 px left (the same 15 px from the right edge), the stamp 34 px right
+// (the same 12 px from the left edge); docs/assets.md 1.
+#define BANNER_DX (-30)
+#define STAMP_DX 34
+static void ClearStart(void);
+static void ClearFrame(void);
+static void ClearDraw(void);
+static void ClearCompose(void);
+#ifdef LP_DEBUG_FRAME
+extern uint32_t dbg_ms_dissolve, dbg_ms_rest;
+#endif
 static void HudCells(void);
 static void StageBoardFrame(void);
 static void PauseBoardOpen(void);
@@ -513,6 +551,7 @@ static void ComposeClip(void)
 #ifdef LP_MODE_stage
 	StageBoardFrame();                       // bucket 0, on top, while it is up
 	PauseBoardDraw();
+	ClearCompose();
 #endif
 }
 
@@ -707,7 +746,7 @@ static void HudCells(void)
 {
 	char buf[7];
 
-	if (!hud_on)
+	if (!hud_on || clear.hud_gone)      // NBG0/1/2 off from T0+141 of the clear
 		return;
 	// The HUD lives in rows 16..24 (the score row) and 200..232 (the panel
 	// and boxes); a tile's recompose in between need not visit its cells.
@@ -1105,6 +1144,327 @@ static void MessageFrame(void)
 	message.counter = (int16_t) ((message.counter + 1) & 0x7FFF);
 }
 
+#ifdef LP_MODE_stage
+// --- the stage clear (docs/stage_clear.md) --------------------------------------------
+
+// sub_06032F6A (T0+91): the cursors parked (20-frame slide, input off),
+// the tint ramp (started by the core's event), the HUD's colour-calc
+// ramps to transparent over 50 frames, the timer stopped, the message
+// off. The ramps are a dither dissolve here (docs/assets.md 8).
+static void ClearStart(void)
+{
+	memset(&clear, 0, sizeof clear);
+	clear.active = 1;
+	LP_LzUnpack(clear.banner, &sh_game_banner_lz[pic_index]);
+	LP_LzUnpack(clear.strip, &sh_garc_lz[0x42]);
+	LP_LzUnpack(clear.stamp, &sh_garc_lz[0x22]);
+	sh_cursor_enable(&game.cursor, 0);
+	sh_cursor_duration(&game.cursor, 20);
+	sh_cursor_slide_off(&game.cursor);
+	MessageSet(-1, 0);
+}
+
+// 4x4 ordered dither: the pixel survives a ratio r (0..31) when its cell
+// value * 2 >= r.
+static const uint8_t bayer4[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+
+// The dissolve is monotonic, so the pixels a frame newly uncovers (the
+// dither cells whose value crosses the ratio this frame) are written into
+// the board image for good, and the frame only visits those cells.
+// Only the dither phases crossing this frame are visited (one phase is a
+// sixteenth of the cells: a whole-band scan cost 35 ms on the SH-1).
+static void HudDissolveRows(int y0, int y1, int from, int to)
+{
+	int dy, dx, y, x;
+	uint8_t *fb = LP_Fb();
+	int any = 0;
+
+	for (dy = 0; dy < 4; ++dy)
+		for (dx = 0; dx < 4; ++dx) {
+			int v = bayer4[dy * 4 + dx] * 2;
+
+			if (v < from || v >= to)
+				continue;
+			any = 1;
+			for (y = y0 + ((dy - y0) & 3); y < y1; y += 4) {
+				uint8_t *img = board_img + y * LP_FB_W;
+				uint8_t *dst = fb + y * LP_FB_W;
+				const uint8_t *under = pic + y * SH_ST_W + CROP_X;
+
+				for (x = dx; x < LP_FB_W; x += 4)
+					if (img[x] != under[x])
+						img[x] = dst[x] = under[x];
+			}
+		}
+	if (any)
+		LP_FbTouch(0, y0, LP_FB_W, y1 - y0);
+}
+
+static void HudDissolve(int ratio, int prev_ratio)
+{
+	HudDissolveRows(HUD_ROW_Y, HUD_ROW_Y + 8, prev_ratio, ratio);
+	HudDissolveRows(200, LP_FB_H, prev_ratio, ratio);
+}
+
+// Scroll_reg (S = t 58): the banner from x 320.5 at y 24, 20 frames of
+// -2.75 px, the wipe from y 30.5 to 152.5 a pixel a frame, then the
+// stamps. Stamp_reg: from (256.5, 120.5) shrinking from 500x254 over 10
+// frames to (60.5, 208.5) at 104x32, then the 24-frame bounce.
+static void ScrollStart(void)
+{
+	clear.scroll_state = 0;
+	clear.wipe_on = 1;
+	clear.banner_x = (320 << 16) + 0x8000;
+	clear.wipe_y = (30 << 16) + 0x8000;
+}
+
+static void StampStart(void)
+{
+	clear.stamp_state = 1;
+	clear.stamp_frames = 10;
+	clear.sx = (256 << 16) + 0x8000;
+	clear.sy = (120 << 16) + 0x8000;
+	clear.ax = (-250 << 16) + 0x8000;
+	clear.ay = (-127 << 16) + 0x8000;
+	clear.cx = (250 << 16) + 0x8000;
+	clear.cy = (127 << 16) + 0x8000;
+}
+
+static void ClearFrame(void)
+{
+	const sh_def_t *sd = &sh_garc_def[0x22];
+
+	if (!clear.active)
+		return;
+	clear.t++;
+	if (clear.t == 50) {
+		// sub_060331CC: +0x66 -- Timer and TimerMask frozen, NBG0/1/2 off.
+		clear.hud_gone = 1;
+		timer.frozen = 1;
+		ComposeAll();
+	}
+	if (clear.t == 58)
+		ScrollStart();
+	if (clear.t >= 58 && clear.scroll_state == 0) {
+		// state 0: 20 frames of slide (the step lands before the draw)
+		clear.banner_x += ((265 - 320) << 16) / 20;
+		if (clear.t - 58 >= 20)
+			clear.scroll_state = 1;
+	} else if (clear.scroll_state == 1) {
+		int bx = (clear.banner_x >> 16) + BANNER_DX - CROP_X;
+
+		clear.wipe_y += 1 << 16;
+		// the row the mask just uncovered joins the board image
+		ComposeRect(bx, (clear.wipe_y >> 16) + 4, SH_BANNER_W, 2);
+		if (clear.wipe_y == (152 << 16) + 0x8000) {
+			clear.scroll_state = 2;
+			clear.wipe_on = 0;
+			ComposeRect(bx, 24, SH_BANNER_W, SH_BANNER_H);
+		}
+	}
+	// The real stamp registers 44 frames after the wipe ends (S+142+44).
+	if (clear.scroll_state == 2 && clear.stamp_state == 0 && clear.t == 58 + 142 + 44)
+		StampStart();
+	if (clear.stamp_state == 1) {
+		clear.stamp_frames--;
+		clear.sx += ((60 - 256) << 16) / 10;
+		clear.sy += ((208 - 120) << 16) / 10;
+		// the corners step from the 500x254 quad to the definition's own
+		clear.ax += ((sd->hx << 16) - ((-250 << 16) + 0x8000)) / 10;
+		clear.ay += ((sd->hy << 16) - ((-127 << 16) + 0x8000)) / 10;
+		clear.cx += (((sd->hx + sd->w - 1) << 16) - ((250 << 16) + 0x8000)) / 10;
+		clear.cy += (((sd->hy + sd->h - 1) << 16) - ((127 << 16) + 0x8000)) / 10;
+		if (clear.stamp_frames == 0) {
+			int x = (clear.sx >> 16) + STAMP_DX - CROP_X, y = clear.sy >> 16;
+
+			clear.stamp_state = 2;
+			clear.bounce_angle = 0;
+			clear.bounce_amp = 4 << 16;
+			clear.bounce_last = 0;
+			LP_SfxPlaySe(0x3D);
+			// landed: into the board image (it bounces with the picture)
+			ComposeRect(x + (clear.ax >> 16), y + (clear.ay >> 16), 104, 32);
+		}
+	} else if (clear.stamp_state == 2) {
+		int32_t r;
+
+		if (clear.bounce_amp == 0) {
+			clear.stamp_state = 3;
+			LP_FbDisplayShift(0);
+		} else {
+			clear.bounce_angle += 4 << 16;
+			clear.bounce_amp -= 0x2000;
+			if (clear.bounce_amp < 0)
+				clear.bounce_amp = 0;
+			// sub_06010CA4's angle is 16.16 with 256.0 a turn: as a raw
+			// integer that is exactly the 0x1000000-turn unit of the table.
+			r = sh_trig_sin((uint32_t) clear.bounce_angle) * (clear.bounce_amp >> 16);
+			// RBG0 scrolls by the previous frame's r: the picture moves up
+			// (the display starts r rows later; the bitmap scroll register).
+			LP_FbDisplayShift(clear.bounce_last >> 16);
+			clear.bounce_last = r;
+			// the stamp's own y (208.99 - r) moves with the picture here:
+			// composed in, it shares the display shift
+		}
+	}
+	// S+360: sub_06033270 -- both colour offsets to -31 over 0x28 frames,
+	// the sound fade; then the map (not ported: the screen stays black).
+	if (clear.t == 58 + 360) {
+		static const int8_t black[3] = { -31, -31, -31 };
+		int8_t from_a[3], from_b[3];
+		int k;
+
+		for (k = 0; k < 3; ++k) {
+			from_a[k] = (int8_t) off_a[k];
+			from_b[k] = (int8_t) off_b[k];
+		}
+		LP_ColRampStart(&fade_a, 0x28, -1, -1, from_a, black);
+		LP_ColRampStart(&fade_b, 0x28, -1, -1, from_b, black);
+		clear.exit_on = 1;
+#ifdef SH_HAVE_AUDIO
+		if (LP_SoundUp())
+			LPS_MusicFadeOut(0x28 * 1000 / 60);
+#endif
+	}
+}
+
+// A nearest-sampled scaled blit of the stamp to the corners' rectangle,
+// stepping the source with accumulators (no divisions); big frames are
+// drawn in 2x2 blocks to fit the frame.
+static void StampBlit(int x0, int y0, int x1, int y1)
+{
+	int w = x1 - x0 + 1, h = y1 - y0 + 1;
+	int block = (w > 208) ? 2 : 1;
+	int sy = 0, ey = 0, r, c;
+	uint8_t *fb = LP_Fb();
+
+	if (w <= 0 || h <= 0)
+		return;
+	for (r = 0; r < h; r += block) {
+		const uint8_t *src = clear.stamp + sy * 104;
+		int sx = 0, ex = 0;
+		int y = y0 + r;
+
+		if (y >= 0 && y < LP_FB_H) {
+			for (c = 0; c < w; c += block) {
+				uint8_t v = src[sx];
+				int x = x0 + c;
+
+				if (v && x >= 0 && x < LP_FB_W) {
+					fb[y * LP_FB_W + x] = v;
+					if (block == 2) {
+						if (x + 1 < LP_FB_W)
+							fb[y * LP_FB_W + x + 1] = v;
+						if (y + 1 < LP_FB_H) {
+							fb[(y + 1) * LP_FB_W + x] = v;
+							if (x + 1 < LP_FB_W)
+								fb[(y + 1) * LP_FB_W + x + 1] = v;
+						}
+					}
+				}
+				ex += 104 * block;
+				while (ex >= w) {
+					ex -= w;
+					++sx;
+				}
+				if (sx > 103)
+					sx = 103;
+			}
+		}
+		ey += 32 * block;
+		while (ey >= h) {
+			ey -= h;
+			++sy;
+		}
+		if (sy > 31)
+			sy = 31;
+	}
+	LP_FbTouch(x0, y0, w, h);
+}
+
+#ifdef LP_DEBUG_FRAME
+uint32_t dbg_ms_dissolve, dbg_ms_rest;
+#endif
+// The banner's revealed rows and the landed stamp are static: part of
+// the board image (composed within the clip), not redrawn each frame.
+static void ClearCompose(void)
+{
+	int bx, rows;
+
+	if (!clear.active || clear.t < 58)
+		return;
+	if (clear.scroll_state >= 1) {
+		bx = (clear.banner_x >> 16) + BANNER_DX - CROP_X;
+		rows = clear.wipe_on ? (clear.wipe_y >> 16) + 5 - 24 : SH_BANNER_H;
+		if (rows > SH_BANNER_H)
+			rows = SH_BANNER_H;
+		if (rows > 0)
+			Blit(clear.banner, SH_BANNER_W, rows, bx, 24);
+	}
+	if (clear.stamp_state >= 2) {
+		const sh_def_t *d = &sh_garc_def[0x22];
+		int x = (clear.sx >> 16) + STAMP_DX - CROP_X, y = clear.sy >> 16;
+
+		Blit(clear.stamp, d->w, d->h, x + (clear.ax >> 16), y + (clear.ay >> 16));
+	}
+}
+
+static void ClearDraw(void)
+{
+	int bx, by, rows, r, c;
+	uint8_t *fb = LP_Fb();
+#ifdef LP_DEBUG_FRAME
+	uint32_t t0 = LP_ClockMS(), t1;
+#endif
+
+	if (!clear.active)
+		return;
+	// T0+91..141: the HUD's colour-calc groups ramp to transparent.
+	if (clear.t <= 50)
+		HudDissolve(clear.t * 31 / 50 + 1, (clear.t - 1) * 31 / 50 + 1);
+#ifdef LP_DEBUG_FRAME
+	t1 = LP_ClockMS();
+	dbg_ms_dissolve = t1 - t0;
+#endif
+	if (clear.t >= 58 && clear.scroll_state == 0) {
+		// sliding in: the top rows above the mask, into the framebuffer
+		bx = (clear.banner_x >> 16) + BANNER_DX - CROP_X;
+		by = 24;
+		rows = (clear.wipe_y >> 16) + 5 - by;
+		for (r = 0; r < rows; ++r)
+			for (c = 0; c < SH_BANNER_W; ++c) {
+				uint8_t v = clear.banner[r * SH_BANNER_W + c];
+
+				if (v && bx + c >= 0 && bx + c < LP_FB_W)
+					fb[(by + r) * LP_FB_W + bx + c] = v;
+			}
+		LP_FbTouch(bx, by, SH_BANNER_W, rows);
+	}
+	if (clear.t >= 58 && clear.wipe_on) {
+		// the wipe's edge strip, moving a pixel a frame
+		int wy = clear.wipe_y >> 16;
+
+		bx = (clear.banner_x >> 16) + BANNER_DX - CROP_X;
+		for (r = 0; r < 8; ++r)
+			for (c = 0; c < 40; ++c) {
+				uint8_t v = clear.strip[r * 40 + c];
+
+				if (v && bx + c >= 0 && bx + c < LP_FB_W && wy + r >= 0 && wy + r < LP_FB_H)
+					fb[(wy + r) * LP_FB_W + bx + c] = v;
+			}
+		LP_FbTouch(bx, wy, 40, 8);
+	}
+	if (clear.stamp_state == 1) {
+		int x = (clear.sx >> 16) + STAMP_DX - CROP_X, y = clear.sy >> 16;
+
+		StampBlit(x + (clear.ax >> 16), y + (clear.ay >> 16), x + (clear.cx >> 16), y + (clear.cy >> 16));
+	}
+#ifdef LP_DEBUG_FRAME
+	dbg_ms_rest = LP_ClockMS() - t1;
+#endif
+}
+#endif
+
 // --- the cursor (PlCur's NBG0 frame) -----------------------------------------------
 
 static void Cursor(void)
@@ -1323,7 +1683,8 @@ void LP_SceneClassic(void)
 			if (pal_dirty & 2)
 				PhotoPalette();
 			if (pal_dirty & 4) {
-				ShadowLutBuild();
+				if (game.board.left)
+					ShadowLutBuild();   // 65,000 searches: not for an empty board
 				ComposeAll();
 			}
 			if (hud_on == 1) {
@@ -1336,6 +1697,11 @@ void LP_SceneClassic(void)
 			++gm_frame;
 		}
 		hint_served = game.hint_req == 1;      // a request pending: served by this frame
+#ifdef LP_DEBUG_CLEAR
+		// L clears the board at once, to reach the stage-clear sequence.
+		if (in.l == 0 && game.state == SH_CL_PLAY)
+			sh_classic_debug_clear(&game);
+#endif
 		sh_classic_frame(&game, &in, frame++);
 
 #ifdef LP_MODE_stage
@@ -1396,7 +1762,13 @@ void LP_SceneClassic(void)
 				for (k = 0; k < 3; ++k)
 					from[k] = (int8_t) tint_off[k];
 				LP_ColRampStart(&ramp, game.events[i].arg, -1, -1, from, to);
+#ifdef LP_MODE_stage
+				ClearStart();
+#endif
 			}
+#ifdef LP_MODE_stage
+		ClearFrame();
+#endif
 
 		// What changed on the board this frame, and the rectangles it
 		// touches: a tile placed (the build-up) or removed (a match's
@@ -1464,9 +1836,24 @@ void LP_SceneClassic(void)
 #ifdef LP_MODE_stage
 		HudBar();
 		ScoreFxFrame();
+#ifdef LP_DEBUG_CLEAR
+		if (clear.active) {
+			// the clear's frame counter as a bar (t / 4 px) at the top left
+			uint8_t *dbg = LP_Fb();
+			int k;
+
+			PalSet(SH_PAL_TINT_BASE + SH_PAL_TINT_N - 1, 0x7FFF);
+			for (k = 0; k < (int) (clear.t / 4) && k < LP_FB_W; ++k)
+				dbg[2 * LP_FB_W + k] = dbg[3 * LP_FB_W + k] = SH_PAL_TINT_BASE + SH_PAL_TINT_N - 1;
+			LP_FbTouch(0, 2, LP_FB_W, 2);
+		}
+#endif
 #endif
 		// Bucket 6: above the tiles' buckets, under the cursor's NBG0.
 		MessageFrame();
+#ifdef LP_MODE_stage
+		ClearDraw();
+#endif
 		Cursor();
 #ifdef LP_DEBUG_FRAME
 		// Two rows of 8 bits at the top left (build with
@@ -1483,8 +1870,16 @@ void LP_SceneClassic(void)
 			if (last_ms) {
 				acc[0] += now - last_ms;
 				acc[1] += work_t1 - work_t0;
-				acc[2] += work_t2 - work_t1;
-				acc[3] += now - work_t2;
+#ifdef LP_MODE_stage
+				if (clear.active) {
+					acc[2] += dbg_ms_dissolve;
+					acc[3] += dbg_ms_rest;
+				} else
+#endif
+				{
+					acc[2] += work_t2 - work_t1;
+					acc[3] += now - work_t2;
+				}
 				if (++n == 16) {
 					for (row = 0; row < 4; ++row) {
 						show[row] = acc[row] / 16;
