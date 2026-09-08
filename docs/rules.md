@@ -76,10 +76,13 @@ selected (bit 7 blocks everyone), and your cancel never touches theirs.
 
 ### Removal (`sub_0603F962`, the drawer, per tile per frame)
 
-A dying tile (state & 0x38 == 8) counts record +0 up to 11 (12 frames,
-drawn shrinking through 0x06068948..); with option 0x060A0D97 set and an
-animation pointer in the face table the special tiles play that sequence
-instead (`sub_060293CC`). At the end: cell cleared, record +8 = -1,
+A dying tile (state & 0x38 == 8) counts record +0 up to 11 (12 frames)
+and is drawn unchanged meanwhile -- the face sprite with the usual edge
+pieces from 0x06068948/0x06068950 (the earlier "shrinking" reading was
+wrong: the counter only gates the removal); with option 0x0609E59F set and
+an animation pointer in the face table the special tiles then play that
+sequence (`sub_060293CC`) before vanishing, and the face's SE (+8 of its
+record, `sub_06022078`) sounds. At the end: cell cleared, record +8 = -1,
 +0x9AF5 = 1 (recompute edges), +0x55 = 1 (re-test moves), +0x5A -= 1,
 `PaiDelEffect(kind, pos)` (`sub_06037C3E`, the burst) and, in the stage
 game, `ScoreEffect(0, points*100, ...)` (`sub_0603805C`).
@@ -309,3 +312,28 @@ every frame and run two cursors.
   accumulate in Qingdao.
 - The exact text of the messages 0..8 (`sub_06033F56`) and the pause /
   continue / try-again board items (sprites, not strings).
+
+### The drawer's output per tile (`sub_0603F962`, for the port's renderer)
+
+For a tile at screen (x, y) with visibility bits `v` (record +10, from
+`sub_0603FF8C`: 0x10 face, 0x08/0x04 right-edge halves, 0x02/0x01
+bottom-edge halves) and tile set `t` = 0x0609E5A0, face-down flag `d` =
++0x58:
+
+1. face (if v & 0x10): sprite 0xB8 + cell (or the back, record 148, when
+   d), with the selection as a **gouraud tint**: state bits 7-6 = 0 none;
+   1 (hint-lit 0x40) gouraud table 3, or 2 when the state is exactly 0x40;
+   2 (selected by P1) table 0; 3 (P2) table 1; shading mode 4 when tinted.
+2. right edge (if v & 0x0C): sprite 0xB8 + `u16 0x06068948[t*0x18 + d*8 +
+   ((v & 0xC) >> 2)]` (a [set][facedown][4] table of cells; index 0 unused).
+3. bottom edge (if v & 3): 0xB8 + `u16 0x06068950[t*0x18 + d*8 + (v & 3)]`.
+4. the shadow pieces, CG_GAME ids: normal pass (last arg 0) attribute
+   0x2210 with `0x1D + u16 0x060689E8[(v & 0xC) >> 2]` and `0x1D + u16
+   0x060689F0[v & 3]`; the hidden pass (last arg 1) shading mode 3 with
+   `u16 0x060689D8[..]` / `0x060689E0[..]` (no +0x1D).
+
+Each piece is submitted at the tile's (x, y); the definitions' hot spots
+place the edge pieces beside and below the face (docs/gfx_engine.md).
+Back-to-front order for a software compositor: layers 0..4, rows top to
+bottom, columns left to right (the visibility bits already remove the
+edges a neighbour would cover).
