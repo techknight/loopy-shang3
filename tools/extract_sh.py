@@ -48,6 +48,7 @@ import sh_lz  # noqa: E402
 import sh_map  # noqa: E402
 import sh_bonus  # noqa: E402
 import sh_title  # noqa: E402
+import sh_sel  # noqa: E402
 import sh_pal  # noqa: E402
 import sh_sprites  # noqa: E402
 
@@ -337,6 +338,10 @@ def main(argv):
     golden.update(sh_title.golden_entries(title_m, sha))
     if emit:
         gblobs += sh_title.blobs(title_m)
+    sel_m = sh_sel.extract(store)
+    golden.update(sh_sel.golden_entries(sel_m, sha))
+    if emit:
+        gblobs += sh_sel.blobs(sel_m)
 
     # --- layouts (docs/layouts.md): the program's own tables, verbatim ---------------
     prog = disc.program()
@@ -702,6 +707,9 @@ def main(argv):
     with open(os.path.join(GEN, 'sh_title.h'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(STAMP + '#include <stdint.h>\n#include "lp_lz.h"\n#include "sh_assets.h"\n' + sh_title.header(title_m, lz))
     print(f"extract_sh: title {title_m['nsprite']} sprite colours, {title_m['nphoto']} photo entries")
+    with open(os.path.join(GEN, 'sh_sel.h'), 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write(STAMP + '#include <stdint.h>\n#include "lp_lz.h"\n#include "sh_assets.h"\n' + sh_sel.header(sel_m, lz))
+    print(f"extract_sh: select {sel_m['nsprite']} sprite colours, {sel_m['nphoto']} picture entries")
     print(f"extract_sh: bonus sprites {len(bonus_m['colours'])} colours")
     total = sum(len(p) for _, _, p, _ in blobs + gblobs)
     print(f'extract_sh: {len(blobs) + len(gblobs)} blobs, {total} bytes packed, into {os.path.relpath(GEN, REPO)}')

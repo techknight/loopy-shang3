@@ -32,7 +32,7 @@ enum {
 	LP_NEXT_MAP,           // MapMain (sub_0602FA88)
 	LP_NEXT_GALLERY,
 	LP_NEXT_TITLE,         // TitleMain (sub_0602B22C)
-	LP_NEXT_SELECT,        // SelMain (sub_0602E8D2): not ported, the stage game for now
+	LP_NEXT_SELECT,        // SelMain (sub_0602E8D2)
 	LP_NEXT_CONFIG         // ConfMain (sub_0602C586): not ported, back to the title
 };
 
@@ -40,6 +40,7 @@ int LP_SceneClassic(void);
 int LP_SceneMap(void);
 int LP_SceneGallery(void);
 int LP_SceneTitle(void);
+int LP_SceneSelect(void);
 
 // Zero the scene overlay before a scene starts.
 void LP_SceneWipe(void);

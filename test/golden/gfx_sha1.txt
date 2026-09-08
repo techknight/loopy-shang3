@@ -114,6 +114,10 @@ bcc4e7ebd87c2a7dee260455df74565adc1c717e  map.map
 01a30f0fe4e86b8191d0f7892c5ac88ee414e964  map.pal
 e7cf240071fbe2429c83f4e353e11cd0609591b9  map.pn
 d34faecdcb723e47a606a62ddb76682b4372f916  map.sprites
+57999328b0fbee3dca1dba2fbf165d844167bd09  sel.blob
+fbc19ddb94c748cd4be3c62775b4a42b1b75dd41  sel.pal
+1e3997d962cbc6ece634d4aaeaf90106bf624cf7  sel.pic
+347d0c01b3fa20be683d9511ef4411408c92c904  sel.texts
 03afe7a4d885cdc5c4701bcadef5e03bdbd2bb7a  title.blob
 ea7ee93a0c6a92f819dbb2cfecf3cee7b9f56d7c  title.bm
 a15bb67b89fad49ab953aafc96e5ed67792f1edc  title.pal

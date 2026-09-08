@@ -67,6 +67,11 @@ below.
      cropped to columns 32..287; the SHANGHAI: logo (280 px centred on
      160) loses 12 columns at each side, the tickers scroll across the
      narrower screen, everything else fits.
+   - **The select screen** (2026-09-09, docs/select.md): the picture is
+     cropped to columns 32..287 (its dragon borders lose 32 px each);
+     the password panel (208 px from x 104) is drawn 24 px further left
+     so its right border shows; the rules texts (264 px from x 24) lose
+     their first 8 columns of blank margin.
 2. **Players**: one controller port. The disassembly (docs/rules.md)
    shows every two-player mode is simultaneous -- both player blocks are
    polled in the same frame, two cursors on one shared board (Qingdao
@@ -174,10 +179,14 @@ Nothing yet: M0 is the bring-up ROM.
 ## Debt register
 
 - **The front end's other scenes** (M4, docs/title.md): DemoMain (the
-  attract after 2100 idle frames), SelMain (ARCADE MODE: the mode, the
-  players, the stage and the password) and ConfMain (OPTIONS) are not
-  ported: the title stays on idle, ARCADE MODE starts the stage game at
-  the build's LP_STAGE, OPTIONS returns to the menu.
+  attract after 2100 idle frames) and ConfMain (OPTIONS) are not ported:
+  the title stays on idle, OPTIONS returns to the menu.
+- **The other games in the select** (M5, docs/select.md): SelMain is
+  ported, but Great Wall and Beijing are denied at the first pick (SFX
+  0x2E) until their modes exist; Golden Tile needs two pads.
+- **The monitor layer's char 3** (M3, docs/select.md): a half blend with
+  black (measured on the select screen), where the port's bonus totals
+  panel (docs/bonus.md) still uses the boards' dark-blue blend.
 - **The bonus title's rainbow** (M7, docs/bonus.md): extract the gouraud
   tables the BonusBoard quads and the face-up card use (VDP1 VRAM, loaded
   with CG_BNS?) and bake them into the sprites at extraction, so the
