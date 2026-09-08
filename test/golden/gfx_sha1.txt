@@ -1,5 +1,6 @@
 # SHA-1 of the DECODED assets (pixels, Loopy palettes): a decoder
 # regression fails the build. No disc bytes here. tools/extract_sh.py
+e4aadbdd702d5fe839db7f57d26f38054131a5da  CG_BNS.pix
 97f26b6687ce6690a038fe8dc62ddf99b3afa7b3  CG_PAIA1.cells
 0119a8fad408a716be0851bbc80cd33a44b89cbd  CG_PAIA1.pal
 25b51dc6a0ac568c1ed0aa2cd8a3bd557fd1db48  CG_PAIA2.cells
@@ -54,9 +55,12 @@ eb33f34f82e1803fd25e39cf7d51382206bd5dc1  CG_ST19.pal
 46a8df9623bf99f365b3386b4ff3371d0f89875c  CG_ST20.pix
 40c25c5c1171a38e01e904e7495f765f47a78e71  CG_ST21.pal
 d2d75eb9c0adfb45496c73995917251325d2ef83  CG_ST21.pix
+92c65a6a71344f5b06c5681ee87582c493b52467  bonus.blob
+b65ac6a925c594a655f5370f125ed1d414fb01a5  bonus.pal
 20f37a65abd7e1c398135f9aa9bcd85b03727fad  game.banner
 390fb66af4454f6f040bcbe04c1ff4a50558f1a6  game.bg
 9f8bdef9ab845df6111b19d89a3a8952b8da2f36  game.bg_def
+172174606d14bdef9f326baba724b1e7e2fb9bef  game.bns
 6fbf0fee53b5b7de2caac08f8360aeb6afa14fd2  game.cell_def
 f00d27d5e41e41a802a34eb27858c8883822e21d  game.cells
 cae0d7d9f571fd88cc2201105e47b2d97ede14ce  game.def
@@ -67,7 +71,7 @@ dfb3721dd32a7425bd38de61d0520c196d84baaf  game.garc_def
 452961033fc1e416416623240173e88a9bf16a75  game.garc_hi
 ebcd371f2bffd25bc564d44a8d8145145bc1c89e  game.gkeep
 6ff79297192dea582dda2bdd864174bc1e22fc89  game.msg
-b4f3ff0909d9662b3e6aba45a7d5b0ec4a3f6c7a  game.pal
+dfd27ff3d5a8113b7f63c90af332ecb5a5f43bcd  game.pal
 e1e7c285888e560313c8f5c674f2e500fbe88c15  game.scorefx
 27fa4b14ee6aee49ffab64d6df7e9c711b1c2cf9  game.shadow
 de084c3bc0d8f669e2d3733be7a6e81ce1ee6946  game.spr

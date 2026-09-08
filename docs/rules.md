@@ -289,14 +289,17 @@ Entered from the stage-clear sequence when 0x0609E58E == 0
   on a face-down card by a player who is not out claims it (+0x4A =
   p+1, SFX 0x13) into that player's pair slots.
 - Resolve (`sub_0604D6B0`): two claimed cards of the same kind -> matched;
-  reward by kind from 0x06068DDC = {7,8,10,11,3,4}: 7/8 = +1/+2 hints,
-  10/11 = +1/+2 undos, 3/4 = +300/+500 points. Different -> both flip back
-  (+0x44 = 2) and the player's miss count rises; **3 misses put the player
-  out**.
-- End: all 12 matched, every active player out, or the timer at 0
-  (message 2) -> BonusTotal (`sub_0604E5BC`) shows undo*100 + help*100 +
-  points per player and credits them (Open: the crediting code in
-  BonusTotal, a bare label), then `sub_06033270` continues to the map.
+  reward by kind from 0x06068DDC = {7,8,10,11,3,4} (the face's 32k
+  definition): 7/8 = BACK +1/+2 (undos, +0x5A), 10/11 = HELP +1/+2
+  (hints, +0x58), 3/4 = +300/+500 points. Different -> both flip back
+  (+0x44 = 2, 60 frames) and the player's miss count rises; **3 misses put
+  the player out**.
+- End: all 12 matched, every active player out (30 frames), or the timer
+  at 0 (60 frames, message 2) -> BonusTotal (`sub_0604E5BC`): the HELP
+  line at its clock's 60 (HelpBox add), BACK at 90, the points at 120,
+  the total = undo*100 + help*100 + points counted into the score by 10
+  a frame from 210, then WaitExec(300, `sub_06033270`) to the map. The
+  whole sequence: `docs/bonus.md`.
 
 ## Two players, per mode (the hot-seat decision)
 

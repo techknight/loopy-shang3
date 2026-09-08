@@ -48,6 +48,10 @@ int LP_SoundUp(void);
 #include "lp_game.h"
 #include "sh_assets.h"
 #include "sh_game.h"
+#ifdef LP_MODE_stage
+#include "bonus.h"
+#include "sh_bonus.h"
+#endif
 
 static sh_classic_t game;
 
@@ -117,7 +121,11 @@ static struct {
 #define BANNER_DX (-30)
 #define STAMP_DX 34
 static void ClearStart(void);
-static void ClearFrame(void);
+static void ClearFrame(const sh_cursor_in_t *in);
+static void ExitStart(void);
+static void BonusStart(void);
+static void BonusFrame(const sh_cursor_in_t *in);
+static void BonusCompose(void);
 static void ClearDraw(void);
 static void ClearCompose(void);
 #ifdef LP_DEBUG_FRAME
@@ -143,6 +151,9 @@ static uint8_t board_img[LP_FB_W * LP_FB_H];
 static int style;      // the tile style 0x0609E5A0
 static int stage;      // the stage 0x0609E5B8 - 1 mod 30
 static int pic_index;  // the picture: the free mode's table entry 0x060A0E61
+static uint8_t bonus_stage;    // sh_stage_pic < 0: a bonus stage (CG_BNS, docs/bonus.md)
+static uint8_t bonus_pal_on;   // the tile region holds the bonus sprites' colours
+static uint8_t bonus_totals_on; // BonusTotal is up: the boxes' cells show again
 
 // The picture's tint (docs/gfx_engine.md "Fades"): the offsets applied to
 // the photograph's palette entries, and the ramp that changes them.
@@ -239,6 +250,10 @@ static uint16_t cur_pal_base(unsigned i)
 {
 	if (i >= SH_PAL_TINT_BASE && i < SH_PAL_TINT_BASE + SH_PAL_TINT_N)
 		return reserve_base[i - SH_PAL_TINT_BASE];
+#ifdef LP_MODE_stage
+	if (bonus_pal_on && i >= SH_PAL_TILE_BASE && i < SH_PAL_TILE_BASE + SH_BONUS_COLOURS)
+		return sh_bonus_pal[i - SH_PAL_TILE_BASE];
+#endif
 	return sh_game_pal[style][pic_index][i];
 }
 
@@ -593,6 +608,7 @@ static void ComposeClip(void)
 #endif
 	Board();
 #ifdef LP_MODE_stage
+	BonusCompose();                          // the bonus game: buckets 6 and 0
 	StageBoardFrame();                       // bucket 0, on top, while it is up
 #endif
 	MenuDraw();                              // the boards, bucket 0
@@ -793,15 +809,19 @@ static void HudCells(void)
 {
 	char buf[7];
 
-	if (!hud_on || clear.hud_gone)      // NBG0/1/2 off from T0+141 of the clear
+	if (!hud_on || (clear.hud_gone && !bonus_pal_on))      // NBG0/1/2 off from T0+141 of the clear
 		return;
 	// The HUD lives in rows 16..24 (the score row) and 200..232 (the panel
 	// and boxes); a tile's recompose in between need not visit its cells.
 	if (clip_y0 >= HUD_ROW_Y + 8 && clip_y1 <= 200)
 		return;
+	// The bonus game shows the score row and the timer's cells without
+	// the boxes; the totals bring the boxes back (BonusEnd_reg's NBG2
+	// ramp; docs/bonus.md, seen in bizhawk/bonus_probe3.lua's shots).
 	CellRect(0x1E, 8, 25);                  // the TIME panel (Timer_reg)
 	CellRect(0x1F, 11, 27);                 // the idle lamp (TimerLamp entry 0x1F)
-	HudBoxes();
+	if (!bonus_pal_on || bonus_totals_on)
+		HudBoxes();
 	TextAt(1, HUD_P1_X, HUD_ROW_Y, "P1");
 	sh_format6(score.shown < 0 ? 0 : score.shown, buf);
 	TextAt(1, HUD_P1_X + 24, HUD_ROW_Y, buf);
@@ -1645,7 +1665,28 @@ static void StampStart(void)
 	clear.cy = (127 << 16) + 0x8000;
 }
 
-static void ClearFrame(void)
+// sub_06033270: both colour offsets to -31 over 0x28 frames, the sound
+// fade; then the map (LP_NEXT_MAP once the fades end).
+static void ExitStart(void)
+{
+	static const int8_t black[3] = { -31, -31, -31 };
+	int8_t from_a[3], from_b[3];
+	int k;
+
+	for (k = 0; k < 3; ++k) {
+		from_a[k] = (int8_t) off_a[k];
+		from_b[k] = (int8_t) off_b[k];
+	}
+	LP_ColRampStart(&fade_a, 0x28, -1, -1, from_a, black);
+	LP_ColRampStart(&fade_b, 0x28, -1, -1, from_b, black);
+	clear.exit_on = 1;
+#ifdef SH_HAVE_AUDIO
+	if (LP_SoundUp())
+		LPS_MusicFadeOut(0x28 * 1000 / 60);
+#endif
+}
+
+static void ClearFrame(const sh_cursor_in_t *in)
 {
 	const sh_def_t *sd = &sh_garc_def[0x22];
 
@@ -1658,8 +1699,16 @@ static void ClearFrame(void)
 		timer.frozen = 1;
 		ComposeAll();
 	}
-	if (clear.t == 58)
-		ScrollStart();
+	if (clear.t == 58) {
+		if (bonus_stage)
+			BonusStart();          // sub_06033202's bonus branch: BonusGame_reg
+		else
+			ScrollStart();
+	}
+	if (bonus_stage) {
+		BonusFrame(in);
+		return;
+	}
 	if (clear.t >= 58 && clear.scroll_state == 0) {
 		// state 0: 20 frames of slide (the step lands before the draw)
 		clear.banner_x += ((265 - 320) << 16) / 20;
@@ -1722,25 +1771,9 @@ static void ClearFrame(void)
 			// composed in, it shares the display shift
 		}
 	}
-	// S+360: sub_06033270 -- both colour offsets to -31 over 0x28 frames,
-	// the sound fade; then the map (not ported: the screen stays black).
-	if (clear.t == 58 + 360) {
-		static const int8_t black[3] = { -31, -31, -31 };
-		int8_t from_a[3], from_b[3];
-		int k;
-
-		for (k = 0; k < 3; ++k) {
-			from_a[k] = (int8_t) off_a[k];
-			from_b[k] = (int8_t) off_b[k];
-		}
-		LP_ColRampStart(&fade_a, 0x28, -1, -1, from_a, black);
-		LP_ColRampStart(&fade_b, 0x28, -1, -1, from_b, black);
-		clear.exit_on = 1;
-#ifdef SH_HAVE_AUDIO
-		if (LP_SoundUp())
-			LPS_MusicFadeOut(0x28 * 1000 / 60);
-#endif
-	}
+	// S+360: WaitExec(360, sub_06033270)
+	if (clear.t == 58 + 360)
+		ExitStart();
 }
 
 // A nearest-sampled scaled blit of the stamp to the corners' rectangle,
@@ -1878,6 +1911,424 @@ static void ClearDraw(void)
 	dbg_ms_rest = LP_ClockMS() - t1;
 #endif
 }
+
+// --- the bonus game (docs/bonus.md) ------------------------------------------
+//
+// A bonus stage (the stage table's descA is CG_BNS: sh_stage_pic < 0)
+// runs BonusGame_reg (sub_0604D400) at the clear's T0+149 in place of the
+// Scroll: twelve face-down cards (src/bonus.c), the title (BonusBoard
+// 0x0604DE5C), the instruction plate (BonusInstBoard 0x0604E19C), the
+// miss count (BonusMiss 0x0604E32E) and, at the end, the totals
+// (BonusEnd_reg 0x0604E458 / BonusTotal 0x0604E5BC), whose WaitExec(300)
+// reaches sub_06033270's fade to the map. The sprites (CG_BNS through
+// tools/sh_bonus.py) are unpacked into the tile sheet's buffer -- the
+// board is empty by now -- and their colours take the tile region of the
+// palette (cur_pal_base).
+#define BONUS_PIX_BASE (SH_PAL_TILE_BASE - 1)
+#define BONUS_DEF32(n) (&sh_bonus_def[SH_BONUS_DEFS16 + (n)])
+#define MISS_X 2                 // the original's 12 lies in the cropped margin (docs/assets.md 1)
+static uint8_t *bonus_pix;       // = tiles
+static struct {
+	uint8_t active;          // BonusGame registered
+	uint8_t inst_up;         // BonusInstBoard is up (the game's +0x4D: no picks yet)
+	int16_t inst_t;          // BonusInstBoard +0x44
+	uint16_t t;              // frames since the registration
+	uint8_t miss_on;         // BonusMiss alive
+	int16_t end_in;          // WaitEveExec to BonusEnd_reg: frames left, -1 none
+	uint8_t totals;          // BonusTotal is up
+	int16_t tot_pre;         // BonusTotal +0x46: 50 frames before anything shows
+	int16_t tot_c;           // +0x48: the totals' clock
+	int16_t tot_shown;       // +0x4A: the total counted up so far
+	int16_t tot_total;       // +0x4C
+	uint8_t tot_done;        // +0x52
+	int16_t exit_in;         // WaitExec(300, sub_06033270): frames left, -1 none
+	uint8_t prev_state[SH_BONUS_CARDS], prev_claimed[SH_BONUS_CARDS];
+	uint16_t prev_misses;
+	sh_bonus_t game;
+} bonus;
+
+// Blit through the 4x4 dither: a pixel shows when its cell's value * 2 is
+// below `ratio` (0 none .. 32 all) -- the colour-calc ramps of the
+// registration (AutoColMixSet 0x1F -> 0 over 50 frames) as a dissolve
+// (docs/assets.md 8).
+static void BlitDither(const uint8_t *src, int w, int h, int x, int y, int ratio)
+{
+	int x0, y0, x1, y1, r, c;
+
+	if (ratio >= 32) {
+		Blit(src, w, h, x, y);
+		return;
+	}
+	if (ratio <= 0)
+		return;
+	x0 = x < clip_x0 ? clip_x0 - x : 0;
+	y0 = y < clip_y0 ? clip_y0 - y : 0;
+	x1 = x + w > clip_x1 ? clip_x1 - x : w;
+	y1 = y + h > clip_y1 ? clip_y1 - y : h;
+	for (r = y0; r < y1; ++r) {
+		const uint8_t *s = src + r * w + x0;
+		uint8_t *d = board_img + (y + r) * LP_FB_W + x + x0;
+		const uint8_t *row = bayer4 + ((y + r) & 3) * 4;
+
+		for (c = x0; c < x1; ++c, ++s, ++d)
+			if (*s && row[(x + c) & 3] * 2 < ratio)
+				*d = *s;
+	}
+}
+
+static void BlitDefDither(const sh_def_t *d, int x, int y, int ratio)
+{
+	BlitDither(bonus_pix + d->off, d->w, d->h, x + d->hx, y + d->hy, ratio);
+}
+
+// The monitor layer's dark cells (the boards' backdrop, PanelLutBuild)
+// over a rectangle of the composed image.
+static void PanelRect(int x0, int y0, int w, int h)
+{
+	int r;
+
+	if (panel_lut_gen != pal_gen) {
+		PanelLutBuild();
+		panel_lut_gen = pal_gen;
+	}
+	for (r = 0; r < h; ++r) {
+		int y = y0 + r;
+
+		if (y >= clip_y0 && y < clip_y1) {
+			int xa = x0, xb = x0 + w, x;
+
+			if (xa < clip_x0) xa = clip_x0;
+			if (xb > clip_x1) xb = clip_x1;
+			for (x = xa; x < xb; ++x)
+				board_img[y * LP_FB_W + x] = panel_lut[board_img[y * LP_FB_W + x]];
+		}
+	}
+}
+
+// sub_06028886(n, v, buf): n characters, right-aligned, space-padded.
+static void BonusFmt(int n, int v, char *buf)
+{
+	int k;
+
+	buf[n] = 0;
+	for (k = n - 1; k >= 0; --k) {
+		if (v > 0 || k == n - 1) {
+			buf[k] = (char) ('0' + v % 10);
+			v /= 10;
+		} else
+			buf[k] = ' ';
+	}
+}
+
+// The sprite text sub_0602890E over the totals' font 0x06068DE8: one
+// glyph (16x24, hot spot -8, -12) per character, `advance` apart, in the
+// original's screen coordinates.
+static void BonusText(int x, int y, int advance, const char *s)
+{
+	for (; *s; ++s, x += advance) {
+		unsigned c = (unsigned) (unsigned char) *s;
+		int def;
+
+		if (c >= 64)
+			continue;
+		def = sh_bonus_glyph[c];
+		if (def >= 0)
+			BlitDef(bonus_pix, &sh_bonus_def[def], x - CROP_X, y);
+	}
+}
+
+// BonusTotal's draw (0x0604E5F6..): the labels, then the lines as the
+// clock reaches them (sub_0604EA20). Player 2's column shows its labels
+// (the original draws them for an absent player too) and no numbers.
+static void TotalsCompose(void)
+{
+	const sh_bonus_player_t *p = &bonus.game.player[0];
+	int c = bonus.tot_c;
+	char buf[8];
+
+	// BonusEnd_reg: rows 9..23 from column 3 of the monitor layer, 34 cells
+	PanelRect(24 - CROP_X, 72, 34 * 8, 15 * 8);
+	if (bonus.tot_pre <= 0x32)
+		return;
+	BlitDef(bonus_pix, &sh_bonus_def[20], 72 - CROP_X, 84);     // PLAYER
+	BlitDef(bonus_pix, &sh_bonus_def[18], 120 - CROP_X, 84);    // 1
+	BlitDef(bonus_pix, &sh_bonus_def[20], 232 - CROP_X, 84);
+	BlitDef(bonus_pix, &sh_bonus_def[19], 280 - CROP_X, 84);    // 2
+	BlitDef(bonus_pix, &sh_bonus_def[1], 160 - CROP_X, 109);    // HELP
+	BlitDef(bonus_pix, &sh_bonus_def[0], 160 - CROP_X, 132);    // BACK
+	BlitDef(bonus_pix, &sh_bonus_def[23], 160 - CROP_X, 155);   // SCORE
+	BlitDef(bonus_pix, &sh_bonus_def[24], 160 - CROP_X, 182);   // TOTAL
+	// The count lines are "+n" (the digit formatted after the '+'); the
+	// four-digit lines are formatted over the '+' (sub_0604EA20 passes the
+	// buffer's start), so no sign shows (seen: bizhawk/bonus_probe3.lua).
+	if (c >= 150) {
+		BonusFmt(4, p->help * 100, buf);
+		BonusText(64, 110, 16, buf);
+	} else if (c >= 60) {
+		buf[0] = '+';
+		BonusFmt(1, p->help, buf + 1);
+		BonusText(96, 110, 16, buf);
+	}
+	if (c >= 180) {
+		BonusFmt(4, p->undo * 100, buf);
+		BonusText(64, 133, 16, buf);
+	} else if (c >= 90) {
+		buf[0] = '+';
+		BonusFmt(1, p->undo, buf + 1);
+		BonusText(96, 133, 16, buf);
+	}
+	if (c >= 120) {
+		BonusFmt(4, p->points, buf);
+		BonusText(64, 156, 16, buf);
+	}
+	if (c >= 210) {
+		BonusFmt(4, bonus.tot_shown, buf);
+		BonusText(64, 183, 16, buf);
+	}
+}
+
+// The bonus game's sprites into the composed image: bucket 6 (the cards,
+// under the title's bucket 0). The colour-calc ramps of the registration
+// (group 5 = the cards' shadows, 0x1F -> 0 over 50 frames from frame 20;
+// group 3 = the miss count, from frame 0) are dissolves here.
+static void BonusCompose(void)
+{
+	unsigned i;
+	int r;
+
+	if (!bonus.active)
+		return;
+	r = bonus.t < 20 ? 0 : ((int) bonus.t - 20) * 32 / 50;
+	if (r > 32)
+		r = 32;
+	for (i = 0; i < SH_BONUS_CARDS; ++i) {
+		const sh_bonus_card_t *cd = &bonus.game.card[i];
+		int x = sh_bonus_card_x(i) - CROP_X, y = sh_bonus_card_y(i);
+
+		if (cd->state == 3)
+			continue;
+		// BonusPai 0x0604DB80, its bucket LIFO: the shadow (16-colour 22,
+		// submitted last) at the back; a face-up card is the white body
+		// (32k 5, gouraud table 0 = flat here), its bottom and right edges
+		// (12, 13) and the reward's face; face down, the gold back (6).
+		BlitDefDither(&sh_bonus_def[22], x, y, r);
+		if (cd->claimed) {
+			BlitDefDither(BONUS_DEF32(5), x, y, r);
+			BlitDefDither(BONUS_DEF32(12), x, y, r);
+			BlitDefDither(BONUS_DEF32(13), x, y, r);
+			BlitDefDither(BONUS_DEF32(sh_bonus_reward[cd->kind]), x, y, r);
+		} else
+			BlitDefDither(BONUS_DEF32(6), x, y, r);
+	}
+	// BonusBoard (bucket 0): the frame (32k 0) at (160, 49), BONUS (1) at
+	// (128, 49) and STAGE (2) at (192, 49) as gouraud quads (flat here);
+	// the four glow sprites (game sprite 0x41 through colour-calc groups
+	// 5..7) are not drawn (docs/assets.md 11).
+	BlitDef(bonus_pix, BONUS_DEF32(0), 160 - CROP_X, 49);
+	BlitDef(bonus_pix, BONUS_DEF32(1), 128 - CROP_X, 49);
+	BlitDef(bonus_pix, BONUS_DEF32(2), 192 - CROP_X, 49);
+	if (bonus.inst_up) {
+		// BonusInstBoard: rows 10..19 from column 5 of the monitor layer
+		// (30 blank cells), the plate (16-colour 2, 248x88) at (160, 120)
+		PanelRect(40 - CROP_X, 80, 30 * 8, 10 * 8);
+		BlitDef(bonus_pix, &sh_bonus_def[2], 160 - CROP_X, 120);
+	}
+	if (bonus.miss_on) {
+		// BonusMiss: MISS (3) at (12, 208) and the count's face (4 + n) 32
+		// to its right, no hot spot; MISS_X here
+		const sh_def_t *dm = &sh_bonus_def[3], *df = &sh_bonus_def[4 + bonus.game.player[0].misses];
+
+		r = (int) bonus.t * 32 / 50;
+		if (r > 32)
+			r = 32;
+		BlitDither(bonus_pix + dm->off, dm->w, dm->h, MISS_X, 208, r);
+		BlitDither(bonus_pix + df->off, df->w, df->h, MISS_X + 32, 208, r);
+	}
+	if (bonus.totals)
+		TotalsCompose();
+}
+
+// BonusGame_reg (sub_0604D400): the cards dealt from the generator, the
+// boards, the timer refilled and stopped, the message off; the layers'
+// colour-calc ramps (the dissolves above).
+static void BonusStart(void)
+{
+	unsigned i;
+
+	memset(&bonus, 0, sizeof bonus);
+	bonus.active = 1;
+	bonus.inst_up = 1;
+	bonus.miss_on = 1;
+	bonus.end_in = -1;
+	bonus.exit_in = -1;
+	bonus_pix = tiles;
+	LP_LzUnpack(bonus_pix, &sh_bonus_lz);
+	for (i = 0; i < SH_BONUS_RAW; ++i)
+		if (bonus_pix[i])
+			bonus_pix[i] = (uint8_t) (bonus_pix[i] + BONUS_PIX_BASE);
+	sh_bonus_start(&bonus.game, &lp_game.rng, 1);
+	for (i = 0; i < SH_BONUS_CARDS; ++i) {
+		bonus.prev_state[i] = bonus.game.card[i].state;
+		bonus.prev_claimed[i] = bonus.game.card[i].claimed;
+	}
+	MessageSet(-1, 0);
+	sh_timer_op(&timer, 2, 0);
+	sh_timer_op(&timer, 5, 0);
+	timer.frozen = 0;                 // the bar shows again (the TIME cells stay off)
+	bonus_pal_on = 1;
+	LayerPalette();
+	ComposeAll();
+}
+
+// BonusEnd_reg (0x0604E458): the totals' registration -- the cursors
+// parked, the timer stopped, the miss counts killed, NBG2 ramped opaque,
+// the panel rows 9..23, the totals (sub_0604E9B2).
+static void BonusTotalsStart(void)
+{
+	bonus.totals = 1;
+	bonus_totals_on = 1;
+	bonus.tot_pre = 0;
+	bonus.tot_c = 0;
+	bonus.tot_shown = 0;
+	bonus.tot_total = (int16_t) sh_bonus_total(&bonus.game.player[0]);
+	bonus.tot_done = 0;
+	bonus.miss_on = 0;
+	sh_cursor_enable(&game.cursor, 0);
+	sh_cursor_duration(&game.cursor, 20);
+	sh_cursor_slide_off(&game.cursor);
+	sh_timer_op(&timer, 5, 0);
+	ComposeAll();
+}
+
+// BonusTotal's clock (sub_0604EA20, once +0x46 passes 50): the HELP line
+// at 60 (the box credited, SFX 0xD), its points at 150 (SFX 8); BACK at
+// 90 / 180; the points at 120; the total counted up by 10 a frame from
+// 210 into the score (SFX 7) -- then WaitExec(300, sub_06033270).
+static void BonusTotalsFrame(void)
+{
+	const sh_bonus_player_t *p = &bonus.game.player[0];
+	int c, redraw = 0;
+
+	if (++bonus.tot_pre <= 0x32)
+		return;
+	if (bonus.tot_pre == 0x33)
+		redraw = 1;
+	c = ++bonus.tot_c;
+	if (c == 60) {
+		// HelpBox (0, 3, help): clamped to the box, its own SFX 0xB
+		game.help = (uint8_t) (game.help + p->help > game.box_max ? game.box_max : game.help + p->help);
+		LP_SfxPlaySe(0xB);
+		if (p->help)
+			LP_SfxPlaySe(0xD);
+	}
+	if (c == 90) {
+		game.back = (uint8_t) (game.back + p->undo > game.box_max ? game.box_max : game.back + p->undo);
+		LP_SfxPlaySe(0xE);
+		if (p->undo)
+			LP_SfxPlaySe(0xD);
+	}
+	if ((c == 150 && p->help) || (c == 180 && p->undo) || (c == 120 && p->points) || (c == 210 && bonus.tot_total))
+		LP_SfxPlaySe(8);
+	if (c == 60 || c == 90 || c == 120 || c == 150 || c == 180 || c == 210)
+		redraw = 1;
+	if (c >= 210 && bonus.tot_shown < bonus.tot_total) {
+		bonus.tot_shown = (int16_t) (bonus.tot_shown + 10);
+		LP_SfxPlaySe(7);
+		sh_score_op(&score, 2, 10);
+		redraw = 1;
+	}
+	if (!bonus.tot_done && bonus.tot_shown == bonus.tot_total) {
+		bonus.tot_done = 1;
+		bonus.exit_in = 300;
+	}
+	if (redraw)
+		ComposeRect(0, 72, LP_FB_W, 15 * 8);
+}
+
+// The bonus game's frame (BonusGame 0x0604D5DC, then the boards' tasks in
+// pool order): the resolves and the pick, the end tests, the instruction
+// board's wait, the timers to the totals and the exit.
+static void BonusFrame(const sh_cursor_in_t *in)
+{
+	unsigned i;
+	int changed = 0;
+
+	if (!bonus.active)
+		return;
+	++bonus.t;
+	if (bonus.t <= 70 + 1)
+		changed = 1;                        // the dissolves: frames 0..70 recompose
+	// the game (BonusGame's frame; after its end the cards' own tasks
+	// still turn the last pair back)
+	sh_bonus_frame(&bonus.game, sh_timer_op(&timer, 0, 0) == 0);
+	if (!bonus.totals) {
+		// sub_0604D802: the press frame (sub_06023BE6(0) == 0) of an active
+		// cursor over a face-down card claims it, unless the instruction
+		// board still holds the game (+0x4D)
+		if (!bonus.inst_up && in->pick == 0 && game.cursor.in.active)
+			sh_bonus_pick(&bonus.game, 0, sh_cursor_px(&game.cursor), sh_cursor_py(&game.cursor));
+		for (i = 0; i < bonus.game.nevents; ++i) {
+			int type = bonus.game.events[i * 2], arg = bonus.game.events[i * 2 + 1];
+
+			if (type == SH_BONUS_EV_SE)
+				LP_SfxPlaySe((unsigned) arg);
+			else if (type == SH_BONUS_EV_END) {
+				// WaitEveExec(0x1E, BonusEnd_reg); the timer's end: 0x3C
+				// and Message(2, 2)
+				bonus.end_in = (int16_t) (arg ? 0x3C : 0x1E);
+				if (arg)
+					MessageSet(2, 2);
+			}
+		}
+		if (bonus.game.player[0].misses != bonus.prev_misses) {
+			bonus.prev_misses = bonus.game.player[0].misses;
+			ComposeRect(MISS_X, 208, 48, 16);
+		}
+	}
+	for (i = 0; i < SH_BONUS_CARDS; ++i)
+		if (bonus.game.card[i].state != bonus.prev_state[i] || bonus.game.card[i].claimed != bonus.prev_claimed[i]) {
+			bonus.prev_state[i] = bonus.game.card[i].state;
+			bonus.prev_claimed[i] = bonus.game.card[i].claimed;
+			changed = 1;
+		}
+	if (bonus.inst_up) {
+		// BonusInstBoard: a pick (sub_06023BE6(2)) or 180 frames: the panel
+		// cleared, the game released, the timer started, both cursors'
+		// input on, BGM 0x18
+		++bonus.inst_t;
+		if (in->pick == 0 || bonus.inst_t == 180) {
+			bonus.inst_up = 0;
+			sh_timer_op(&timer, 4, 0);
+			sh_cursor_enable(&game.cursor, 1);
+			sh_cursor_slide_home(&game.cursor);
+			LP_SfxPlayBgm(0x18);
+			ComposeRect(0, 76, LP_FB_W, 88);
+		}
+	}
+	if (changed) {
+		// the cards' rows (102 - 17 .. 156 + 31); while the instruction
+		// plate covers them, the dissolve is composed on the strip below
+		// it alone (a full recompose a frame costs ~100 ms on the SH-1;
+		// the plate's exit recomposes the rest)
+		if (bonus.inst_up && bonus.t <= 70 + 1)
+			ComposeRect(0, 164, LP_FB_W, 24);
+		else
+			ComposeRect(0, 85, LP_FB_W, 103);
+	}
+	if (bonus.miss_on && bonus.t <= 50 + 1)
+		ComposeRect(MISS_X, 208, 48, 16);    // its own dissolve
+	if (bonus.end_in >= 0 && --bonus.end_in < 0) {
+		bonus.end_in = -1;
+		BonusTotalsStart();
+	}
+	if (bonus.totals)
+		BonusTotalsFrame();
+	if (bonus.exit_in >= 0 && --bonus.exit_in < 0) {
+		bonus.exit_in = -1;
+		ExitStart();
+	}
+}
+
 #endif
 
 // --- the cursor (PlCur's NBG0 frame) -----------------------------------------------
@@ -1934,10 +2385,14 @@ int LP_SceneClassic(void)
 	// CRAM dump of bizhawk/nbg2_dump.lua).
 #ifdef LP_MODE_stage
 	// The stage game at LP_STAGE (0x0609E5B8): the stage table's layout and
-	// picture (a bonus stage has none and is not ported: its picture falls
-	// back to the first).
+	// picture; a bonus stage (descA = CG_BNS) shows CG_BNS's picture, the
+	// pipeline's 22nd, and runs the bonus game after the clear (docs/bonus.md).
 	stage = lp_game.stage;
-	pic_index = sh_stage_pic[stage] < 0 ? 0 : sh_stage_pic[stage];
+	bonus_stage = (uint8_t) (sh_stage_pic[stage] < 0);
+	bonus_pal_on = 0;
+	bonus_totals_on = 0;
+	memset(&bonus, 0, sizeof bonus);
+	pic_index = bonus_stage ? SH_ST_COUNT : sh_stage_pic[stage];
 	sh_timer_init(&timer, 2);            // option 0x060A0D96's default 2: three minutes (docs/game.md)
 	sh_score_init(&score);
 	score.value = lp_game.score;         // the carried score (sub_0603EBC4's registration)
@@ -2066,7 +2521,7 @@ int LP_SceneClassic(void)
 				// (0x0609E58E == 1, docs/stage_clear.md; the free mode and
 				// stage 1 measured (-15, -4, -15) under BizHawk).
 				for (i = 0; i < 3; ++i)
-					to[i] = sh_tint[0][i];
+					to[i] = sh_tint[STAGE_MODE && bonus_stage ? 4 : 0][i];
 				LP_ColRampStart(&ramp, 1, -1, -1, zero, to);
 			}
 			// The stage game reaches sub_06032A40 through WaitEveExec(0x1E)
@@ -2207,7 +2662,7 @@ int LP_SceneClassic(void)
 #endif
 			}
 #ifdef LP_MODE_stage
-		ClearFrame();
+		ClearFrame(&in);
 #endif
 
 		// What changed on the board this frame, and the rectangles it

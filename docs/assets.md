@@ -56,6 +56,13 @@ below.
      zeroed saved position (0, 0), which the clamp turns into the top-left
      corner of the visible screen (36, 26) instead of the original's
      (2, 26). Seen under LoopyMSE 2026-09-09.
+   - **The bonus game** (2026-09-09, docs/bonus.md): the six columns of
+     cards span x 32..297 of 320 (the shadows included), so the crop
+     loses the leftmost card's outer column and 7 px of the rightmost
+     card's drop shadow; the cards themselves keep the original's
+     positions and pick rectangles. MISS moves from x = 12 to 2 like the
+     boxes. The totals' PLAYER 1 label (x 32..111) loses its first two
+     columns; the PLAYER 2 label and its "2" fit.
 2. **Players**: one controller port. The disassembly (docs/rules.md)
    shows every two-player mode is simultaneous -- both player blocks are
    polled in the same frame, two cursors on one shared board (Qingdao
@@ -110,7 +117,10 @@ below.
    the same 50 frames (the picture beneath shows through in a growing
    pattern) and draws only the real stamp's flight: the five ghosts are
    omitted. The stamp's quad is drawn axis-aligned with nearest
-   sampling (its corners are symmetric in the original).
+   sampling (its corners are symmetric in the original). The bonus
+   game's registration ramps (the cards' shadows from frame 20, the
+   miss count from frame 0, 50 frames each) are the same dissolve; the
+   totals' NBG2 ramp back to opaque (the boxes' return) is a cut.
 9. **The banner and the stamp** sit in the margins the crop removes
    (x 265..304 and 12..114 of 320), so the port keeps their distance to
    the nearest edge: the banner 30 px left, the stamp 34 px right of the
@@ -130,6 +140,16 @@ below.
     the frame is a colour read from the BizHawk shot, not from the setup
     tables (open).
 
+11. **The bonus game's gouraud and glow** (2026-09-09, docs/bonus.md): the
+    title's BONUS / STAGE quads and a face-up card's white body carry VDP1
+    gouraud tables (the rainbow; the claiming player's tint), and the
+    title's corner has four 8x8 glow sprites blended through colour-calc
+    groups 5..7. The port draws the sprites' own colours flat and omits
+    the glow (the tables live in VDP1 VRAM and are not extracted). The
+    instruction plate's and the totals' backdrops (the monitor layer's
+    blank cell and its char 3, 30 and 34 cells wide) are the boards'
+    half-blend panel.
+
 ## Additions (not in the original)
 
 - Loopy XN-110 mouse support, standing in for the Saturn mouse the game
@@ -142,6 +162,10 @@ Nothing yet: M0 is the bring-up ROM.
 
 ## Debt register
 
+- **The bonus title's rainbow** (M7, docs/bonus.md): extract the gouraud
+  tables the BonusBoard quads and the face-up card use (VDP1 VRAM, loaded
+  with CG_BNS?) and bake them into the sprites at extraction, so the
+  title reads as the original's gradient instead of grey.
 - **The free mode's stuck board** (M4): the port's core routes both
   modes through ContinueBoard / TryAgainBoard (docs/rules.md), but the
   free-mode body `sub_0603F470` has no such states -- its no-moves stop

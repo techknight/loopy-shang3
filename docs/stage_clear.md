@@ -264,6 +264,6 @@ item does the stage change.
 - GameMain +0x65 = 0xFF and +0x0F = 1 at T0+91 (also on the game-over path): readers not traced.
 - Debug: 0x0609E599 with the hold counter u16 0x060A0D3C >= 0 forces stage 0x1D (the ending) at
   the clear; `docs/input.md` for which button that is.
-- The bonus-stage branch (`sub_06032D34` sets SFCCMD bits 5-4 = 1 for NBG2 at "go"; `BonusGame_reg`
-  after the clear) is not covered; `docs/rules.md`.
+- The bonus-stage branch (`BonusGame_reg` after the clear) is `docs/bonus.md`; `sub_06032D34`'s
+  SFCCMD write for NBG2 at "go" is still untraced.
 - The WaitExec +-1 frame: settle it by dumping the arena order once in BizHawk.
