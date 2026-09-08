@@ -1,0 +1,272 @@
+{
+ "disc": "Shanghai - Triple-Threat (USA), Track 1 (data)",
+ "track1_sha1": "37f249e407a8fe2d53c1e43a709f83df58ccb098",
+ "load_base": "0x06010000",
+ "files": [
+  {
+   "name": "A00.BIN",
+   "lba": 22,
+   "size": 682300,
+   "sha1": "26a46743d652b13261ac7c02d28278cf73d5c845"
+  },
+  {
+   "name": "BGM.SND",
+   "lba": 2413,
+   "size": 439386,
+   "sha1": "0bb2fcc60956640ef9ede4dccdce530e099f0c8a"
+  },
+  {
+   "name": "CDDA.SND",
+   "lba": 3320,
+   "size": 524288,
+   "sha1": null,
+   "note": "CD-DA track 2; not read"
+  },
+  {
+   "name": "CG_BNS.BIN",
+   "lba": 356,
+   "size": 106848,
+   "sha1": "208c8f3c3533012942a899b4b3d4ffa636141b5e"
+  },
+  {
+   "name": "CG_CONF.BIN",
+   "lba": 409,
+   "size": 102336,
+   "sha1": "3e1318dda6bb21c0041e096248197ed75e745154"
+  },
+  {
+   "name": "CG_END.BIN",
+   "lba": 459,
+   "size": 203444,
+   "sha1": "8064f22320d272c946e55a842caea2d3583668ce"
+  },
+  {
+   "name": "CG_GAME.BIN",
+   "lba": 559,
+   "size": 184928,
+   "sha1": "975f762829da484b32e397982cba89d2667ec684"
+  },
+  {
+   "name": "CG_GARC.BIN",
+   "lba": 650,
+   "size": 44832,
+   "sha1": "ab1d5ea4462ae885eaaeb2abef95c03f2fa0eb7e"
+  },
+  {
+   "name": "CG_GKEEP.BIN",
+   "lba": 672,
+   "size": 2640,
+   "sha1": "ebcd371f2bffd25bc564d44a8d8145145bc1c89e"
+  },
+  {
+   "name": "CG_GORG.BIN",
+   "lba": 674,
+   "size": 146752,
+   "sha1": "68ad9f42963f5761e238703598110db44b6d137d"
+  },
+  {
+   "name": "CG_MAP.BIN",
+   "lba": 746,
+   "size": 211972,
+   "sha1": "457e236360d82644277a309771c2625fb901909e"
+  },
+  {
+   "name": "CG_MESS.BIN",
+   "lba": 850,
+   "size": 44320,
+   "sha1": "1160ec81456d192d0bce23e5d1e15075d90bd255"
+  },
+  {
+   "name": "CG_PAIA1.BIN",
+   "lba": 872,
+   "size": 66752,
+   "sha1": "d8729c573f1f3c8eef905fbbb6524e4dd446bc8a"
+  },
+  {
+   "name": "CG_PAIA2.BIN",
+   "lba": 905,
+   "size": 66752,
+   "sha1": "e8672c29fc6a2ee01025a8e11a0c233ba21eaf90"
+  },
+  {
+   "name": "CG_PAIA3.BIN",
+   "lba": 938,
+   "size": 66752,
+   "sha1": "586af15c173d365178151232718aab1044223a4f"
+  },
+  {
+   "name": "CG_PAIB1.BIN",
+   "lba": 971,
+   "size": 59648,
+   "sha1": "d76413bce8363e0f613f332c12d07d184c1dd7ea"
+  },
+  {
+   "name": "CG_PAIB2.BIN",
+   "lba": 1001,
+   "size": 59648,
+   "sha1": "c2c11b68af291f34238afafe984136f77c9945c2"
+  },
+  {
+   "name": "CG_PAIB3.BIN",
+   "lba": 1031,
+   "size": 59648,
+   "sha1": "67e5e1bf803390941b1798843f46f3b7d8048215"
+  },
+  {
+   "name": "CG_RANK.BIN",
+   "lba": 1061,
+   "size": 102656,
+   "sha1": "090765831587333719207d9012918005d2ee80fc"
+  },
+  {
+   "name": "CG_SEL.BIN",
+   "lba": 1112,
+   "size": 345472,
+   "sha1": "35587ba8b386f320ba2d43266147c3f100d053c3"
+  },
+  {
+   "name": "CG_ST01.BIN",
+   "lba": 1281,
+   "size": 82080,
+   "sha1": "6476e07d47453cd1b831dd3e5691e49eb9e9a894"
+  },
+  {
+   "name": "CG_ST02.BIN",
+   "lba": 1322,
+   "size": 82080,
+   "sha1": "2d838fda6870ab97ec775e56df3e1f6358ef8c52"
+  },
+  {
+   "name": "CG_ST03.BIN",
+   "lba": 1363,
+   "size": 82080,
+   "sha1": "25d1f0e51dc79fcf6d5a33f472873c6120e9cd5c"
+  },
+  {
+   "name": "CG_ST04.BIN",
+   "lba": 1404,
+   "size": 82080,
+   "sha1": "814da8babe7272125300894756aeb8073be32a19"
+  },
+  {
+   "name": "CG_ST05.BIN",
+   "lba": 1445,
+   "size": 82080,
+   "sha1": "bfda8068285dfbd373a1d4d0ec9008d650eaecbb"
+  },
+  {
+   "name": "CG_ST06.BIN",
+   "lba": 1486,
+   "size": 82080,
+   "sha1": "1afdba14d3607ea8c7f5c7d8cccf92de16aef38d"
+  },
+  {
+   "name": "CG_ST07.BIN",
+   "lba": 1527,
+   "size": 82080,
+   "sha1": "1834a46fbe6be3407cc4b43afad714bb3468ed2f"
+  },
+  {
+   "name": "CG_ST08.BIN",
+   "lba": 1568,
+   "size": 82080,
+   "sha1": "fbc581639519e49b5fa9a7de1df81a6a3ef47a21"
+  },
+  {
+   "name": "CG_ST09.BIN",
+   "lba": 1609,
+   "size": 82080,
+   "sha1": "f71c54ce551de135f57b9f34e7d48216afb3bfca"
+  },
+  {
+   "name": "CG_ST10.BIN",
+   "lba": 1650,
+   "size": 82080,
+   "sha1": "e44d70bf9afbac0f835ef001b00b68017c08f0b2"
+  },
+  {
+   "name": "CG_ST11.BIN",
+   "lba": 1691,
+   "size": 82080,
+   "sha1": "1f46a62303f6eaee4c80ee9143cebe9d777ef705"
+  },
+  {
+   "name": "CG_ST12.BIN",
+   "lba": 1732,
+   "size": 82080,
+   "sha1": "e501d4c96f89757237a8857d92d9f32130ed6843"
+  },
+  {
+   "name": "CG_ST13.BIN",
+   "lba": 1773,
+   "size": 82080,
+   "sha1": "c183c3c268409bcbf53a0cdf8d49db20bc39cb18"
+  },
+  {
+   "name": "CG_ST14.BIN",
+   "lba": 1814,
+   "size": 82080,
+   "sha1": "2a8f9ce5b8b6ae0cac371eea7122c58f713d1e72"
+  },
+  {
+   "name": "CG_ST15.BIN",
+   "lba": 1855,
+   "size": 82080,
+   "sha1": "d78b2973357a91a949f753dc9b7ae064496adb75"
+  },
+  {
+   "name": "CG_ST16.BIN",
+   "lba": 1896,
+   "size": 82080,
+   "sha1": "83f081a724eca24c2dc236d08f7717e03951aeb7"
+  },
+  {
+   "name": "CG_ST17.BIN",
+   "lba": 1937,
+   "size": 82080,
+   "sha1": "16b1dc8c319e541d689cd29c048eb3cc0d1e0e09"
+  },
+  {
+   "name": "CG_ST18.BIN",
+   "lba": 1978,
+   "size": 82080,
+   "sha1": "ced662017e7c30f4c8a120daeb9f53b8a47a8b31"
+  },
+  {
+   "name": "CG_ST19.BIN",
+   "lba": 2019,
+   "size": 82080,
+   "sha1": "cced59cff3b93226f8dc582ced92e145538695b9"
+  },
+  {
+   "name": "CG_ST20.BIN",
+   "lba": 2060,
+   "size": 82080,
+   "sha1": "4adf2e994153b910e6788630a81eed673b4c56de"
+  },
+  {
+   "name": "CG_ST21.BIN",
+   "lba": 2101,
+   "size": 82080,
+   "sha1": "5c2f74048c2c5d5997747e54f661bb2fe1b13ff5"
+  },
+  {
+   "name": "CG_TEST.BIN",
+   "lba": 2142,
+   "size": 166656,
+   "sha1": "3194a6dbbc16e1d4af28efcd8def015e9a35d5f8"
+  },
+  {
+   "name": "CG_TITLE.BIN",
+   "lba": 2224,
+   "size": 386688,
+   "sha1": "f230983829249d590c87b96b413cd75222a6bd43"
+  },
+  {
+   "name": "SE.SND",
+   "lba": 2628,
+   "size": 494665,
+   "sha1": "d81d77bbee366fa1140c390d856e1af4feeeb3fc"
+  }
+ ]
+}
