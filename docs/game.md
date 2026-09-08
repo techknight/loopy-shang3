@@ -293,6 +293,16 @@ flag `sub_06032DA0` gives a left/right stage select.
   PaiDelEffect `sub_06037C3E(kind, pos)` the removal burst; Point
   (0x06030160) is the map's marker.
 
+
+- LeftPai (0x06035948, free mode only; API `sub_060359DC(op, v)`: 0 get
+  the count +0x0E, 1 set, 2/3 get/set +0x12): whenever the count changes
+  it formats it as three digits (`sub_06028886(3, n, buf)`) and writes
+  them as NBG2 cell text at column 0x12, row 2 (row 3 in Qingdao) through
+  `sub_06028978(0x12, row, buf, 0, base 0x02320000)` -- so the free mode's
+  "tiles left" is frame-layer text, not a sprite. The frame itself
+  (`sub_0603948A`): a border of GKEEP pattern-name cells around the board
+  at NBG2 PN 0x25E1840C (free mode 0x25E1850C), 33 columns by 21 rows.
+
 ## Open
 
 - +0x9AF3's writer other than the drawer; +0x9ADC/+0x9AE8 (per-player
