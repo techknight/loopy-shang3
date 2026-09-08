@@ -32,16 +32,14 @@ below.
    0x8010, docs/disasm.md); the Loopy has a 240-line mode (VDP MODE bit
    1), so the port keeps all 240 lines rather than cropping to 224 --
    to be confirmed on hardware (M8).
-2. **Players** (`PLAYERS=hotseat`): one controller port. The disassembly
-   (docs/rules.md, 2026-09-08) shows every two-player mode is
-   simultaneous: both player blocks are polled in the same frame, two
-   cursors on one shared board (Qingdao mirrors the halves). There is no
-   turn-based mode for hot-seat to keep, so under the standing decision
-   the two-player game (SelMain's 1P/2P toggle, 0x060A0D94 = 3) is not
-   ported and the toggle is removed; the single-player game and the
-   title's single-cursor free mode (0x0609E5B0 == 1) are. **Open for the
-   user**: whether a turn-alternating adaptation of 2P Classic/Qingdao is
-   wanted instead (a deviation, not in the original).
+2. **Players**: one controller port. The disassembly (docs/rules.md)
+   shows every two-player mode is simultaneous -- both player blocks are
+   polled in the same frame, two cursors on one shared board (Qingdao
+   mirrors the halves) -- so there is nothing turn-based to keep.
+   **User decision 2026-09-08: drop 2P, single player only.** SelMain's
+   1P/2P toggle (0x060A0D94 = 3) is removed; the single-player game and the
+   title's single-cursor free mode (0x0609E5B0 == 1) are ported in full.
+   The Makefile's `PLAYERS` switch is gone with it.
 3. **Sound effects** (`SFX=gestures`): the uPD937 has no PCM path. Each of
    the disc's 84 ADPCM effects is stood in for by a short MIDI gesture
    (`assets/audio/sfx.toml`).

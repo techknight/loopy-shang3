@@ -25,12 +25,12 @@ the disassembly; it is never the source. Whatever cannot be traced stays
 unported and is recorded in `docs/assets.md`.
 
 Where the Loopy forces a deviation it is a build switch that ships at the
-chosen default and is declared in `docs/assets.md`:
+chosen default and is declared in `docs/assets.md` (the two-player modes,
+all simultaneous on the Saturn, are not ported: one controller port):
 
 | Switch | Default | What it does |
 |---|---|---|
 | `HFIT=crop` | crop | The Saturn draws 320 px wide, the Loopy 256. Every pixel of art keeps its size; the HUD and margins are re-laid out. `scale` resamples instead. |
-| `PLAYERS=hotseat` | hotseat | One controller port: turn-based two-player modes alternate on one pad; simultaneous ones are dropped. |
 | `SFX=gestures` | gestures | The synth has no PCM. The disc's ADPCM effects become short MIDI gestures; `none` drops them. |
 
 ## Building

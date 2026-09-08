@@ -74,14 +74,13 @@ CFLAGS += -DCASIO_LOOPY
 # pixel of art at its original size and re-lays out the HUD and background
 # margins (docs/assets.md); `scale` resamples 320 -> 256 instead.
 HFIT ?= crop
-# PLAYERS: the Loopy has one controller port. `hotseat` keeps the turn-based
-# two-player modes by alternating on one pad; `one` removes their menu
-# entries. Modes needing simultaneous input are dropped either way.
-PLAYERS ?= hotseat
+# Players: the Loopy has one controller port and every two-player mode of
+# the original is simultaneous, so the port is single-player only (user
+# decision 2026-09-08, docs/assets.md); there is no switch for it.
 # SFX: the synth has no PCM, so the disc's ADPCM effects become MIDI
 # gestures (`gestures`) or are dropped (`none`).
 SFX ?= gestures
-CFLAGS += -DSH_HFIT_$(HFIT) -DSH_PLAYERS_$(PLAYERS) -DSH_SFX_$(SFX)
+CFLAGS += -DSH_HFIT_$(HFIT) -DSH_SFX_$(SFX)
 
 # ---- Test and debug builds. None of these is a build to ship.
 #
@@ -134,7 +133,7 @@ endif
 # a sentinel every object depends on; its mtime bumps only when the set
 # changes. (Pattern from LoopyDOOM.)
 .DEFAULT_GOAL := all
-FLAGSIG := HFIT=$(HFIT) PLAYERS=$(PLAYERS) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
+FLAGSIG := HFIT=$(HFIT) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
 .PHONY: force
 force:
 $(OBJDIR)/.flags: force
