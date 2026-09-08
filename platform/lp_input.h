@@ -16,6 +16,19 @@
 
 void LP_InputInit(void);
 
+#ifdef LP_DEBUG_INPUT
+// The sampler's raw view for the on-screen diagnostic (lp_dbginput.c).
+typedef struct {
+	uint16_t gamepad[3];    // VDP.IO_GAMEPAD as read now
+	uint16_t mouse_x, mouse_y;   // the sampler's last raw mouse reads (or a direct read when no mouse is present)
+	int mouse_present;
+	uint16_t mouse_held, pad_held;
+	int32_t mouse_dx, mouse_dy;  // the deltas accumulated since the last call
+} lp_input_debug_t;
+void LP_InputDebug(lp_input_debug_t *d);
+void LP_InputDebugDraw(void);
+#endif
+
 // Buttons currently down.
 uint16_t LP_PadHeld(void);
 

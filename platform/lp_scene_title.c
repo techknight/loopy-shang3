@@ -550,6 +550,9 @@ int LP_SceneTitle(void)
 		if (tm.shan_on)
 			Sprite(DEF_SHANGHAI, 160, 48);
 		BanriDraw();
+#ifdef LP_DEBUG_INPUT
+		LP_InputDebugDraw();
+#endif
 		LP_VideoPresent();
 
 		if (tm.exiting && !fade_a.active) {

@@ -2827,6 +2827,9 @@ int LP_SceneClassic(void)
 		if (lp_game.demo)
 			DemoMessDraw();
 		OverDraw();                          // the letters: priority 7, above everything
+#ifdef LP_DEBUG_INPUT
+		LP_InputDebugDraw();
+#endif
 #ifdef LP_DEBUG_FRAME
 		// Two rows of 8 bits at the top left (build with
 		// CFLAGS_EXTRA=-DLP_DEBUG_FRAME): ms per loop iteration and ms of

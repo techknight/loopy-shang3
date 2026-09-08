@@ -46,6 +46,10 @@ static volatile uint16_t mouse_edges;
 static volatile int mouse_present;
 static int mouse_raw_prev;
 static int mouse_settle;
+#ifdef LP_DEBUG_INPUT
+static volatile uint16_t dbg_mouse_x, dbg_mouse_y;
+static volatile int32_t dbg_dx, dbg_dy;
+#endif
 
 void LP_InputInit(void)
 {
@@ -99,6 +103,12 @@ void LP_PadSample(void)
 		mouse_held = b;
 		mouse_dx += MOUSE_DELTA(x);
 		mouse_dy += MOUSE_DELTA(y);
+#ifdef LP_DEBUG_INPUT
+		dbg_mouse_x = x;
+		dbg_mouse_y = y;
+		dbg_dx += MOUSE_DELTA(x);
+		dbg_dy += MOUSE_DELTA(y);
+#endif
 		return;
 	}
 
@@ -111,6 +121,29 @@ void LP_PadSample(void)
 	pad2_edges |= (uint16_t) (now & ~pad2_held);
 	pad2_held   = now;
 }
+
+#ifdef LP_DEBUG_INPUT
+void LP_InputDebug(lp_input_debug_t *d)
+{
+	d->gamepad[0] = VDP.IO_GAMEPAD[0];
+	d->gamepad[1] = VDP.IO_GAMEPAD[1];
+	d->gamepad[2] = VDP.IO_GAMEPAD[2];
+	if (mouse_present) {
+		d->mouse_x = dbg_mouse_x;
+		d->mouse_y = dbg_mouse_y;
+	} else {
+		// nobody else reads them without a mouse
+		d->mouse_x = VDP.IO_MOUSEX;
+		d->mouse_y = VDP.IO_MOUSEY;
+	}
+	d->mouse_present = mouse_present;
+	d->mouse_held = mouse_held;
+	d->pad_held = pad_held;
+	d->mouse_dx = dbg_dx;
+	d->mouse_dy = dbg_dy;
+	dbg_dx = dbg_dy = 0;
+}
+#endif
 
 // Block interrupts around a read-modify-write of the shared edge set. The
 // sampler runs at 100Hz and would otherwise be free to fire between the read
