@@ -475,6 +475,8 @@ int LP_SceneTitle(void)
 	// in place when returning), colour offset A from -31 (sub_060273D2)
 	LP_LzUnpack(spr_pix, &sh_title_lz);
 	LP_LzUnpack(bm_pix, &sh_title_bm_lz);
+	// sub_06022B00: the record written if anything in it changed
+	LP_GameSaveStore();
 	memset(&tm, 0, sizeof tm);
 	tm.from = lp_game.title_from;
 	tm.held = -1;

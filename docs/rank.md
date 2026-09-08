@@ -111,8 +111,9 @@ use the player's.
 
 - `LP_GameRankInsert` at the game over (the classic scene's `over.done`):
   the entry into `lp_game.rank[mode]`, `lp_game.new_rank` the rank + 1.
-  The tables start from the program's defaults at power-on; the backup
-  RAM save is not ported (docs/save.md, the debt register).
+  The tables come from the cartridge SRAM at power-on (the program's
+  defaults on a fresh cartridge) and go back to it at the title's entry
+  (docs/save.md).
 - `LP_SceneRank`: the picture as the backdrop (rows 8..231 of the
   screen, cropped to columns 24..279), every sprite drawn each frame,
   the gouraud tints as palette copies of the letters' colours
@@ -127,4 +128,4 @@ use the player's.
 
 - The demo's use of the same scene (`sub_0602D9EC(0)` after DemoMain:
   the table without a naming) -- the attract is not ported.
-- `sub_060336F8`'s carried values (0x060A24B4..) and the backup save.
+- `sub_060336F8`'s carried values (0x060A24B4..).

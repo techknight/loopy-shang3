@@ -107,12 +107,9 @@ int main(void)
 		lp_game.free_mode = 1;
 #endif
 		sh_rng_seed(&lp_game.rng, 0);
-		// the ranking tables from the program's defaults (0x06072928)
-		for (n = 0; n < 15; ++n) {
-			lp_game.rank[n / 5][n % 5].score = sh_rank_default[n / 5][n % 5].score;
-			lp_game.rank[n / 5][n % 5].stage = sh_rank_default[n / 5][n % 5].stage;
-			memcpy(lp_game.rank[n / 5][n % 5].name, sh_rank_default[n / 5][n % 5].name, 4);
-		}
+		// sub_0602299C: the defaults, then the cartridge's record
+		// (docs/save.md)
+		LP_GameSaveLoad();
 		for (n = 0; n < LP_SCENE_FROM; ++n)
 			(void) sh_rng_next(&lp_game.rng);
 		while (next != LP_NEXT_HALT) {

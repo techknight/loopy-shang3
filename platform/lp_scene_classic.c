@@ -2357,7 +2357,7 @@ int LP_SceneClassic(void)
 	uint8_t prev_left, prev_sel, prev_hint = 0, prev_help = 0, prev_back = 0, hint_served = 0, restarted = 0;
 	int16_t prev_cell[SH_TILES];
 
-	style = 0;
+	style = lp_game.option[LP_OPT_TILESET];    // 0x0609E5A0 = option 0x060A0D9E
 	// The free mode with 0x0609E5B8 = 0: stage (0 - 1) mod 30 = 29, the
 	// board bizhawk/board_dump.lua verified (docs/game.md); its picture is
 	// the free-mode table's entry 0x060A0E61 = 0 (ST01, verified by the
@@ -2375,7 +2375,7 @@ int LP_SceneClassic(void)
 	stage = lp_game.stage;
 	bonus_stage = (uint8_t) (sh_stage_pic[stage] < 0);
 	pic_index = bonus_stage ? SH_ST_COUNT : sh_stage_pic[stage];
-	sh_timer_init(&timer, 2);            // option 0x060A0D96's default 2: three minutes (docs/game.md)
+	sh_timer_init(&timer, lp_game.option[LP_OPT_TIME]);   // 0x060A0D96: 2 = three minutes (docs/game.md)
 	sh_score_init(&score);
 	score.value = lp_game.score;         // the carried score (sub_0603EBC4's registration)
 	sh_topscore_init(&top, (int32_t) lp_game.rank[0][0].score);   // the mode's ranking table, entry 0
@@ -2441,7 +2441,11 @@ int LP_SceneClassic(void)
 	// GameMain's registration (frame 0): the cursor slides in; the Classic
 	// task itself registers at sub_06032A40 (frame 100): the deal and the
 	// build-up (sh_classic_register below).
-	sh_classic_start(&game, sh_layout_classic[stage], &lp_game.rng, 2, !STAGE_MODE);
+	sh_classic_start(&game, sh_layout_classic[stage], &lp_game.rng,
+	                 lp_game.option[LP_OPT_SHUFFLE], !STAGE_MODE);
+	// docs/hud_boxes.md: no boxes in the free mode or with 0x060A0D98 = 0
+	if (!lp_game.option[LP_OPT_BOXES])
+		game.boxes_on = 0;
 	// The box clamp keeps the hand on the visible 256 columns rather than
 	// the original's 320 (docs/assets.md 1).
 	sh_cursor_screen(&game.cursor, CROP_X, CROP_X + LP_FB_W - 1);

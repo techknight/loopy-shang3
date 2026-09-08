@@ -11,6 +11,7 @@
 
 #include "sh.h"
 #include "rng.h"
+#include "save.h"
 #include "board.h"
 #include "classic.h"
 
@@ -678,6 +679,21 @@ static void SelfTest(void)
 	sh_rng_t r;
 
 	CHECK(sizeof(uint32_t) == 4);
+	// sub_06022CFA is CRC-16/X-25: the check value, and the record's CRC
+	// skips its own word
+	{
+		static const uint8_t check[9] = "123456789";
+		uint8_t rec[SH_SAVE_SIZE];
+		int k;
+
+		CHECK(sh_save_crc_bytes(check, 9) == 0x906E);
+		for (k = 0; k < SH_SAVE_SIZE; ++k)
+			rec[k] = (uint8_t) k;
+		CHECK(sh_save_crc(rec) == sh_save_crc_bytes(rec + 2, SH_SAVE_SIZE - 2));
+		rec[0] ^= 0xFF;
+		CHECK(sh_save_crc(rec) == sh_save_crc_bytes(rec + 2, SH_SAVE_SIZE - 2));
+		CHECK(SH_SAVE_OFF_FREE + 7 == SH_SAVE_SIZE);
+	}
 	sh_rng_seed(&r, 0);
 	CHECK(r.i == 55);
 	// Fifty-five draws bring the index back to 55.

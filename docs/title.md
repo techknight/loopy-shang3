@@ -130,6 +130,8 @@ exiting: when the fade record 0x0609ECE0 is done: sub_0602BB70 (pools E550/E544 
   horizontal). Colour offset A tints every entry, B the photograph's.
 - Power-on boots into the title (`SCENE=` unset); `SCENE=classic` and
   `SCENE=gallery` still boot straight into those.
+- The entry runs `sub_06022B00`: the backup record written when it
+  changed (docs/save.md).
 - Not ported: the backup-RAM message scene (the Loopy has one save
   device), DemoMain (the attract after 2100 idle frames: the title
   stays), SelMain (ARCADE MODE starts the stage game at LP_STAGE for

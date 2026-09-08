@@ -186,7 +186,10 @@ below.
 
 ## Compliant today
 
-Nothing yet: M0 is the bring-up ROM.
+- **The backup record** (2026-09-10, docs/save.md): SHANG_TH_01's 210
+  bytes (the CRC, the options, the ranking tables, the furthest stages,
+  the free mode's choices) byte for byte in the cartridge SRAM, loaded
+  at boot, written at the title's entry when changed, as the original.
 
 ## Debt register
 
@@ -196,9 +199,6 @@ Nothing yet: M0 is the bring-up ROM.
 - **The front end's other scenes** (M4, docs/title.md): DemoMain (the
   attract after 2100 idle frames) and ConfMain (OPTIONS) are not ported:
   the title stays on idle, OPTIONS returns to the menu.
-- **The backup RAM save** (M4, docs/save.md, docs/rank.md): the ranking
-  tables and the options live in RAM from the program's defaults; the
-  Loopy SRAM record is not written yet.
 - **The other games in the select** (M5, docs/select.md): SelMain is
   ported, but Great Wall and Beijing are denied at the first pick (SFX
   0x2E) until their modes exist; Golden Tile needs two pads.
