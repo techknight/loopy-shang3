@@ -39,7 +39,14 @@ public class SeedEntries extends GhidraScript {
 			code = currentProgram.getMemory().getBlock(toAddr(0x06010000L));
 			code.setWrite(false);
 			code.setName("code_rodata");
-			currentProgram.getMemory().getBlock(dataStart).setName("data_bss");
+			MemoryBlock data = currentProgram.getMemory().getBlock(dataStart);
+			data.setName("data_bss");
+			// Volatile: the frame loop spins on flags that interrupt
+			// handlers set (main waits on a V-blank flag). Without this
+			// the decompiler folds `x = 0; while (x == 0);` into an
+			// endless loop and prunes everything after it as unreachable
+			// -- seen on main itself.
+			data.setVolatile(true);
 		}
 		try (BufferedReader br = new BufferedReader(new FileReader(path))) {
 			String line;

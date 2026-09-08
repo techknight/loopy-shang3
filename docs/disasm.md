@@ -18,6 +18,32 @@ trace reached but no document cites is the work queue.
   non-interlaced.
 - IP header peripherals `JAMT`: pad, analog, **mouse**, multitap.
 
+## Boot (0x06010000)
+
+- `0x06010000`: the IPL's landing. `mov.l @(0x0C,pc)` fetches the initial
+  SP 0x06100000 (top of high work RAM) from `0x06010010`, then jumps to
+  the entry from `0x0601000C`: **0x06010014**.
+- `0x06010014` (`_start`): `bsr 0x0601002A` (the C runtime), clears one
+  byte flag at 0x060A24D8, `jsr main` (0x060219B4, from the pool at
+  0x06010064), then spins.
+- `0x0601002A` (C runtime): reads five linker symbols at
+  0x06053494..0x060534A4 (values 0x0605483C, 0x060A40A8, 0x060A40A8,
+  0x0607CFCC, 0x060A24DC) and (1) zeroes **.bss = 0x0607CFCC..0x060A24DC**,
+  (2) copies .data from 0x0605483C to 0x060A40A8 until the destination
+  reaches 0x060A40A8 -- an empty copy: **initialised data is used in
+  place from 0x0605483C**. So [0x06010000, 0x0605483C) is code and rodata
+  (strings from ~0x06052668, the file-name table at 0x06053DD8), and the
+  image continues past .bss to 0x060B693C with uninitialised variables
+  (the VDP2 shadow table at 0x060A27C4 is one).
+- `main` (0x060219B4): sets two flags (0x0609E598, 0x060A0EC8), calls
+  0x060A411C(0x060D0000, 0x10000), then runs the backup-RAM device
+  selection (0x06021DE4 in a loop until it returns >= 0; the "Select
+  type of Backup RAM to save game" screen BizHawk shows first), waits on
+  0x06020CD4(0x280000) (the CD block), then 0x06021CE4, 0x060240B4(0),
+  0x06021F5C, and enters the frame loop (0x06022038, 0x06029DA8,
+  0x0602907C ...). Read in full in "Main loop" once the Eve scheduler is
+  documented.
+
 ## Conventions
 
 - Addresses are the loaded virtual addresses (file offset + 0x06010000).
