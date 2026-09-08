@@ -11,6 +11,7 @@
 
 #include "sh.h"
 #include "rng.h"
+#include "board.h"
 
 static int failures;
 
@@ -94,6 +95,59 @@ static int RngCompare(const char *path)
 	return bad != 0;
 }
 
+// A synthetic layout for the board tests: a 4 x 4 block of tiles on layer
+// 0 plus one on layer 1 over its middle (16 + 1 tiles is odd, so a second
+// upper tile is added: 18 tiles). No disc content.
+static void TestLayout(uint32_t layout[SH_LAYOUT_WORDS])
+{
+	int r;
+
+	memset(layout, 0, SH_LAYOUT_WORDS * sizeof layout[0]);
+	for (r = 0; r < 4; ++r)
+		layout[0 * SH_LAYOUT_ROWS + r * 2] = 0x55000000u;     // cols 1,3,5,7 on rows 0,2,4,6
+	layout[1 * SH_LAYOUT_ROWS + 3] = 0x28000000u;              // layer 1: cols 2 and 4 on row 3
+}
+
+static void BoardTest(void)
+{
+	static sh_board_t b;
+	uint32_t layout[SH_LAYOUT_WORDS];
+	sh_rng_t r;
+	unsigned i, placed = 0;
+	uint8_t seen[SH_TILES + 1];
+
+	TestLayout(layout);
+	sh_rng_seed(&r, 0);
+	sh_board_deal(&b, layout, &r, 0);
+	CHECK(b.ntiles == 18);
+	// Every position got a face, every face is 1..144, none twice.
+	memset(seen, 0, sizeof seen);
+	for (i = 0; i < SH_GRID_CELLS; ++i)
+		if (b.facegrid[i]) {
+			CHECK(b.facegrid[i] >= 1 && b.facegrid[i] <= SH_TILES);
+			CHECK(!seen[b.facegrid[i]]);
+			seen[b.facegrid[i]] = 1;
+			++placed;
+		}
+	CHECK(placed == 18);
+	// The removal order pairs kinds, and the generation removed them
+	// from the full board in that order: playing it forward clears.
+	sh_board_place_all(&b);
+	CHECK(b.left == 18);
+	for (i = 0; i < 18; i += 2)
+		CHECK(sh_kind(b.facegrid[b.pairs[i]]) == sh_kind(b.facegrid[b.pairs[i + 1]]));
+	for (i = 0; i < 18; i += 2) {
+		sh_player_t p = { 0, 0 };
+		int c1 = b.pairs[i], c2 = b.pairs[i + 1];
+
+		CHECK(sh_board_pick(&b, &p, c1) == SH_PICK_SELECT);
+		CHECK(sh_board_pick(&b, &p, c2) == SH_PICK_MATCH);
+		sh_board_remove_dying(&b);
+	}
+	CHECK(b.left == 0);
+	CHECK(sh_board_status(&b) == 0);
+}
+
 static void SelfTest(void)
 {
 	sh_rng_t r;
@@ -109,6 +163,7 @@ static void SelfTest(void)
 			(void) sh_rng_next(&r);
 		CHECK(r.i == 55);
 	}
+	BoardTest();
 }
 
 int main(int argc, char **argv)
