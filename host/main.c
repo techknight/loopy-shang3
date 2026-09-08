@@ -12,6 +12,7 @@
 #include "sh.h"
 #include "rng.h"
 #include "board.h"
+#include "classic.h"
 
 static int failures;
 
@@ -322,6 +323,93 @@ static void DealGolden(FILE *out)
 }
 #endif
 
+// The trig the cursor's slides use. The original reads its own table
+// (0x06010CD4, extracted at build time for the ROM); the host computes
+// the same function to within the table's rounding until sh_tables.h
+// carries the real one.
+#include <math.h>
+int32_t sh_trig_sin(uint32_t a)
+{
+	return (int32_t) lround(sin((double) (a & 0xFFFFFF) * (2.0 * 3.14159265358979 / 16777216.0)) * 16384.0) * 4;
+}
+int32_t sh_trig_cos(uint32_t a)
+{
+	return sh_trig_sin(a + 0x400000);
+}
+
+// Play a whole Classic game through the mode task: build-up, then pick
+// every removal pair with the cursor teleported onto the tiles, then the
+// cleared state.
+static void ClassicTest(void)
+{
+	static sh_classic_t g;
+	uint32_t layout[SH_LAYOUT_WORDS];
+	sh_rng_t r;
+	sh_cursor_in_t in;
+	uint32_t frame = 0;
+	unsigned i, k;
+
+	TestLayout(layout);
+	sh_rng_seed(&r, 0);
+	memset(&in, 0, sizeof in);
+	in.up = in.down = in.left = in.right = in.l = in.r = -1;
+	in.pick = -1;
+	sh_classic_start(&g, layout, &r, 0, 1);
+	CHECK(g.state == SH_CL_BUILDUP);
+	// 18 tiles: 18 build-up frames (the 19th finds nothing and starts play).
+	for (i = 0; i < 18; ++i) {
+		sh_classic_frame(&g, &in, frame++);
+		CHECK(g.state == SH_CL_BUILDUP);
+	}
+	sh_classic_frame(&g, &in, frame++);
+	CHECK(g.state == SH_CL_PLAY);
+	CHECK(g.board.left == 18);
+	// The cursor slid in (22 frames) and is enabled by now.
+	for (i = 0; i < 30; ++i)
+		sh_classic_frame(&g, &in, frame++);
+	CHECK(g.cursor.state == 1);
+	CHECK(g.cursor.in.enabled == 1);
+	for (k = 0; k < 18; k += 2) {
+		int c1 = g.board.pairs[k], c2 = g.board.pairs[k + 1];
+		int l, row, col;
+
+		// Teleport the cursor a few pixels inside each tile's top-left
+		// (screen x = originX + col*8 - layer*4, y = originY + row*10 -
+		// layer*4: docs/layouts.md), let PlCur publish the position (the
+		// mode reads what the cursor wrote last frame), then press.
+		l = (c1 - SH_GRID_ORIGIN) / SH_GRID_LAYER;
+		row = ((c1 - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS;
+		col = (c1 - SH_GRID_ORIGIN) % SH_GRID_COLS;
+		sh_cursor_teleport(&g.cursor, g.board.origin_x + col * 8 - l * 4 + 4,
+		                   g.board.origin_y + row * 10 - l * 4 + 4);
+		in.pick = -1;
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = 0;
+		sh_classic_frame(&g, &in, frame++);
+		CHECK(g.board.player[0].selected != 0);
+		in.pick = -1;
+		sh_classic_frame(&g, &in, frame++);
+		l = (c2 - SH_GRID_ORIGIN) / SH_GRID_LAYER;
+		row = ((c2 - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS;
+		col = (c2 - SH_GRID_ORIGIN) % SH_GRID_COLS;
+		sh_cursor_teleport(&g.cursor, g.board.origin_x + col * 8 - l * 4 + 4,
+		                   g.board.origin_y + row * 10 - l * 4 + 4);
+		in.pick = -1;
+		sh_classic_frame(&g, &in, frame++);
+		in.pick = 0;
+		sh_classic_frame(&g, &in, frame++);
+		CHECK(g.animating == 1);
+		in.pick = -1;
+		// 12 frames of the death animation, then the removal.
+		for (i = 0; i < 13; ++i)
+			sh_classic_frame(&g, &in, frame++);
+		CHECK(g.animating == 0);
+	}
+	CHECK(g.board.left == 0);
+	CHECK(g.state == SH_CL_CLEARED);
+	CHECK(g.countdown >= 0x76 && g.countdown <= 0x78);   // 0x78, less the frames run since the clear
+}
+
 static void SelfTest(void)
 {
 	sh_rng_t r;
@@ -338,6 +426,7 @@ static void SelfTest(void)
 		CHECK(r.i == 55);
 	}
 	BoardTest();
+	ClassicTest();
 }
 
 int main(int argc, char **argv)

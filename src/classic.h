@@ -1,0 +1,72 @@
+//
+// Shanghai: Triple Threat for the Casio Loopy
+//
+// The Classic mode task (0x0603EDB0; registration sub_0603EBC4) as a
+// hardware-free state machine over the board (src/board.c) and the cursor
+// (src/cursor.c): docs/rules.md "Classic", docs/game.md "The Classic work
+// area". Single player (docs/assets.md 2). Sound and effect requests are
+// reported as events for the platform to play; nothing here draws.
+//
+
+#ifndef SH_CLASSIC_H
+#define SH_CLASSIC_H
+
+#include <stdint.h>
+#include "board.h"
+#include "cursor.h"
+
+// States (+0x52).
+enum {
+	SH_CL_BUILDUP = 0,   // one tile a frame from the face grid
+	SH_CL_PLAY = 1,
+	SH_CL_CLEARED = 2,   // 0x5A frames (0x78 in the free mode), then the stage clear
+	SH_CL_NOMOVES = 3,   // 300 frames, then the continue board
+	SH_CL_DONE = 8       // the port's end of the slice: cleared/stuck acknowledged
+};
+
+// Events a frame can raise, for the platform (sounds are the original's
+// SE ids, docs/audio_engine.md).
+enum {
+	SH_EV_NONE = 0,
+	SH_EV_SE = 1,          // arg = SE id
+	SH_EV_MESSAGE = 2,     // arg = message id (2 time up, 3 no moves, 5 cleared)
+	SH_EV_BGM = 3,         // arg = song
+	SH_EV_DELFX = 4        // arg = kind; x, y = the tile's cell position (PaiDelEffect)
+};
+typedef struct {
+	uint8_t type;
+	uint8_t arg;
+	int16_t cell;
+} sh_event_t;
+#define SH_EVENTS_MAX 8
+
+typedef struct {
+	sh_board_t board;
+	sh_cursor_t cursor;
+	uint8_t state;         // +0x52
+	int16_t countdown;     // +0x50
+	uint8_t changed;       // +0x55: re-run the no-move test
+	uint8_t animating;     // +0x9AF3: a tile is dying (blocks picks)
+	uint8_t free_mode;     // 0x0609E5B0 == 1: no timer, no score
+	uint8_t hint_pending;  // +0x53 (hints not ported yet: kept for parity)
+	uint16_t build_col, build_row, build_layer;   // +0x9AEC/+0x9AEE/+0x9AF0
+	uint32_t build_i;      // the scan position, as a cell index
+	unsigned placed;       // tiles placed so far in the build-up
+	uint8_t face_down;     // +0x58
+	int status;            // the last sub_06040786 result
+	sh_event_t events[SH_EVENTS_MAX];
+	unsigned nevents;
+} sh_classic_t;
+
+// sub_0603EBC4 + the deal: origin (0x26, 0x2D) for the stage game, (0x26,
+// 0x35) for the free mode (GameMain 0x06032C80 / 0x06032C30).
+void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
+                      sh_rng_t *rng, unsigned shuffle_option, int free_mode);
+
+// One game frame: the mode task's run (0x0603EDB0 -> sub_0603EE34 for
+// the stage game, sub_0603F470 for the free mode), then the cursor's.
+// `in` carries the pad/mouse sampling; `game_frame` is 0x0609E5C8.
+// Events raised this frame are in g->events[0..nevents).
+void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_frame);
+
+#endif

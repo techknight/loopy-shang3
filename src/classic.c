@@ -1,0 +1,176 @@
+//
+// Shanghai: Triple Threat for the Casio Loopy
+//
+// The Classic mode task, from docs/rules.md and docs/game.md. Every
+// number cites the original's routine.
+//
+
+#include <string.h>
+
+#include "classic.h"
+
+static void Event(sh_classic_t *g, int type, int arg, int cell)
+{
+	if (g->nevents < SH_EVENTS_MAX) {
+		g->events[g->nevents].type = (uint8_t) type;
+		g->events[g->nevents].arg = (uint8_t) arg;
+		g->events[g->nevents].cell = (int16_t) cell;
+		++g->nevents;
+	}
+}
+
+void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
+                      sh_rng_t *rng, unsigned shuffle_option, int free_mode)
+{
+	memset(g, 0, sizeof *g);
+	g->free_mode = (uint8_t) free_mode;
+	g->board.origin_x = 0x26;
+	g->board.origin_y = (int16_t) (free_mode ? 0x35 : 0x2D);
+	g->board.player[0].index = 0;
+	sh_board_deal(&g->board, layout, rng, shuffle_option);
+	// The deal leaves the cell grid empty; state 0 builds it up a tile a
+	// frame (sub_06040660) from the face grid.
+	memset(g->board.cell, 0, sizeof g->board.cell);
+	g->board.left = 0;
+	g->state = SH_CL_BUILDUP;
+	g->build_i = SH_GRID_ORIGIN;
+	// The cursor (sub_0604F0A8 from GameMain's registration): style 0,
+	// port 1 connected, sliding in from off-screen.
+	sh_cursor_init(&g->cursor, 0, 1);
+	sh_cursor_slide_home(&g->cursor);
+}
+
+// sub_06040660: the build-up places one face-grid tile per frame in scan
+// order (layer, row, col), sound 0x2D on every 4th.
+static void BuildUp(sh_classic_t *g)
+{
+	sh_board_t *b = &g->board;
+
+	while (g->build_i < SH_GRID_CELLS) {
+		unsigned c = g->build_i++;
+		uint8_t f = b->facegrid[c];
+
+		if (f) {
+			b->cell[c].face = f;
+			b->tile[f - 1].cell = (int16_t) c;
+			b->tile[f - 1].death = 0;
+			++b->left;
+			++g->placed;
+			if ((g->placed & 3) == 0)
+				Event(g, SH_EV_SE, 0x2D, (int) c);
+			return;
+		}
+	}
+	// Every tile placed: play.
+	g->state = SH_CL_PLAY;
+	g->changed = 1;
+}
+
+// The drawer's per-tile death count (sub_0603F962): a dying tile counts
+// 0..11, then is removed with the PaiDelEffect burst.
+static void Animate(sh_classic_t *g)
+{
+	sh_board_t *b = &g->board;
+	unsigned c;
+
+	g->animating = 0;
+	for (c = SH_GRID_ORIGIN; c < SH_GRID_CELLS; ++c) {
+		sh_cell_t *k = &b->cell[c];
+
+		if (k->face && (k->state & 0x38) == SH_ST_DYING) {
+			sh_tile_t *t = &b->tile[k->face - 1];
+
+			if (t->death < 11) {
+				t->death += 1;
+				g->animating = 1;
+			} else {
+				unsigned kind = sh_kind(k->face);
+
+				t->cell = -1;
+				t->death = -1;
+				k->face = 0;
+				k->state = 0;
+				--b->left;
+				g->changed = 1;
+				Event(g, SH_EV_DELFX, (int) kind, (int) c);
+			}
+		}
+	}
+}
+
+// sub_06040C5C -> sub_06040D5C: one player's pick handling per frame.
+static void Picks(sh_classic_t *g, const sh_cursor_in_t *in)
+{
+	sh_board_t *b = &g->board;
+	sh_player_t *p = &b->player[0];
+	sh_input_t *ci = &g->cursor.in;
+
+	// Classic clears the pick-in-progress flag on every frame but the
+	// press frame (0x06040C5C); PlCur releases its click on that.
+	ci->picking = 0;
+	if (g->animating)
+		return;
+	if (in->pick == 0) {
+		int cell = sh_board_hit(b, ci->x >> 16, ci->y >> 16);
+		sh_pick_t r = sh_board_pick(b, p, cell);
+
+		switch (r) {
+		case SH_PICK_NONE:
+			break;
+		case SH_PICK_REJECT:
+		case SH_PICK_MISMATCH:
+			ci->picking = 1;
+			Event(g, SH_EV_MESSAGE, 2, cell);
+			Event(g, SH_EV_SE, 0x2E, cell);
+			break;
+		case SH_PICK_SELECT:
+			ci->picking = 1;
+			Event(g, SH_EV_SE, 0x13, cell);
+			break;
+		case SH_PICK_MATCH:
+			ci->picking = 1;
+			Event(g, SH_EV_SE, 0x13, cell);
+			g->animating = 1;
+			break;
+		}
+	}
+}
+
+void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_frame)
+{
+	g->nevents = 0;
+	switch (g->state) {
+	case SH_CL_BUILDUP:
+		BuildUp(g);
+		break;
+	case SH_CL_PLAY:
+		Animate(g);
+		Picks(g, in);
+		// sub_06040786 when the board changed and nothing animates.
+		if (g->changed && !g->animating) {
+			g->changed = 0;
+			g->status = sh_board_status(&g->board);
+			if (g->status == 0) {
+				g->state = SH_CL_CLEARED;
+				g->countdown = (int16_t) (g->free_mode ? 0x78 : 0x5A);
+				Event(g, SH_EV_MESSAGE, 5, -1);
+				Event(g, SH_EV_BGM, 0x14, -1);
+			} else if (g->status == 1) {
+				g->state = SH_CL_NOMOVES;
+				g->countdown = 300;
+				Event(g, SH_EV_MESSAGE, 3, -1);
+				Event(g, SH_EV_BGM, 0x17, -1);
+			}
+		}
+		break;
+	case SH_CL_CLEARED:
+	case SH_CL_NOMOVES:
+		if (--g->countdown <= 0)
+			g->state = SH_CL_DONE;
+		break;
+	default:
+		break;
+	}
+	// PlCur runs in the Player scope, after the mode (docs/cursor.md).
+	sh_cursor_frame(&g->cursor, in, game_frame);
+}

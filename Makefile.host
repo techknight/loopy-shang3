@@ -41,7 +41,7 @@ GEN_HEADERS =
 all: $(BIN)
 
 $(BIN): $(GEN_HEADERS) $(SRCS)
-	$(CC) $(CFLAGS) $(SRCS) $(LDFLAGS) -o $@
+	$(CC) $(CFLAGS) $(SRCS) $(LDFLAGS) -lm -o $@
 
 check: $(BIN)
 	$(BIN) selftest
