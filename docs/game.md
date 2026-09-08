@@ -299,9 +299,15 @@ flag `sub_06032DA0` gives a left/right stage select.
   it formats it as three digits (`sub_06028886(3, n, buf)`) and writes
   them as NBG2 cell text at column 0x12, row 2 (row 3 in Qingdao) through
   `sub_06028978(0x12, row, buf, 0, base 0x02320000)` -- so the free mode's
-  "tiles left" is frame-layer text, not a sprite. The frame itself
-  (`sub_0603948A`): a border of GKEEP pattern-name cells around the board
-  at NBG2 PN 0x25E1840C (free mode 0x25E1850C), 33 columns by 21 rows.
+  "tiles left" is frame-layer text, not a sprite. Classic writes nothing
+  else into NBG2 (verified: `bizhawk/nbg2_dump.lua`'s pattern-name dump
+  of the free mode holds exactly the three digit cells at row 2, columns
+  0x12..0x14, words 0x2000004E/0x20000054/0x20000054). The cell frame
+  builder `sub_0603948A(p)` -- definitions 2..9 (p = 0, player 1) or
+  10..17 (p = 1) as corner/edge cells around a 33 x 21 cell rectangle at
+  NBG2 PN 0x25E1840C (free mode 0x25E1850C), -1 clears with definition 0
+  -- belongs to BeijingFrame (`sub_060393EC`, mode 2) and the Greatwall
+  and Qingdao tasks, not to Classic.
 
 ## Open
 

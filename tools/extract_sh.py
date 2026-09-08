@@ -473,7 +473,14 @@ def main(argv):
           'static const lp_lz_t sh_game_banner_lz[SH_ST_COUNT] = {']
     for i in range(1, ST_COUNT + 1):
         g.append(f'\t{lz(f"sh_blob_banner{i:02d}")},')
+    stage_pic = [int(e['name'][5:7]) - 1 if e['name'].startswith('CG_ST') else -1
+                 for e in store.stage_table()]
     g += ['};', '',
+          '// The stage table 0x06066C6C, entry per stage 0..29: the picture index',
+          '// (sh_st_lz / sh_game_pal[style][.] / sh_game_banner_lz), -1 for a bonus',
+          '// stage (CG_BNS). The free mode plays stage (0x0609E5B8 - 1) mod 30.',
+          f'#define SH_STAGES {len(stage_pic)}',
+          c_array('int8_t', 'sh_stage_pic', f'[{len(stage_pic)}]', stage_pic, str, 30), '',
           '// The merged palette per tile style and stage picture, Loopy RGB555: the',
           '// fixed and tile regions are the same for every stage of a style, only',
           '// [SH_PAL_PHOTO_BASE, 256) differs, so the sprite and tile blobs are shared.',

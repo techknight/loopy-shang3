@@ -306,3 +306,64 @@ int sh_board_status(sh_board_t *b)
 			return -1;
 	return 1;
 }
+
+// sub_0603FF8C: the visibility bits of every tile from its neighbours,
+// into tile[].vis. Offsets are the original's byte offsets from the
+// cell (4 bytes a cell, 0x88 a row, 0x908 a layer), read as (layer,
+// row, col) deltas: the sixteen cells of the layer above that can cover
+// a quarter of this tile, and the same-layer neighbours two columns
+// right and two rows down that cover its 3D edges. The result: 0x10 the
+// face shows, 0x08/0x04 the right edge's halves, 0x02/0x01 the bottom
+// edge's, exactly as the drawer's edge tables are indexed.
+static int Occ(const sh_board_t *b, unsigned c, int dl, int dr, int dc)
+{
+	return b->cell[c + dl * SH_GRID_LAYER + dr * SH_GRID_COLS + dc].face != 0;
+}
+
+void sh_board_visibility(sh_board_t *b)
+{
+	int layer, row, col;
+
+	for (layer = 0; layer < SH_LAYERS; ++layer)
+		for (row = 0; row < SH_LAYOUT_ROWS; ++row)
+			for (col = 0; col < SH_LAYOUT_COLS; ++col) {
+				unsigned c = SH_CELL(layer, row, col);
+				unsigned m = 0;
+				int right_up = 0, bottom_left = 0;
+				uint8_t v = 0;
+
+				if (!b->cell[c].face)
+					continue;
+				if (layer < SH_LAYERS - 1) {
+					if (Occ(b, c, 1, -1, -1)) m |= 0xCC00;
+					if (Occ(b, c, 1, -1, 0)) m |= 0x6600;
+					if (Occ(b, c, 1, -1, 1)) { m |= 0x3300; right_up = 1; }
+					if (Occ(b, c, 1, 0, -1)) m |= 0xCC0;
+					if (Occ(b, c, 1, 0, 0)) m |= 0x660;
+					if (Occ(b, c, 1, 0, 1)) { m |= 0x330; right_up = 1; }
+					if (Occ(b, c, 1, 0, 2)) { m |= 0x110; right_up = 1; }
+					if (Occ(b, c, 1, -1, 2)) right_up = 1;
+					if (Occ(b, c, 1, 1, -1)) { m |= 0xCC; bottom_left = 1; }
+					if (Occ(b, c, 1, 1, 0)) { m |= 0x66; bottom_left = 1; }
+					if (Occ(b, c, 1, 1, 1)) m |= 0x33;
+					if (Occ(b, c, 1, 1, 2)) m |= 0x11;
+					if (Occ(b, c, 1, 2, 1)) { m |= 6; bottom_left = 1; }
+					if (Occ(b, c, 1, 2, 0)) bottom_left = 1;
+					if (Occ(b, c, 1, 2, 2)) m |= 3;
+					if (Occ(b, c, 1, 2, 3)) m |= 1;
+				}
+				if (Occ(b, c, 0, -1, 2)) right_up = 1;
+				if (Occ(b, c, 0, 0, 2)) { m |= 0x111; right_up = 1; }
+				if (Occ(b, c, 0, 1, 2)) m |= 0x11;
+				if (Occ(b, c, 0, 2, -1)) bottom_left = 1;
+				if (Occ(b, c, 0, 2, 0)) { m |= 7; bottom_left = 1; }
+				if (Occ(b, c, 0, 2, 1)) m |= 3;
+				if (Occ(b, c, 0, 2, 2)) m |= 1;
+				if ((m & 0x660) != 0x660) v |= 0x10;
+				if (!right_up) v |= 4;
+				if ((m & 0x11) != 0x11) v |= 8;
+				if (!bottom_left) v |= 1;
+				if ((m & 3) != 3) v |= 2;
+				b->tile[b->cell[c].face - 1].vis = v;
+			}
+}

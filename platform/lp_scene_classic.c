@@ -1,11 +1,25 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// SCENE=classic: the Classic free-mode board on the Loopy, driven by the
-// core (src/classic.c) at one game frame per V-blank. Until the sprite
-// store lands, tiles are drawn as coloured boxes (a kind per hue) with a
-// darker right/bottom edge, and the cursor as a frame -- enough to run
-// the deal, the cursor, the hit test, picks and removals on the machine.
+// SCENE=classic: the Classic free-mode board on the Loopy with the
+// original's art (src/sh_gen/sh_game.h), driven by the core
+// (src/classic.c) at one game frame per V-blank.
+//
+// Composition (the original's layers, docs/gfx_engine.md section 4):
+//   RBG0  the stage photograph          -> the board image's base
+//   NBG2  the "tiles left" text         -> drawn into the board image
+//         (Classic draws no frame there: sub_0603948A is BeijingFrame's)
+//   VDP1  the tiles                     -> drawn into the board image
+//                                          back to front; a change redraws
+//                                          only the rectangle it touches
+//   NBG0  the cursor frame              -> drawn over it every frame
+// The board image is the framebuffer's restore image (LP_FbBackdrop), so
+// a frame costs the cursor's rectangle and whatever the board changed.
+//
+// Draw points: a tile's is its cell position (sub_0603FED0: originX +
+// col*8 - layer*4, originY + row*10 - layer*4) and the face definition's
+// hot spot is (-8, -12); the cursor frame's is (-2, -2) from the cursor
+// position, which is also the hit point.
 //
 
 #ifdef LP_SCENE_classic
@@ -18,102 +32,310 @@
 #include "lp_clock.h"
 #include "lp_input.h"
 #include "lp_video.h"
+#include "lp_lz.h"
 #include "lp_pad.h"
 
 #include "classic.h"
 #include "sh_layouts.h"
+#include "sh_assets.h"
+#include "sh_game.h"
 
 static sh_classic_t game;
 
-// The Loopy palette for the placeholder: 36 kinds -> 36 hues from index 32.
-#define PAL_KIND 32
-#define PAL_EDGE 80
-#define PAL_SEL 81
-#define PAL_CURSOR 82
-#define PAL_BOARD 83
+// Unpacked art.
+static uint8_t pic[SH_ST_W * SH_ST_H];             // the photograph, 320x240
+static uint8_t tiles[65536];                       // the tile style's sheet
+static uint8_t cursor_cells[58752];                // the cursor frames
+static uint8_t frame_cells[25984];                 // the NBG2 8x8 cells
+// The composed board: photo + text + tiles, the framebuffer's restore image.
+static uint8_t board_img[LP_FB_W * LP_FB_H];
 
-static void Palette(void)
+static int style;      // the tile style 0x0609E5A0
+static int stage;      // the stage 0x0609E5B8 - 1 mod 30
+static int pic_index;  // its picture
+
+// HFIT=crop (docs/assets.md 1): the 320-wide screen shown from x = 34.
+// The board's faces span 264 px on 32-column layouts (cells at
+// originX + col*8, faces 8 left of that), so those lose 4 px a side.
+#define CROP_X 34
+
+// The clip rectangle every board-image draw honours: the whole screen for
+// a full composition, the changed rectangle for an update.
+static int clip_x0, clip_y0, clip_x1, clip_y1;
+
+static void ClipAll(void)
 {
-	unsigned k;
+	clip_x0 = 0;
+	clip_y0 = 0;
+	clip_x1 = LP_FB_W;
+	clip_y1 = LP_FB_H;
+}
 
-	for (k = 0; k < SH_KINDS; ++k) {
-		unsigned r = 8 + (k * 7) % 24, g = 8 + (k * 11) % 24, b = 8 + (k * 5) % 24;
+static void ClipRect(int x, int y, int w, int h)
+{
+	clip_x0 = x < 0 ? 0 : x;
+	clip_y0 = y < 0 ? 0 : y;
+	clip_x1 = x + w > LP_FB_W ? LP_FB_W : x + w;
+	clip_y1 = y + h > LP_FB_H ? LP_FB_H : y + h;
+}
 
-		LP_PalSet(PAL_KIND + k, RGB555(r, g, b));
+// --- blitters -----------------------------------------------------------------
+
+// An 8bpp sprite with index 0 transparent into the board image, clipped.
+LP_RAMLEAF
+static void Blit(const uint8_t *src, int w, int h, int x, int y)
+{
+	int x0 = x < clip_x0 ? clip_x0 - x : 0, y0 = y < clip_y0 ? clip_y0 - y : 0;
+	int x1 = x + w > clip_x1 ? clip_x1 - x : w;
+	int y1 = y + h > clip_y1 ? clip_y1 - y : h;
+	int r, c;
+
+	for (r = y0; r < y1; ++r) {
+		const uint8_t *s = src + r * w + x0;
+		uint8_t *d = board_img + (y + r) * LP_FB_W + x + x0;
+
+		for (c = x0; c < x1; ++c, ++s, ++d)
+			if (*s)
+				*d = *s;
 	}
-	LP_PalSet(PAL_EDGE, RGB555(4, 3, 2));
-	LP_PalSet(PAL_SEL, RGB555(31, 31, 8));
-	LP_PalSet(PAL_CURSOR, RGB555(31, 31, 31));
-	LP_PalSet(PAL_BOARD, RGB555(2, 6, 4));
 }
 
-static void Box(int x, int y, int w, int h, uint8_t c)
+static void BlitDef(const uint8_t *blob, const sh_def_t *d, int x, int y)
 {
-	uint8_t *fb = LP_Fb();
-	int r;
-
-	if (x < 0) { w += x; x = 0; }
-	if (y < 0) { h += y; y = 0; }
-	if (x + w > LP_FB_W) w = LP_FB_W - x;
-	if (y + h > LP_FB_H) h = LP_FB_H - y;
-	if (w <= 0 || h <= 0)
-		return;
-	for (r = 0; r < h; ++r)
-		memset(fb + (y + r) * LP_FB_W + x, c, (size_t) w);
-	LP_FbTouch(x, y, w, h);
+	Blit(blob + d->off, d->w, d->h, x + d->hx, y + d->hy);
 }
 
-// HFIT=crop: the original's 320-wide screen shown 32 px in on the Loopy's
-// 256 (docs/assets.md 1); the board origin 0x26 becomes 6.
-#define CROP_X 32
+// --- the backdrop: photograph and text ---------------------------------------
 
-static void DrawBoard(void)
+// The photograph, cropped, within the clip.
+static void Photo(void)
+{
+	int y;
+
+	for (y = clip_y0; y < clip_y1; ++y)
+		memcpy(board_img + y * LP_FB_W + clip_x0, pic + y * SH_ST_W + CROP_X + clip_x0,
+		       (size_t) (clip_x1 - clip_x0));
+}
+
+// One NBG2 cell (8x8, 64 bytes) at pattern-name coordinates. The writers
+// store the GKEEP word + 2 (the cells sit from character number 2, in
+// 32-byte units, so an 8bpp cell is two): cell = word / 2. NBG2's rows
+// are 64 cells; the port shows the screen from x = CROP_X.
+static void Cell(unsigned pn_word, int cx, int cy)
+{
+	unsigned cell = (pn_word & 0x7FFF) / 2;
+
+	if (cell < SH_GAME_CELLS)
+		Blit(frame_cells + cell * 64, 8, 8, cx * 8 - CROP_X, cy * 8);
+}
+
+// The NBG2 text writer sub_06028978(col, row, str, font, base): glyph c
+// is the GKEEP word at definition (18 + font).off + (c - 0x10) * 4.
+static void Text(int font, int cx, int cy, const char *s)
+{
+	const sh_def_t *d = &sh_game_cell_def[18 + font];
+
+	for (; *s; ++s, ++cx) {
+		unsigned c = (unsigned) (unsigned char) *s;
+
+		if (c >= 0x10)
+			Cell(sh_game_gkeep[d->off / 4 + (c - 0x10)], cx, cy);
+	}
+}
+
+// LeftPai (0x06035948): the count as three digits (sub_06028886(3, n))
+// at column 0x12, row 2, font 0.
+#define LEFT_COL 0x12
+#define LEFT_ROW 2
+static void TilesLeft(void)
+{
+	char buf[4];
+	unsigned n = game.board.left;
+
+	buf[0] = (char) ('0' + n / 100);
+	buf[1] = (char) ('0' + (n / 10) % 10);
+	buf[2] = (char) ('0' + n % 10);
+	buf[3] = 0;
+	Text(0, LEFT_COL, LEFT_ROW, buf);
+}
+
+// --- the tiles (sub_0603F962's output per tile, docs/rules.md) -----------------
+
+static void CellPos(unsigned c, int *x, int *y)
 {
 	const sh_board_t *b = &game.board;
+	int layer = (int) ((c - SH_GRID_ORIGIN) / SH_GRID_LAYER);
+	int row = (int) (((c - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS);
+	int col = (int) ((c - SH_GRID_ORIGIN) % SH_GRID_COLS);
+
+	*x = b->origin_x + col * 8 - layer * 4 - CROP_X;
+	*y = b->origin_y + row * 10 - layer * 4;
+}
+
+static void Tile(unsigned c)
+{
+	const sh_board_t *b = &game.board;
+	const sh_cell_t *k = &b->cell[c];
+	const sh_tile_t *t = &b->tile[k->face - 1];
+	unsigned vis = t->vis;
+	int cell = game.face_down ? sh_tile_face[style][147].cell : sh_tile_face[style][k->face].cell;
+	int x, y, e;
+
+	CellPos(c, &x, &y);
+	if (vis & 0x10)
+		BlitDef(tiles, &sh_tile_def_a[cell], x, y);
+	e = sh_tile_edge[style][game.face_down][0][(vis & 0xC) >> 2];
+	if ((vis & 0xC) && e)
+		BlitDef(tiles, &sh_tile_def_a[e], x, y);
+	e = sh_tile_edge[style][game.face_down][1][vis & 3];
+	if ((vis & 3) && e)
+		BlitDef(tiles, &sh_tile_def_a[e], x, y);
+	// The shadow pieces (sh_game_edge, CG_GAME ids drawn with a colour
+	// override) and the selection's gouraud tint are not composed yet:
+	// docs/assets.md debt. A selected tile gets a light outline meanwhile.
+	if (k->state & SH_ST_SEL) {
+		const sh_def_t *d = &sh_tile_def_a[cell];
+		int bx = x + d->hx, by = y + d->hy, i;
+
+		for (i = 0; i < d->w; ++i) {
+			int px = bx + i;
+
+			if (px < clip_x0 || px >= clip_x1)
+				continue;
+			if (by >= clip_y0 && by < clip_y1)
+				board_img[by * LP_FB_W + px] = 1;
+			if (by + d->h - 1 >= clip_y0 && by + d->h - 1 < clip_y1)
+				board_img[(by + d->h - 1) * LP_FB_W + px] = 1;
+		}
+		for (i = 0; i < d->h; ++i) {
+			int py = by + i;
+
+			if (py < clip_y0 || py >= clip_y1)
+				continue;
+			if (bx >= clip_x0 && bx < clip_x1)
+				board_img[py * LP_FB_W + bx] = 1;
+			if (bx + d->w - 1 >= clip_x0 && bx + d->w - 1 < clip_x1)
+				board_img[py * LP_FB_W + bx + d->w - 1] = 1;
+		}
+	}
+}
+
+// Back to front: layers 0..4, rows top to bottom, columns left to right,
+// so a tile's right and bottom edges are covered by the tiles beside and
+// below it and a higher layer covers a lower.
+static void Board(void)
+{
 	int layer, row, col;
 
+	sh_board_visibility(&game.board);
 	for (layer = 0; layer < SH_LAYERS; ++layer)
 		for (row = 0; row < SH_LAYOUT_ROWS; ++row)
 			for (col = 0; col < SH_LAYOUT_COLS; ++col) {
 				unsigned c = SH_CELL(layer, row, col);
-				const sh_cell_t *k = &b->cell[c];
-				int x, y;
 
-				if (!k->face)
-					continue;
-				x = b->origin_x + col * 8 - layer * 4 - CROP_X;
-				y = b->origin_y + row * 10 - layer * 4;
-				Box(x + 16, y + 2, 2, 20, PAL_EDGE);
-				Box(x + 2, y + 20, 16, 2, PAL_EDGE);
-				Box(x, y, 16, 20, (uint8_t) (PAL_KIND + sh_kind(k->face)));
-				if (k->state & SH_ST_SEL) {
-					Box(x, y, 16, 1, PAL_SEL);
-					Box(x, y + 19, 16, 1, PAL_SEL);
-					Box(x, y, 1, 20, PAL_SEL);
-					Box(x + 15, y, 1, 20, PAL_SEL);
-				}
+				if (game.board.cell[c].face)
+					Tile(c);
 			}
 }
 
-static void DrawCursor(void)
+// Everything within the clip, in layer order.
+static void ComposeClip(void)
 {
-	int x = sh_cursor_px(&game.cursor) - CROP_X;
-	int y = sh_cursor_py(&game.cursor);
-
-	// The hit point is 0x18/0x1C from the position (docs/game.md): mark
-	// the position with a 3x3 dot and the hit point with a small cross.
-	Box(x - 1, y - 1, 3, 3, PAL_CURSOR);
-	Box(x + 0x18 - 3, y + 0x1C, 7, 1, PAL_CURSOR);
-	Box(x + 0x18, y + 0x1C - 3, 1, 7, PAL_CURSOR);
+	Photo();
+	TilesLeft();
+	Board();
 }
+
+static void ComposeAll(void)
+{
+	ClipAll();
+	ComposeClip();
+	LP_FbBackdrop(board_img);
+}
+
+// Recompose a rectangle of the board image and have the framebuffer
+// restore it on the next clear.
+static void ComposeRect(int x, int y, int w, int h)
+{
+	ClipRect(x, y, w, h);
+	if (clip_x1 <= clip_x0 || clip_y1 <= clip_y0)
+		return;
+	ComposeClip();
+	LP_FbBackdrop(board_img);
+	LP_FbTouch(clip_x0, clip_y0, clip_x1 - clip_x0, clip_y1 - clip_y0);
+}
+
+// The rectangle a tile at cell c can affect: its face (16x20 at (-8,-12)),
+// its edges (4 px right and below), and the edges of its neighbours that
+// it covers or uncovers (within its own area). 8 px of margin all round.
+static void ComposeTile(unsigned c)
+{
+	int px, py;
+
+	CellPos(c, &px, &py);
+	ComposeRect(px - 8 - 8, py - 12 - 8, 16 + 4 + 16, 20 + 4 + 16);
+}
+
+// --- the cursor (PlCur's NBG0 frame) -----------------------------------------------
+
+static void Cursor(void)
+{
+	unsigned strip = game.cursor.style;
+	unsigned first = sh_game_bg_strip[strip][0];
+	unsigned last = sh_game_bg_strip[strip][1];
+	unsigned f = first + game.cursor.frame;
+	const sh_def_t *d;
+	int x = sh_cursor_px(&game.cursor) - CROP_X, y = sh_cursor_py(&game.cursor);
+	int sx, sy;
+
+	if (f > last)
+		f = last;
+	d = &sh_game_bg_def[f];
+	sx = x + d->hx;
+	sy = y + d->hy;
+	{
+		// Into the framebuffer, clipped to the screen.
+		int x0 = sx < 0 ? -sx : 0, y0 = sy < 0 ? -sy : 0;
+		int x1 = sx + d->w > LP_FB_W ? LP_FB_W - sx : d->w;
+		int y1 = sy + d->h > LP_FB_H ? LP_FB_H - sy : d->h;
+		int r, cc;
+		uint8_t *fb = LP_Fb();
+
+		for (r = y0; r < y1; ++r) {
+			const uint8_t *s = cursor_cells + d->off + r * d->w + x0;
+			uint8_t *dst = fb + (sy + r) * LP_FB_W + sx + x0;
+
+			for (cc = x0; cc < x1; ++cc, ++s, ++dst)
+				if (*s)
+					*dst = *s;
+		}
+	}
+	LP_FbTouch(sx, sy, d->w, d->h);
+}
+
+// --- the scene ---------------------------------------------------------------------
 
 void LP_SceneClassic(void)
 {
 	sh_rng_t rng;
 	sh_cursor_in_t in;
 	uint32_t frame = 0;
+	unsigned i;
+	uint8_t prev_left, prev_sel;
+	int16_t prev_cell[SH_TILES];
 
-	Palette();
+	style = 0;
+	// The free mode with 0x0609E5B8 = 0: stage (0 - 1) mod 30 = 29, the
+	// board bizhawk/board_dump.lua verified (docs/game.md).
+	stage = 29;
+	pic_index = sh_stage_pic[stage] < 0 ? 0 : sh_stage_pic[stage];
+	for (i = 0; i < 256; ++i)
+		LP_PalSet(i, sh_game_pal[style][pic_index][i]);
+	LP_LzUnpack(pic, &sh_st_lz[pic_index]);
+	LP_LzUnpack(tiles, &sh_tile_lz[style]);
+	LP_LzUnpack(cursor_cells, &sh_game_bg_lz);
+	LP_LzUnpack(frame_cells, &sh_game_cells_lz);
+
 	LP_PadHoldInit();
 	// Seed 0 as main does, advanced LP_SCENE_FROM draws (376 reproduces
 	// the board verified under BizHawk, docs/game.md).
@@ -124,18 +346,53 @@ void LP_SceneClassic(void)
 		for (n = 0; n < LP_SCENE_FROM; ++n)
 			(void) sh_rng_next(&rng);
 	}
-	sh_classic_start(&game, sh_layout_classic[29], &rng, 2, 1);
+	sh_classic_start(&game, sh_layout_classic[stage], &rng, 2, 1);
+	ComposeAll();
+	prev_left = game.board.left;
+	prev_sel = game.board.player[0].selected;
+	for (i = 0; i < SH_TILES; ++i)
+		prev_cell[i] = game.board.tile[i].cell;
 
 	for (;;) {
+		uint8_t sel;
+
 		LP_PadHoldFrame();
 		LP_PadCursorIn(&in);
 		game.cursor.in.device = (uint8_t) (LP_PadMouse() ? 1 : 0);
 		sh_classic_frame(&game, &in, frame++);
 
+		// What changed on the board this frame, and the rectangles it
+		// touches: a tile placed (the build-up) or removed (a match's
+		// 12-frame death ended) is a tile whose cell changed; a selection
+		// made or cleared is that tile. A dying tile is drawn unchanged
+		// (docs/rules.md), so nothing happens until its removal.
+		for (i = 0; i < SH_TILES; ++i) {
+			int16_t c = game.board.tile[i].cell;
+
+			if (c != prev_cell[i]) {
+				if (prev_cell[i] >= 0)
+					ComposeTile((unsigned) prev_cell[i]);
+				if (c >= 0)
+					ComposeTile((unsigned) c);
+				prev_cell[i] = c;
+			}
+		}
+		sel = game.board.player[0].selected;
+		if (sel != prev_sel) {
+			if (prev_sel && game.board.tile[prev_sel - 1].cell >= 0)
+				ComposeTile((unsigned) game.board.tile[prev_sel - 1].cell);
+			if (sel && game.board.tile[sel - 1].cell >= 0)
+				ComposeTile((unsigned) game.board.tile[sel - 1].cell);
+			prev_sel = sel;
+		}
+		if (game.board.left != prev_left) {
+			// The count text: three cells at (LEFT_COL, LEFT_ROW).
+			ComposeRect(LEFT_COL * 8 - CROP_X, LEFT_ROW * 8, 24, 8);
+			prev_left = game.board.left;
+		}
+
 		LP_FbClear();
-		Box(0, 0, LP_FB_W, LP_FB_H, PAL_BOARD);
-		DrawBoard();
-		DrawCursor();
+		Cursor();
 		LP_VideoPresent();
 	}
 }

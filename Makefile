@@ -160,7 +160,7 @@ LIBS = -lc
 # anything reads it (set SHANGHAI_SATURN_DIR to the directory holding the
 # bin/cue; default ../saturn). The headers depend on the flag sentinel, so
 # a switch that changes extraction regenerates them.
-GEN_HEADERS = src/sh_gen/sh_assets.h src/sh_gen/sh_tables.h
+GEN_HEADERS = src/sh_gen/sh_assets.h
 GEN_ASM     = src/sh_gen/sh_assets.s
 
 .PHONY: all clean rom dump gen
@@ -177,7 +177,7 @@ src/sh_gen/sh_tables.h: tools/sh_tables.py tools/saturn_disc.py tools/disc_manif
 
 rom: $(ROM) $(ROMSWP)
 
-$(OBJS): $(GEN_HEADERS)
+$(OBJS): $(GEN_HEADERS) src/sh_gen/sh_tables.h
 
 $(ELF): $(OBJS)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
