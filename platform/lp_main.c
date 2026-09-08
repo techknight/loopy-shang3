@@ -121,8 +121,7 @@ int main(void)
 			case LP_NEXT_RANK: next = LP_SceneRank(); break;
 			case LP_NEXT_END: next = LP_SceneEnd(); break;
 			case LP_NEXT_SELECT: next = LP_SceneSelect(); break;
-			// ConfMain is not ported yet: OPTIONS returns to the menu
-			case LP_NEXT_CONFIG: lp_game.title_from = 3; next = LP_NEXT_TITLE; break;
+			case LP_NEXT_CONFIG: next = LP_SceneConfig(); break;
 #ifdef LP_SCENE_gallery
 			case LP_NEXT_GALLERY: next = LP_SceneGallery(); break;
 #endif

@@ -20,6 +20,9 @@
 #include "lp_platform.h"
 #include "lp_input.h"
 #include "lp_pad.h"
+#include "lp_game.h"
+#include "sh_assets.h"
+#include "sh_conf.h"
 
 #ifndef LP_MOUSE_GAIN
 #define LP_MOUSE_GAIN 1
@@ -55,6 +58,7 @@ static uint16_t RawFromLoopy(uint16_t pad, uint16_t mouse)
 	if (pad & GAMEPAD_BTN_C)     down |= 1u << 9;
 	if (pad & GAMEPAD_BTN_B)     down |= 1u << 8;
 	if (pad & GAMEPAD_BTN_RTRIG) down |= 1u << 7;
+	if (pad & GAMEPAD_BTN_D)     down |= 1u << 6;   // the Saturn's X: the options screen's reset gesture
 	if (pad & GAMEPAD_BTN_LTRIG) down |= 1u << 3;
 	// The Saturn mouse's buttons map to A (left), C (right), B (middle),
 	// Start (docs/input.md); the XN-110 has left and right.
@@ -113,7 +117,12 @@ int LP_PadMouse(void)
 
 void LP_PadCursorIn(sh_cursor_in_t *in)
 {
-	int16_t a = hold[LP_HOLD_A], c = hold[LP_HOLD_C];
+	// The key configuration 0x060A0DA0 (the options screen, docs/config.md)
+	// picks the counters the pick and cancel tests read (0x06065E4C:
+	// {pick1, pick2, alt1, alt2}; configuration 0 = A / C and B).
+	const uint8_t *fn = sh_conf_keyfn[lp_game.option[LP_OPT_KEYS_P1] < 6 ? lp_game.option[LP_OPT_KEYS_P1] : 0];
+	int16_t a = hold[fn[0]], c = hold[fn[1]];
+	int16_t b1 = hold[fn[2]], b2 = hold[fn[3]];
 
 	in->up = hold[LP_HOLD_UP];
 	in->down = hold[LP_HOLD_DOWN];
@@ -123,8 +132,9 @@ void LP_PadCursorIn(sh_cursor_in_t *in)
 	in->r = hold[LP_HOLD_R];
 	in->mouse_dx = (int16_t) mouse_dx;
 	in->mouse_dy = (int16_t) mouse_dy;
-	// sub_06023BE6(player, 0): the larger of the two pick counters.
+	// sub_06023BE6(player, 0): the larger of the two pick counters;
+	// sub_06023F22 the same over the alternates.
 	in->pick = a > c ? a : c;
 	in->start = hold[LP_HOLD_START];
-	in->cancel = hold[LP_HOLD_B];
+	in->cancel = b1 > b2 ? b1 : b2;
 }

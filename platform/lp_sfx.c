@@ -16,6 +16,7 @@
 #endif
 
 #include "sh_game.h"
+#include "lp_game.h"
 
 #ifndef SH_SFX_BEEP
 #define SH_SFX_BEEP 0xFF
@@ -37,7 +38,8 @@ void LP_SfxInit(void)
 void LP_SfxPlaySe(unsigned id)
 {
 #ifdef SH_HAVE_AUDIO
-	if (!LP_SoundUp() || id >= 84)
+	// PlaySe: nothing unless the SE option 0x060A0D9A is on
+	if (!LP_SoundUp() || id >= 84 || !lp_game.option[LP_OPT_SE])
 		return;
 	if (sh_sfx_index[id] != 0xFF)
 		(void) LPS_SfxPlay(sh_sfx_index[id]);
@@ -51,8 +53,11 @@ void LP_SfxPlayBgm(unsigned song)
 #ifdef SH_HAVE_AUDIO
 	if (!LP_SoundUp())
 		return;
-	// PlayBgm: StopSeq, then StartSeq -- a song that is already playing
-	// restarts, as the original's does.
+	// PlayBgm: nothing unless the BGM option 0x060A0D99 is on; StopSeq,
+	// then StartSeq -- a song that is already playing restarts, as the
+	// original's does.
+	if (!lp_game.option[LP_OPT_BGM])
+		return;
 	LPS_MusicStop();
 	if (song < 29) {
 		LPS_MusicPlay(&sh_song[song]);

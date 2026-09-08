@@ -43,8 +43,9 @@ The five areas zeroed; `sub_0602E794` copies the default tables
 into 0x060A0DA4; `sub_0602D45C` sets the options: shuffle 2, time 2,
 animations 1, boxes 1, BGM 1, SE 1, stereo = 0x060A0ECC (bit 9 of the
 BIOS's system word, read by `sub_06023028`: the Saturn's own stereo
-setting; the port takes 1), the rest 0, and `sub_06021286(stereo)`
-tells the sound driver. The CRC of the packed defaults goes to
+setting, 0 under BizHawk and shown as STEREO by the options screen; the
+port takes 0), the rest 0, and `sub_06021286(stereo)` tells the sound
+driver. The CRC of the packed defaults goes to
 0x060A24B0.
 
 ## 2. Loading `sub_0602299C` (the boot, after the device selection)

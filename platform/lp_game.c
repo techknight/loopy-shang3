@@ -71,7 +71,7 @@ static void Unpack(const uint8_t *rec)
 
 // sub_0602292C: the areas zeroed, the ranking tables from 0x06072928
 // (sub_0602E794), the options from sub_0602D45C, the CRC of that.
-static void Defaults(void)
+void LP_GameDefaults(void)
 {
 	uint8_t rec[SH_SAVE_SIZE];
 	int n;
@@ -94,9 +94,9 @@ static void Defaults(void)
 	lp_game.option[LP_OPT_BOXES] = 1;
 	lp_game.option[LP_OPT_BGM] = 1;
 	lp_game.option[LP_OPT_SE] = 1;
-	// the BIOS's stereo setting (0x060A0ECC, bit 9 of the system word):
-	// stereo, the Saturn's own default
-	lp_game.option[LP_OPT_STEREO] = 1;
+	// the BIOS's stereo setting (0x060A0ECC, bit 9 of the system word): 0
+	// on the probed machine, shown as STEREO by the options screen
+	lp_game.option[LP_OPT_STEREO] = 0;
 	Pack(rec);
 	lp_game.save_crc = sh_save_crc(rec);
 }
@@ -105,7 +105,7 @@ void LP_GameSaveLoad(void)
 {
 	uint8_t rec[SH_SAVE_SIZE];
 
-	Defaults();
+	LP_GameDefaults();
 	if (LP_SaveRead(LP_SAVE_OFF_RECORD, rec, SH_SAVE_SIZE)) {
 		// the record read back: taken when its CRC word matches
 		if (sh_save_crc(rec) == (uint16_t) ((rec[0] << 8) | rec[1]))

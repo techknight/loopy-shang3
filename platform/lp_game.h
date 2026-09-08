@@ -54,7 +54,12 @@ typedef struct {
 	uint8_t free_stage[4]; // 0x060A0E62[mode]: the free mode's chosen stage (saved)
 	uint8_t free_sel;      // 0x060A0E66: the free mode's mode (saved)
 	uint16_t save_crc;     // 0x060A24B0: the CRC of the record last loaded or stored
+	uint8_t conf_item;     // 0x060A0ED8: the options screen's item, kept across visits
 } lp_game_t;
+
+// sub_0602292C: every saved area back to the defaults (the options
+// screen's reset gesture; the boot before the record is read).
+void LP_GameDefaults(void);
 
 // sub_0602299C at boot: the saved areas zeroed, the ranking and option
 // defaults, then the SRAM record if it carries a good CRC; a cartridge
@@ -81,7 +86,7 @@ enum {
 	LP_NEXT_GALLERY,
 	LP_NEXT_TITLE,         // TitleMain (sub_0602B22C)
 	LP_NEXT_SELECT,        // SelMain (sub_0602E8D2)
-	LP_NEXT_CONFIG,        // ConfMain (sub_0602C586): not ported, back to the title
+	LP_NEXT_CONFIG,        // ConfMain (sub_0602C586)
 	LP_NEXT_RANK,          // RankMain (sub_0602D9EC(1)) after a game over
 	LP_NEXT_END            // EndMain (sub_06030A84) after the last stage
 };
@@ -93,6 +98,7 @@ int LP_SceneTitle(void);
 int LP_SceneSelect(void);
 int LP_SceneRank(void);
 int LP_SceneEnd(void);
+int LP_SceneConfig(void);
 
 // Zero the scene overlay before a scene starts.
 void LP_SceneWipe(void);

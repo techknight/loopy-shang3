@@ -68,6 +68,15 @@ below.
      160) is **scaled to 256 columns** by nearest sampling (the user's
      call, 2026-09-10: a crop cut its first and last letters), the
      tickers scroll across the narrower screen, everything else fits.
+   - **The options screen** (2026-09-10, docs/config.md): the picture
+     is cropped to columns 32..287; the footer PRESS BUTTONS L+X+Y+Z TO
+     RESET SETTINGS (264 px) is **scaled to 256 columns**; the key
+     config page's outer arrows (at x 24 and 284, outside the cropped
+     columns) are not drawn, the inner pair blinks as the original's.
+     The reset gesture is **L + R + D** (the Loopy pad has no X / Y /
+     Z; the footer still names the Saturn's buttons); the MUSIC switch
+     pauses and resumes the song through the sound library; the AUDIO
+     item has no effect (a mono synth).
    - **The select screen** (2026-09-09, docs/select.md): the picture is
      cropped to columns 32..287 (its dragon borders lose 32 px each);
      the password panel (208 px from x 104) is drawn 24 px further left
@@ -197,9 +206,11 @@ below.
 - **The ending's rotation parameter** (M5, docs/ending.md): EndMain
   toggles a bit of 0x060A0EB0 (an RBG0 parameter) that is not traced;
   the port draws the last stage's photograph as it was.
-- **The front end's other scenes** (M4, docs/title.md): DemoMain (the
-  attract after 2100 idle frames) and ConfMain (OPTIONS) are not ported:
-  the title stays on idle, OPTIONS returns to the menu.
+- **The attract** (M4, docs/title.md): DemoMain (after 2100 idle
+  frames on the title) is not ported: the title stays on idle.
+- **Two option bytes unread** (M4, docs/config.md): the tile animations
+  and the cursor style options are kept and saved but the classic
+  scene animates always and draws the hand.
 - **The other games in the select** (M5, docs/select.md): SelMain is
   ported, but Great Wall and Beijing are denied at the first pick (SFX
   0x2E) until their modes exist; Golden Tile needs two pads.

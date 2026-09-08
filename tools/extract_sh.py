@@ -50,6 +50,7 @@ import sh_bonus  # noqa: E402
 import sh_title  # noqa: E402
 import sh_sel  # noqa: E402
 import sh_rank  # noqa: E402
+import sh_conf  # noqa: E402
 import sh_end  # noqa: E402
 import sh_pal  # noqa: E402
 import sh_sprites  # noqa: E402
@@ -348,6 +349,10 @@ def main(argv):
     golden.update(sh_rank.golden_entries(rank_m, sha))
     if emit:
         gblobs += sh_rank.blobs(rank_m)
+    conf_m = sh_conf.extract(store)
+    golden.update(sh_conf.golden_entries(conf_m, sha))
+    if emit:
+        gblobs += sh_conf.blobs(conf_m)
     end_m = sh_end.extract(store)
     golden.update(sh_end.golden_entries(end_m, sha))
     if emit:
@@ -723,6 +728,9 @@ def main(argv):
     with open(os.path.join(GEN, 'sh_rank.h'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(STAMP + '#include <stdint.h>\n#include "lp_lz.h"\n#include "sh_assets.h"\n' + sh_rank.header(rank_m, lz))
     print(f"extract_sh: rank {rank_m['nsprite']} sprite colours (tints included), {rank_m['nphoto']} picture entries")
+    with open(os.path.join(GEN, 'sh_conf.h'), 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write(STAMP + '#include <stdint.h>\n#include "lp_lz.h"\n#include "sh_assets.h"\n' + sh_conf.header(conf_m, lz))
+    print(f"extract_sh: conf {conf_m['nsprite']} sprite colours, {conf_m['nphoto']} picture entries")
     with open(os.path.join(GEN, 'sh_end.h'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(STAMP + '#include <stdint.h>\n#include "lp_lz.h"\n#include "sh_assets.h"\n' + sh_end.header(end_m, lz))
     print(f"extract_sh: end {end_m['nsprite']} sprite+credits colours, {end_m['nphoto']} picture entries")
