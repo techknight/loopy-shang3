@@ -581,6 +581,18 @@ def main(argv):
     tint = [[store.prog.s16(sh_sprites.TINT_TABLE + 6 * k + 2 * j) for j in range(3)] for k in range(6)]
     gour = [[[store.prog.s16(sh_sprites.GOURAUD_TABLES + 24 * k + 6 * v + 2 * j) for j in range(3)]
              for v in range(4)] for k in range(5)]
+    # the default ranking tables (copied to 0x060A0DA4 + mode*0x3C at boot):
+    # 5 x {u32 score, 3-char name + 0, s16 stage+1, u8 player, u8} per mode
+    rank = []
+    for m in range(3):
+        rows = []
+        for k in range(5):
+            r = store.prog.read(sh_sprites.RANK_DEFAULTS + m * 0x3C + 12 * k, 12)
+            rows.append((struct.unpack('>I', r[:4])[0], r[4:7].decode('ascii'), struct.unpack('>h', r[8:10])[0]))
+        rank.append(rows)
+    # StageBoard's word table 0x060672CC: 5 u16 GARC definition indices per
+    # stage, 0-terminated
+    stage_words = [[store.prog.u16(sh_sprites.STAGE_WORDS + 10 * st + 2 * j) for j in range(5)] for st in range(30)]
     g += ['};', '',
           '// The stage table 0x06066C6C, entry per stage 0..29: the picture index',
           '// (sh_st_lz / sh_game_pal[style][.] / sh_game_banner_lz), -1 for a bonus',
@@ -596,6 +608,16 @@ def main(argv):
           '// entry = the mode 0x0609E5A8 (0..3) when the stage has no picture to',
           '// reveal or in the free mode, 4 for a picture stage; 5 is unused (31s).',
           c_array('int8_t', 'sh_tint', '[6][3]', [v for t in tint for v in t], str, 3), '',
+          '// The default ranking tables 0x06072928 (5 entries a mode, copied to',
+          '// 0x060A0DA4 + mode*0x3C at boot; TopScore starts from entry 0): {score, stage}.',
+          'typedef struct { uint32_t score; uint16_t stage; char name[4]; } sh_rank_t;',
+          'static const sh_rank_t sh_rank_default[3][5] = {']
+    for rows in rank:
+        g.append('\t{ ' + ', '.join(f'{{ {sc}u, {st}, "{nm}" }}' for sc, nm, st in rows) + ' },')
+    g += ['};', '',
+          '// StageBoard (docs/hud_boxes.md 3): the GARC definition indices of the',
+          '// glyphs over the plate per stage, 0-terminated (up to 5).',
+          c_array('uint8_t', 'sh_stage_words', '[30][5]', [w for st in stage_words for w in st], str, 5), '',
           '// The ColorGour descriptors 0x060671DC (sub_06032A40 registers five, one per',
           '// VDP1 gouraud table 0..4): four key colours {r, g, b}, which the task',
           '// rotates over the four vertices every 16 frames and eases between; the',

@@ -33,9 +33,10 @@ void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
 	g->state = SH_CL_BUILDUP;
 	g->build_i = SH_GRID_ORIGIN;
 	// The cursor (sub_0604F0A8 from GameMain's registration): style 0,
-	// port 1 connected, sliding in from off-screen.
+	// port 1 connected, parked off-screen at (-0x20, 0x6C) with input
+	// disabled (sub_0604FFEC(2, 4, 0)); it slides home when the mode's
+	// build-up ends (below).
 	sh_cursor_init(&g->cursor, 0, 1);
-	sh_cursor_slide_home(&g->cursor);
 }
 
 void sh_classic_hud(sh_classic_t *g, sh_timer_t *timer, sh_score_t *score, sh_topscore_t *top)
@@ -97,11 +98,15 @@ static void BuildUp(sh_classic_t *g)
 	// cleared; if GameMain's go is 1, it becomes 2 and the cursors are
 	// enabled (sub_0604FFEC(2, 4, 1); PlCur enabled itself at the end of
 	// its slide already); the stage game then starts the timer (op 4).
+	// sub_0604FFEC(2, cmd) with r5 as sub_06040660 left it (0): cmd 0,
+	// slide home -- the hand appears only now (bizhawk/board_dump.lua's
+	// and stage_probe.lua's frames: no cursor until the build-up ends).
+	// The slide's end enables input (PlCur state 0 -> sub_0604FFEC(p, 4, 1)).
 	g->state = SH_CL_PLAY;
 	g->changed = 1;
 	if (g->go == 1) {
 		g->go = 2;
-		sh_cursor_enable(&g->cursor, 1);
+		sh_cursor_slide_home(&g->cursor);
 	}
 	if (g->timer)
 		sh_timer_op(g->timer, 4, 0);

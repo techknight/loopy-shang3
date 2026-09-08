@@ -379,7 +379,8 @@ static void ClassicTest(void)
 	CHECK(g.state == SH_CL_PLAY);
 	CHECK(g.board.left == 18);
 	// The cursor slid in (22 frames) and is enabled by now.
-	for (i = 0; i < 30; ++i)
+	// 18 build-up frames, then the 22-frame slide home; then play.
+	for (i = 0; i < 60; ++i)
 		sh_classic_frame(&g, &in, frame++);
 	CHECK(g.cursor.state == 1);
 	CHECK(g.cursor.in.enabled == 1);

@@ -53,6 +53,14 @@ static uint8_t shadow_pix[SH_SHADOW_RAW];          // the shadow pieces
 static uint8_t msg_pix[SH_MSG_RAW];                // the Message task's sprites
 #ifdef LP_MODE_stage
 static uint8_t garc_bar[64];                       // CG_GARC definition 31, the timer bar's cell
+// StageBoard's art: the plate (definition 0x2D, 224x64), the stage's glyphs
+// (32x32 each, up to five), STAGE (0x40, 40x16) and two digits (0x35.., 8x16)
+// -- unpacked from the per-definition GARC blobs for the intro only.
+static uint8_t board_plate[224 * 64];
+static uint8_t board_glyph[5][32 * 32];
+static uint8_t board_word[40 * 16];
+static uint8_t board_digit[2][8 * 16];
+
 static uint8_t scorefx_pix[SH_SCOREFX_RAW];        // ScoreEffect's numbers
 // The stage game's HUD records (docs/hud_timer.md, docs/hud_score.md) and
 // the face table the core reads points and time bonuses from.
@@ -92,6 +100,7 @@ static lp_colramp_t fade_a, fade_b;
 static int off_a[3] = { -31, -31, -31 }, off_b[3] = { -31, -31, -31 };
 static uint32_t gm_frame;      // GameMain +0x16
 static int hud_on;             // sub_06032A40 has run: LeftPai draws
+static uint8_t stage_board_on; // StageBoard is up (GameMain frames 3..140 of the stage game)
 // The selection tint (docs/assets.md 6): a tinted face is drawn through
 // the reserve [SH_PAL_TINT_BASE, +SH_PAL_TINT_N) -- each of its colours
 // gets a copy with the flat offset (the mean of the gouraud table's four
@@ -624,6 +633,41 @@ static void TextAt(int font, int px, int py, const char *str)
 #define BAR_X (88 - CROP_X)
 #define BAR_Y 212
 
+// HelpBox / BackBox (docs/hud_boxes.md 2): NBG2 cells, the labels 0x15 /
+// 0x16 (4 cells) at cell (1, 26) / (1, 27) and the pips (0x18 filled,
+// 0x17 empty, `max` = 3 of them) from cell 5. The 34 px crop puts cell 1
+// off the left edge, so the port draws them at x = 2 with the pips 32 px
+// right of the label, as the original spaces them.
+#define HELP_X 2
+#define HELP_Y 208
+#define BACK_Y 216
+static int help_count = 2, back_count = 2;   // the boxes hold 2 at stage start (docs/rules.md)
+
+static void HudBoxes(void)
+{
+	int i;
+
+	for (i = 0; i < 4; ++i) {
+		const sh_def_t *dh = &sh_game_cell_def[0x15], *db = &sh_game_cell_def[0x16];
+		unsigned ch = (sh_game_gkeep[dh->off / 4 + i] & 0x7FFF) / 2;
+		unsigned cb = (sh_game_gkeep[db->off / 4 + i] & 0x7FFF) / 2;
+
+		if (ch < SH_GAME_CELLS)
+			Blit(frame_cells + ch * 64, 8, 8, HELP_X + i * 8, HELP_Y);
+		if (cb < SH_GAME_CELLS)
+			Blit(frame_cells + cb * 64, 8, 8, HELP_X + i * 8, BACK_Y);
+	}
+	for (i = 0; i < 3; ++i) {
+		unsigned ph = (sh_game_gkeep[sh_game_cell_def[i < help_count ? 0x18 : 0x17].off / 4] & 0x7FFF) / 2;
+		unsigned pb = (sh_game_gkeep[sh_game_cell_def[i < back_count ? 0x18 : 0x17].off / 4] & 0x7FFF) / 2;
+
+		if (ph < SH_GAME_CELLS)
+			Blit(frame_cells + ph * 64, 8, 8, HELP_X + 32 + i * 8, HELP_Y);
+		if (pb < SH_GAME_CELLS)
+			Blit(frame_cells + pb * 64, 8, 8, HELP_X + 32 + i * 8, BACK_Y);
+	}
+}
+
 static void HudCells(void)
 {
 	char buf[7];
@@ -632,6 +676,7 @@ static void HudCells(void)
 		return;
 	CellRect(0x1E, 8, 25);                  // the TIME panel (Timer_reg)
 	CellRect(0x1F, 11, 27);                 // the idle lamp (TimerLamp entry 0x1F)
+	HudBoxes();
 	TextAt(1, HUD_P1_X, HUD_ROW_Y, "P1");
 	sh_format6(score.shown < 0 ? 0 : score.shown, buf);
 	TextAt(1, HUD_P1_X + 24, HUD_ROW_Y, buf);
@@ -665,6 +710,76 @@ static void Stretched(const uint8_t *cell8, int x, int y, int w, int h)
 		}
 	}
 	LP_FbTouch(x, y, w, h);
+}
+
+// StageBoard (docs/hud_boxes.md 3), GameMain frames 3..140: the glyphs
+// spread over 160 px from x = 0x50, the plate at (0xA0, 0x6F), STAGE and
+// the stage number at y = 0x90; bucket 0 (top), drawn into the framebuffer
+// each frame while the fades run beneath.
+static void StageBoardInit(void)
+{
+	int n = 0, i;
+
+	while (n < 5 && sh_stage_words[stage][n])
+		++n;
+	for (i = 0; i < n; ++i)
+		LP_LzUnpack(board_glyph[i], &sh_garc_lz[sh_stage_words[stage][i]]);
+	LP_LzUnpack(board_plate, &sh_garc_lz[0x2D]);
+	LP_LzUnpack(board_word, &sh_garc_lz[0x40]);
+	LP_LzUnpack(board_digit[0], &sh_garc_lz[0x35 + ((stage + 1) / 10) % 10]);
+	LP_LzUnpack(board_digit[1], &sh_garc_lz[0x35 + (stage + 1) % 10]);
+}
+
+static void BlitFb(const uint8_t *src, int w, int h, int x, int y)
+{
+	uint8_t *fb = LP_Fb();
+	int r, c;
+
+	for (r = 0; r < h; ++r) {
+		if (y + r < 0 || y + r >= LP_FB_H)
+			continue;
+		for (c = 0; c < w; ++c) {
+			uint8_t v = src[r * w + c];
+
+			if (v && x + c >= 0 && x + c < LP_FB_W)
+				fb[(y + r) * LP_FB_W + x + c] = v;
+		}
+	}
+	LP_FbTouch(x, y, w, h);
+}
+
+static void StageBoardFrame(void)
+{
+	int n = 0, i, slot, x, big;
+	const sh_def_t *d;
+
+	if (!stage_board_on)
+		return;
+	while (n < 5 && sh_stage_words[stage][n])
+		++n;
+	// Bucket 0 is drawn last in first out: STAGE and the digits first (they
+	// lie under the plate where they overlap), then the plate, then the words.
+	big = stage + 1 >= 10;
+	d = &sh_garc_def[0x40];
+	BlitFb(board_word, d->w, d->h, 0x98 - 4 * big - CROP_X + d->hx, 0x90 + d->hy);
+	x = 0x98 - 4 * big + 0x20;
+	d = &sh_garc_def[0x35];
+	if (big) {
+		BlitFb(board_digit[0], d->w, d->h, x - CROP_X + d->hx, 0x90 + d->hy);
+		x += 8;
+	}
+	BlitFb(board_digit[1], d->w, d->h, x - CROP_X + d->hx, 0x90 + d->hy);
+	d = &sh_garc_def[0x2D];
+	BlitFb(board_plate, d->w, d->h, 0xA0 - CROP_X + d->hx, 0x6F + d->hy);
+	if (n) {
+		slot = 160 / n;
+		x = 0x50 + slot / 2;
+		for (i = 0; i < n; ++i) {
+			d = &sh_garc_def[sh_stage_words[stage][i]];
+			BlitFb(board_glyph[i], d->w, d->h, x - CROP_X + d->hx, 0x70 + d->hy);
+			x += slot;
+		}
+	}
 }
 
 static void HudBar(void)
@@ -850,7 +965,7 @@ void LP_SceneClassic(void)
 	pic_index = sh_stage_pic[stage] < 0 ? 0 : sh_stage_pic[stage];
 	sh_timer_init(&timer, 0);            // option 0x060A0D96 = 0: 3600 frames
 	sh_score_init(&score);
-	sh_topscore_init(&top, 0);           // the ranking table's first entry (a fresh save: 0; open)
+	sh_topscore_init(&top, (int32_t) sh_rank_default[0][0].score);   // the mode's ranking table, entry 0
 	for (i = 0; i < 148; ++i) {
 		faces[i].points = sh_tile_face[style][i].points;
 		faces[i].time = sh_tile_face[style][i].time;
@@ -898,6 +1013,8 @@ void LP_SceneClassic(void)
 	memset(delfx, 0, sizeof delfx);
 #ifdef LP_MODE_stage
 	LP_LzUnpack(garc_bar, &sh_garc_lz[31]);
+	StageBoardInit();
+	stage_board_on = 0;
 	LP_LzUnpack(scorefx_pix, &sh_scorefx_lz);
 	memset(scorefx, 0, sizeof scorefx);
 #endif
@@ -948,16 +1065,21 @@ void LP_SceneClassic(void)
 			static const int8_t black[3] = { -31, -31, -31 }, zero[3] = { 0, 0, 0 };
 			int pal_dirty = 0;
 
-			if (gm_frame == 3)
+			if (gm_frame == 3) {
 				LP_ColRampStart(&fade_a, 0x1E, -1, -1, black, zero);
+				if (STAGE_MODE)
+					stage_board_on = 1;      // StageBoard_reg, right after the load
+			}
 			if (gm_frame == 0x1E) {
 				int8_t to[3];
 
 				LP_ColRampStart(&fade_b, 0x32, -1, -1, black, zero);
-				// sub_06033B60(1, 1): the tint's table entry is 4 for a
-				// stage with a picture to reveal (0x0609E58E), else the mode.
+				// sub_06033B60(1, 1): the tint's table entry is the mode's
+				// (0) -- in the stage game too: 0x0609E58E reads 0 there and
+				// the CRAM bank shows (-15, -4, -15) (bizhawk/stage_probe.lua,
+				// 2026-09-09); entry 4's use is open (docs/gfx_engine.md).
 				for (i = 0; i < 3; ++i)
-					to[i] = sh_tint[STAGE_MODE ? 4 : 0][i];
+					to[i] = sh_tint[0][i];
 				LP_ColRampStart(&ramp, 1, -1, -1, zero, to);
 			}
 			// The stage game reaches sub_06032A40 through WaitEveExec(0x1E)
@@ -965,6 +1087,7 @@ void LP_SceneClassic(void)
 			// ramps the StageBoard's sprite group, not ported yet).
 			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64)) {
 				hud_on = 1;
+				stage_board_on = 0;              // GameMain +0x64: the board kills itself
 				sh_classic_register(&game);
 			}
 			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64) + 0x32)
@@ -1080,6 +1203,9 @@ void LP_SceneClassic(void)
 #endif
 		// Bucket 6: above the tiles' buckets, under the cursor's NBG0.
 		MessageFrame();
+#ifdef LP_MODE_stage
+		StageBoardFrame();                       // bucket 0, on top
+#endif
 		Cursor();
 #ifdef LP_DEBUG_FRAME
 		// Two rows of 8 bits at the top left (build with

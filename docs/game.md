@@ -242,8 +242,9 @@ every HUD API goes through:
 | +0x65..+0x70 | flags: +0x66 stage cleared, +0x67 game over, +0x68..+0x6B a board is open, +0x6F "play" (1 = go: the mode task waits for it, 2 = running), +0x70 back-picture printed |
 
 State 0 (`sub_0603294C`) is a frame-counted intro on +0x16 (0 at
-registration; PlCur is registered with GameMain, so the cursor's 22-frame
-slide-in runs from frame 0): frame 3 loads the palettes/back picture
+registration; PlCur is registered with GameMain but parked off-screen
+with input disabled -- it slides home only when the mode's build-up
+ends, see below): frame 3 loads the palettes/back picture
 (`sub_06032032`, StageBoard for 1P) and starts the layers' fade-in
 (`sub_060273D2`: colour offset set A, sprites + NBGs, -31 -> 0 over
 0x1E frames); frame 0x1E `sub_0603355A(0x32)`: set B (RBG0, the picture)
@@ -262,8 +263,11 @@ Message; 5 ColorGour), restores carried-over scores/help/undo counts from
 1 (go) 50 frames later. The mode task deals at its registration and
 builds up from its first frame regardless; when the build-up ends
 (0x0603EF00 / 0x0603F5xx) it clears +0x53/+0x54/+0x57 and, if +0x6F is
-1, sets it to 2, enables the cursors (`sub_0604FFEC(2, 4, 1)`) and in
-the stage game starts the timer (`sub_0603443A(0, 4)`); the free mode
+1, sets it to 2, issues `sub_0604FFEC(2, cmd)` with r5 as `sub_06040660`
+left it -- 0, the slide home (0x0603EF0A..; the hand appears only after
+the build-up in `bizhawk/board_dump.lua`'s and `stage_probe.lua`'s
+frames; the slide's end enables input, PlCur state 0) -- and in the
+stage game starts the timer (`sub_0603443A(0, 4)`); the free mode
 calls `sub_0603E8A4(1, ..)` (a WinBox flag) instead. Free mode timeline:
 black at 0, layers fade 3..33, picture fade 30..80 (tinted from 31),
 LeftPai and the Classic task at 100 (deal, build-up 100..244), go at

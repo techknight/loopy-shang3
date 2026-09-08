@@ -149,6 +149,8 @@ FREE_TABLE_N = 21
 TINT_TABLE = 0x060671BE           # sub_06033B60's picture tint: 6 x {r, g, b} s16
 GOURAUD_TABLES = 0x060671DC       # ColorGour's five descriptors: 4 vertices x {r, g, b} s16 each
 DELFX_SEQ = [0x06072138, 0x0607215C, 0x06072190]   # PaiDelEffect's {id, frames} sequence per tile style
+RANK_DEFAULTS = 0x06072928        # the default ranking tables, 3 modes x 5 x 12 bytes (0x06032816 copies them)
+STAGE_WORDS = 0x060672CC          # StageBoard's glyph table, 5 u16 per stage
 NBG2_CLASSIC_LAST = 20            # defs 0..17 the frame (0x0603948A), 18..20 the fonts (0x06028978)
 KINDS_TABLE = 0x060689F8          # 36 bytes, docs/game.md (follows the edge tables)
 

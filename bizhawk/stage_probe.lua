@@ -37,6 +37,13 @@ while true do
 		sat.log(string.format("f%d scene=%X free=%X mode=%X stage=%X", f,
 			sat.read32(0x0609E5A4), sat.read32(0x0609E5B0), sat.read32(0x0609E5A8), sat.read32(0x0609E5B8)))
 	end
+	if f == 6000 then
+		-- the stage game's palette banks, for the picture tint (docs/gfx_engine.md)
+		sat.dump(0x0609ED26, 0x1000, "sg_cram_shadow_in.bin")
+		sat.dump(0x0609FD26, 0x1000, "sg_cram_shadow.bin")
+		sat.dump(0x060A0D90, 0x40, "sg_options.bin")
+		sat.log(string.format("f%d picflag=%X", f, sat.read8(0x0609E58E)))
+	end
 	if f > UNTIL then break end
 	emu.frameadvance()
 end

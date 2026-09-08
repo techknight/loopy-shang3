@@ -35,10 +35,13 @@ below.
      `platform/lp_scene_classic.c`): the board's origin lands at x = 4 and
      such layouts lose 4 px of face at each side, plus the rightmost
      tiles' 3D edges and shadows. The count text moves with the screen.
-     The HUD boxes the original keeps in the side margins (HELP/BACK at
-     the bottom corners, P1/TOP at the top) are re-laid out over the top
-     and bottom rows (docs/gfx_engine.md's game catalogue) -- to be placed
-     when the HUD lands.
+   - **The stage HUD** (2026-09-09): the original's P1 label and digits
+     (NBG2 row 2, cells 1..9) and the HELP / BACK boxes (cells 1..7 of
+     rows 26 / 27) start at x = 8, which the crop puts off the left
+     edge, so the port draws them at x = 2 with the same internal
+     spacing (digits 24 px after the label, pips 32 px after); TOP, the
+     TIME panel, its lamp, the bar and the messages keep the original's
+     positions less the crop.
    - **Height**: the original runs 320 x 240 (TVMD 0x8010,
      docs/disasm.md) and the Loopy's VDP has a 240-line mode (MODE bit 1,
      `VIDEO_HEIGHT_240P`), so the port shows all 240 lines (`VRES=240`,
