@@ -136,7 +136,7 @@ exiting: when the fade record 0x0609ECE0 is done: sub_0602BB70 (pools E550/E544 
   device), DemoMain (the attract after 2100 idle frames: the title
   stays), SelMain (ARCADE MODE starts the stage game at LP_STAGE for
   now) and ConfMain (OPTIONS returns to the menu). The SHANGHAI: logo is
-  280 px wide and loses 12 columns at each side of the 256-px screen
+  280 px wide: `tools/sh_title.py` scales it to the 256-px screen
   (docs/assets.md 1).
 
 ## Open

@@ -65,8 +65,9 @@ below.
      columns; the PLAYER 2 label and its "2" fit.
    - **The title** (2026-09-09, docs/title.md): the photograph is
      cropped to columns 32..287; the SHANGHAI: logo (280 px centred on
-     160) loses 12 columns at each side, the tickers scroll across the
-     narrower screen, everything else fits.
+     160) is **scaled to 256 columns** by nearest sampling (the user's
+     call, 2026-09-10: a crop cut its first and last letters), the
+     tickers scroll across the narrower screen, everything else fits.
    - **The select screen** (2026-09-09, docs/select.md): the picture is
      cropped to columns 32..287 (its dragon borders lose 32 px each);
      the password panel (208 px from x 104) is drawn 24 px further left

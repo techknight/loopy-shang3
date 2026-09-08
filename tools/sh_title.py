@@ -66,6 +66,13 @@ def extract(store):
     blob = bytearray()
     sdefs = []
     for (w, h, hx, hy, bank, b2, off), px in zip(defs, pieces):
+        if w > OUT_W:
+            # the SHANGHAI: logo (280 px centred on x 160) scaled to the
+            # screen's 256 columns by nearest sampling, its hot spot with
+            # it (docs/assets.md 1: a crop cut its letters)
+            px = bytes(px[y * w + (x * w) // OUT_W] for y in range(h) for x in range(OUT_W))
+            hx = -(OUT_W // 2)
+            w = OUT_W
         sdefs.append((w, h, hx, hy, len(blob)))
         blob += bytes(lut[v] for v in px)
     # the photograph: its cropped columns as RGB, the histogram, the cut
