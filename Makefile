@@ -1,0 +1,200 @@
+# Shanghai: Triple Threat for the Casio Loopy
+#
+# A port of Sunsoft/Activision's Shanghai: Triple Threat (Sega Saturn, 1995)
+# to the Casio Loopy. Game data, art, layouts and music are extracted at
+# build time from a user-supplied Saturn disc image; nothing from the disc
+# lives in this repository.
+#
+# Produces:
+#   LoopyShanghai.bin             - native big-endian (LoopyMSE, Floopy Drive)
+#   LoopyShanghai-byteswapped.bin - byteswapped (mask-ROM / some flashers)
+#
+# Layout follows the loopy-homebrew-template by way of loopy-sopwith,
+# loopy-maniac, loopy-shamus and loopy-puzzlebobble: boot/ is the SH-1
+# startup and vector table, platform/ is the Casio Loopy backend, and src/
+# is the game core -- kept free of any hardware dependency so host/ can build
+# the same sources natively for debugging and regression testing
+# (Makefile.host).
+
+# Cart battery-backed save RAM (rankings, the original's SHANG_TH_01 record).
+SRAMSIZE  = 8K
+STACKSIZE = 8K
+ROMSIZE   = 4M
+
+# SuperH cross-compiler, from the Wonderful Toolchain:
+#   make WONDERFUL_TOOLCHAIN=$HOME/wonderful
+# Also required: python3 (ROM checksum fixer, disc extractor) and dd.
+WONDERFUL_TOOLCHAIN ?= /opt/wonderful
+TOOLBIN ?= $(WONDERFUL_TOOLCHAIN)/toolchain/gcc-sh-elf/bin/
+PREFIX  ?= sh-elf-
+CC  = $(TOOLBIN)$(PREFIX)gcc
+OBJ = $(TOOLBIN)$(PREFIX)objcopy
+
+FIXROM = /usr/bin/env python3 ./tools/fixrom.py
+
+OBJDIR = ./obj
+ROM    = ./LoopyShanghai.bin
+ROMSWP = ./LoopyShanghai-byteswapped.bin
+ELF    = ./LoopyShanghai.elf
+
+LDSCRIPT = ./tools/loopy.ld
+
+SRCS_S = $(wildcard boot/*.s)
+# ---- loopy-soundlib (vendored; third_party/loopy-soundlib/VENDORED.md) ----
+LPSDIR   = third_party/loopy-soundlib
+SRCS_LPS = $(wildcard $(LPSDIR)/lps/*.c)
+INC_LPS  = -I$(LPSDIR)/lps
+# ---------------------------------------------------------------------------
+
+SRCS_C = $(wildcard boot/*.c) $(wildcard platform/*.c) $(wildcard src/*.c) $(SRCS_LPS)
+
+OBJS = $(patsubst %.s,$(OBJDIR)/%.o,$(SRCS_S)) \
+       $(patsubst %.c,$(OBJDIR)/%.o,$(SRCS_C))
+
+OPTIMIZE = -O2
+
+INCLUDES = -Iinclude -Iplatform -Isrc $(INC_LPS)
+
+CFLAGS  = $(OPTIMIZE) -g -gdwarf-4
+# -m1 selects the SH-1 ISA. -mrenesas is not optional: without it,
+# __attribute__((interrupt_handler)) generates the wrong prologue, and the
+# calling convention stops matching the BIOS.
+CFLAGS += -m1 -mrenesas
+CFLAGS += -MMD -MP
+CFLAGS += -ffreestanding
+CFLAGS += -falign-functions=4 -ffunction-sections -fdata-sections
+CFLAGS += -fomit-frame-pointer -fno-asynchronous-unwind-tables -fno-unwind-tables
+CFLAGS += $(INCLUDES)
+CFLAGS += -DCASIO_LOOPY
+
+# ---- Port switches (user decisions, 2026-09-08). Each ships at its default
+# and restores the original's behaviour when flipped where that is possible.
+#
+# HFIT: the Saturn draws 320 px wide and the Loopy 256. `crop` keeps every
+# pixel of art at its original size and re-lays out the HUD and background
+# margins (docs/assets.md); `scale` resamples 320 -> 256 instead.
+HFIT ?= crop
+# PLAYERS: the Loopy has one controller port. `hotseat` keeps the turn-based
+# two-player modes by alternating on one pad; `one` removes their menu
+# entries. Modes needing simultaneous input are dropped either way.
+PLAYERS ?= hotseat
+# SFX: the synth has no PCM, so the disc's ADPCM effects become MIDI
+# gestures (`gestures`) or are dropped (`none`).
+SFX ?= gestures
+CFLAGS += -DSH_HFIT_$(HFIT) -DSH_PLAYERS_$(PLAYERS) -DSH_SFX_$(SFX)
+
+# ---- Test and debug builds. None of these is a build to ship.
+#
+# AUTOPILOT=1 compiles a replay script into the cartridge and drives the
+# game from it (platform/lp_autopilot.c); LoopyMSE's synthesised input lands
+# on a minority of frames. Implies TRACE.
+AUTOPILOT ?= 0
+ifeq ($(AUTOPILOT),1)
+CFLAGS += -DLP_AUTOPILOT -DLP_TRACE_BOOT
+endif
+# TRACE=1: boot checkpoint trace via a scratch VDP register (lp_platform.h).
+TRACE ?= 0
+ifeq ($(TRACE),1)
+CFLAGS += -DLP_TRACE_BOOT
+endif
+# PROFILE=1: on-screen frame-time breakdown (docs/perf.md).
+PROFILE ?= 0
+ifeq ($(PROFILE),1)
+CFLAGS += -DLP_PROFILE -DLP_TRACE_BOOT
+endif
+# DIRTYTEST=1: after every LP_FbClear() the framebuffer must equal the
+# backdrop; a writer that did not declare its touch reddens the top rows.
+DIRTYTEST ?= 0
+ifeq ($(DIRTYTEST),1)
+CFLAGS += -DLP_DIRTYTEST
+endif
+# PAGETEST=1 reads the VRAM page back after every blit; =2 withholds a
+# band on purpose to prove the test can fail. BLITALL=1 sends every band.
+PAGETEST ?= 0
+ifeq ($(PAGETEST),1)
+CFLAGS += -DLP_PAGETEST
+endif
+ifeq ($(PAGETEST),2)
+CFLAGS += -DLP_PAGETEST -DLP_PAGETEST_FAULT
+endif
+BLITALL ?= 0
+ifeq ($(BLITALL),1)
+CFLAGS += -DLP_BLIT_ALL
+endif
+# SCENE= boots straight into a scene instead of the title; FROM= is a
+# scene-specific starting point. Scenes are added as they are ported:
+#   gallery   page through the extracted art (M1)
+SCENE ?=
+FROM ?= 0
+ifneq ($(SCENE),)
+CFLAGS += -DLP_SCENE_$(SCENE) -DLP_SCENE_FROM=$(FROM)
+endif
+
+# make cannot see changes to CFLAGS, so the active flag set is stamped into
+# a sentinel every object depends on; its mtime bumps only when the set
+# changes. (Pattern from LoopyDOOM.)
+.DEFAULT_GOAL := all
+FLAGSIG := HFIT=$(HFIT) PLAYERS=$(PLAYERS) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
+.PHONY: force
+force:
+$(OBJDIR)/.flags: force
+	@mkdir -p $(OBJDIR)
+	@printf '%s\n' '$(FLAGSIG)' | cmp -s - $@ 2>/dev/null || printf '%s\n' '$(FLAGSIG)' > $@
+
+SIZEDEFS  = -Wl,--defsym=SRAMSIZE=$(SRAMSIZE)
+SIZEDEFS += -Wl,--defsym=STACKSIZE=$(STACKSIZE)
+
+LDFLAGS  = -nostartfiles -Wl,--gc-sections -Wl,--no-warn-rwx-segment
+# A stray section silently vanishing is a very expensive bug on a machine
+# with no MMU; make it a link error instead.
+LDFLAGS += -Wl,--orphan-handling=error -Wl,--print-memory-usage
+LDFLAGS += $(SIZEDEFS) -Wl,-T $(LDSCRIPT)
+
+# picolibc supplies string/memory routines and malloc. The printf family
+# comes from platform/lp_printf.c, not picolibc.
+LIBS = -lc
+
+# Assets extracted from the Saturn disc at build time. The disc is not in
+# this repository and never may be, so these headers are generated, never
+# committed -- tools/saturn_disc.py verifies the image by SHA-1 before
+# anything reads it (set SHANGHAI_SATURN_DIR to the directory holding the
+# bin/cue; default ../saturn). The headers depend on the flag sentinel, so
+# a switch that changes extraction regenerates them.
+GEN_HEADERS =
+
+.PHONY: all clean rom dump gen
+
+all: rom
+
+gen: $(GEN_HEADERS)
+
+rom: $(ROM) $(ROMSWP)
+
+$(OBJS): $(GEN_HEADERS)
+
+$(ELF): $(OBJS)
+	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
+
+$(ROM): $(ELF)
+	$(OBJ) -O binary $< $@
+	$(FIXROM) $@
+
+$(ROMSWP): $(ROM)
+	dd if=$< of=$@ conv=swab status=none
+
+$(OBJDIR)/%.o: %.s $(OBJDIR)/.flags
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(OBJDIR)/%.o: %.c $(OBJDIR)/.flags
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+dump:
+	@echo "size: $$(stat -c%s $(ROM)) bytes"
+	@od -Ax -tx1 $(ROM) | head -2
+
+clean:
+	rm -rf $(OBJDIR) $(ELF) $(ROM) $(ROMSWP)
+
+-include $(OBJS:.o=.d)

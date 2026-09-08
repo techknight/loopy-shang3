@@ -1,0 +1,20 @@
+#!/bin/bash
+#
+# Everything that must be green before a commit: the host build's selftests
+# under the sanitisers, the committed goldens, and the guard against
+# disc-derived bytes in the tree. Extended as the milestones add checks
+# (decoder selftests, cited.py non-regression).
+#
+# Usage: scripts/check.sh
+#
+set -e
+SRC="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$SRC"
+
+echo "== host selftest"
+make -s -f Makefile.host check
+
+echo "== tree guard"
+scripts/hooks/pre-commit --all
+
+echo "== check.sh: all green"

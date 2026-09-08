@@ -1,0 +1,47 @@
+//
+// Shanghai: Triple Threat for the Casio Loopy
+//
+// Sound backend: thin glue over the vendored loopy-soundlib.
+//
+// The library owns the synth (channel plan, MIDI queue, sequencer, effects);
+// this file only brings it up and feeds it time. The clock is ours, not the
+// library's: LP_ClockISR already runs at 500 Hz for input sampling, so the
+// library is configured with use_internal_clock = 0 and LP_SoundTick() hands
+// it the elapsed 2 ms from there.
+//
+// The music and effects will be the disc's own, decoded from the Saturn
+// sound driver's sequence bank at build time (M6, docs/audio.md). Until
+// then the plan is the library's default: music on channels 0 and 3,
+// effects on 1 and 2.
+//
+
+#include "lp_platform.h"
+#include "lp_clock.h"
+#include "lp_input.h"
+
+#include "lps.h"
+
+static uint8_t sound_up;
+
+void LP_SoundInit(void)
+{
+	lps_config_t cfg = LPS_CONFIG_DEFAULT;
+
+	cfg.use_internal_clock = 0;
+
+	if (LPS_Init(&cfg) == LPS_OK)
+		sound_up = 1;
+}
+
+// Called from LP_ClockISR every 2 ms tick. Must stay O(1); the library's
+// tick drains at most one MIDI byte and steps the sequencer.
+void LP_SoundTick(void)
+{
+	if (sound_up)
+		LPS_Tick(LP_CLOCK_TICK_MS);
+}
+
+int LP_SoundUp(void)
+{
+	return sound_up;
+}

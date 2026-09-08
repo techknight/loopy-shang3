@@ -1,0 +1,44 @@
+# Build output
+/obj/
+/build/
+/LoopyShanghai.bin
+/LoopyShanghai-byteswapped.bin
+/LoopyShanghai.elf
+/LoopyShanghai*.sav
+
+# Saturn disc images, BIOS dumps and anything read from them. None of it
+# may ever be committed: the build extracts from the user's own copy.
+*.cue
+*.bin
+*.iso
+*.img
+*.chd
+*.wav
+*.mid
+
+# Generated from the disc at build time -- never committed
+/src/sh_*.h
+
+# Disassembly listings, coverage reports and decompiler output are
+# derived from the game's code and stay out too.
+*.lst
+*_routines.txt
+/tools/ghidra/project/
+*.gpr
+*.rep/
+/decomp/
+
+# BizHawk verification-script outputs (memory dumps, screenshots of the original)
+/bizhawk/out/
+
+__pycache__/
+*.pyc
+
+# Host harness binary
+/shhost
+/shhost.exe
+/shhost.dSYM/
+
+# Dev screenshots (documentation images of the PORT are committed)
+*.png
+!docs/img/*.png
