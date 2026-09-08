@@ -72,6 +72,9 @@ below.
      the password panel (208 px from x 104) is drawn 24 px further left
      so its right border shows; the rules texts (264 px from x 24) lose
      their first 8 columns of blank margin.
+   - **The ranking screen** (2026-09-09, docs/rank.md): the 304-px
+     picture loses 24 columns of its border at each side; the naming's
+     seconds (x 280..292) sit 8 px further left so both digits show.
 2. **Players**: one controller port. The disassembly (docs/rules.md)
    shows every two-player mode is simultaneous -- both player blocks are
    polled in the same frame, two cursors on one shared board (Qingdao
@@ -181,6 +184,9 @@ Nothing yet: M0 is the bring-up ROM.
 - **The front end's other scenes** (M4, docs/title.md): DemoMain (the
   attract after 2100 idle frames) and ConfMain (OPTIONS) are not ported:
   the title stays on idle, OPTIONS returns to the menu.
+- **The backup RAM save** (M4, docs/save.md, docs/rank.md): the ranking
+  tables and the options live in RAM from the program's defaults; the
+  Loopy SRAM record is not written yet.
 - **The other games in the select** (M5, docs/select.md): SelMain is
   ported, but Great Wall and Beijing are denied at the first pick (SFX
   0x2E) until their modes exist; Golden Tile needs two pads.

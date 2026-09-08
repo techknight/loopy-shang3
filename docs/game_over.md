@@ -91,5 +91,5 @@ the cursor (priority 7); the plate as a 4x4 ordered dissolve of the
 board image to black, the same frame mapping as the clear's HUD ramps
 (docs/assets.md 8); the timer's bar masked by the same dither; the
 message hidden; the picture tint ramped to -31 over 300 frames. At frame 330
-the port stays on the frame: the ranking's name entry and the title are
-not ported yet (docs/assets.md debt).
+the port updates the ranking and runs the ranking screen (docs/rank.md),
+then the title.

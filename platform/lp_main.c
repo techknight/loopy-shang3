@@ -24,6 +24,8 @@
 #include "lps.h"
 
 #include "lp_game.h"
+#include "sh_assets.h"
+#include "sh_game.h"
 int LP_SoundUp(void);
 
 // Palette: 0 black; 1..15 a grey ramp for the top band; 16.. a few solid
@@ -105,6 +107,12 @@ int main(void)
 		lp_game.free_mode = 1;
 #endif
 		sh_rng_seed(&lp_game.rng, 0);
+		// the ranking tables from the program's defaults (0x06072928)
+		for (n = 0; n < 15; ++n) {
+			lp_game.rank[n / 5][n % 5].score = sh_rank_default[n / 5][n % 5].score;
+			lp_game.rank[n / 5][n % 5].stage = sh_rank_default[n / 5][n % 5].stage;
+			memcpy(lp_game.rank[n / 5][n % 5].name, sh_rank_default[n / 5][n % 5].name, 4);
+		}
 		for (n = 0; n < LP_SCENE_FROM; ++n)
 			(void) sh_rng_next(&lp_game.rng);
 		while (next != LP_NEXT_HALT) {
@@ -113,6 +121,7 @@ int main(void)
 			case LP_NEXT_CLASSIC: next = LP_SceneClassic(); break;
 			case LP_NEXT_MAP: next = LP_SceneMap(); break;
 			case LP_NEXT_TITLE: next = LP_SceneTitle(); break;
+			case LP_NEXT_RANK: next = LP_SceneRank(); break;
 			case LP_NEXT_SELECT: next = LP_SceneSelect(); break;
 			// ConfMain is not ported yet: OPTIONS returns to the menu
 			case LP_NEXT_CONFIG: lp_game.title_from = 3; next = LP_NEXT_TITLE; break;

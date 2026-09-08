@@ -2378,7 +2378,7 @@ int LP_SceneClassic(void)
 	sh_timer_init(&timer, 2);            // option 0x060A0D96's default 2: three minutes (docs/game.md)
 	sh_score_init(&score);
 	score.value = lp_game.score;         // the carried score (sub_0603EBC4's registration)
-	sh_topscore_init(&top, (int32_t) sh_rank_default[0][0].score);   // the mode's ranking table, entry 0
+	sh_topscore_init(&top, (int32_t) lp_game.rank[0][0].score);   // the mode's ranking table, entry 0
 	for (i = 0; i < 148; ++i) {
 		faces[i].points = sh_tile_face[style][i].points;
 		faces[i].time = sh_tile_face[style][i].time;
@@ -2553,8 +2553,10 @@ int LP_SceneClassic(void)
 			sh_classic_debug_clear(&game);
 		if (in.r == 60 && game.state == SH_CL_PLAY)
 			sh_classic_debug_stuck(&game);
-		if (STAGE_MODE && in.r == 0 && game.state == SH_CL_PLAY && timer.rem > 120)
+		if (STAGE_MODE && in.r == 0 && game.state == SH_CL_PLAY && timer.rem > 120) {
 			timer.rem = timer.disp = 120;
+			sh_score_op(&score, 2, 20000);       // and a score that ranks (the naming)
+		}
 #endif
 		sh_classic_frame(&game, &in, frame++);
 
@@ -2839,8 +2841,13 @@ int LP_SceneClassic(void)
 			lp_game.stage = (uint16_t) (stage + 1);
 			return LP_NEXT_MAP;
 		}
-		if (over.done)
-			return LP_NEXT_HALT;
+		if (over.done) {
+			// sub_0603336E: the scores saved, the ranking updated
+			// (sub_0603360C), RankMain with the naming
+			lp_game.score = score.value;
+			LP_GameRankInsert();
+			return LP_NEXT_RANK;
+		}
 		}
 	}
 }
