@@ -161,30 +161,36 @@ Measured error of the photographs (distance in 5-bit RGB units, over all
 
 | Stage | colours | entries used | mean | rms | max |
 |---|---|---|---|---|---|
-| ST01 | 253 | 80 | 0.33 | 0.64 | 7.48 |
-| ST02 | 256 | 80 | 0.45 | 0.77 | 8.12 |
-| ST03 | 255 | 77 | 0.41 | 0.66 | 7.28 |
-| ST04 | 252 | 80 | 0.24 | 0.57 | 9.27 |
-| ST05 | 255 | 80 | 0.39 | 0.70 | 6.48 |
-| ST06 | 253 | 79 | 0.35 | 0.63 | 8.25 |
-| ST07 | 253 | 78 | 0.43 | 0.70 | 5.48 |
-| ST08 | 255 | 77 | 0.39 | 0.65 | 7.68 |
-| ST09 | 253 | 80 | 0.33 | 0.76 | 9.22 |
-| ST10 | 256 | 75 | 0.36 | 0.70 | 8.06 |
-| ST11 | 255 | 78 | 0.40 | 0.66 | 6.40 |
-| ST12 | 253 | 80 | 0.28 | 0.62 | 9.85 |
-| ST13 | 255 | 78 | 0.32 | 0.62 | 8.60 |
-| ST14 | 255 | 79 | 0.43 | 0.88 | 9.49 |
-| ST15 | 254 | 78 | 0.38 | 0.76 | 9.00 |
-| ST16 | 255 | 80 | 0.35 | 0.71 | 10.34 |
-| ST17 | 250 | 80 | 0.45 | 0.81 | 9.22 |
-| ST18 | 255 | 78 | 0.39 | 0.65 | 7.35 |
-| ST19 | 254 | 79 | 0.35 | 0.64 | 8.72 |
-| ST20 | 254 | 79 | 0.40 | 0.72 | 5.10 |
-| ST21 | 254 | 79 | 0.23 | 0.56 | 8.06 |
+| ST01 | 253 | 80 | 0.38 | 0.68 | 4.24 |
+| ST02 | 256 | 80 | 0.50 | 0.78 | 4.47 |
+| ST03 | 255 | 77 | 0.43 | 0.67 | 1.41 |
+| ST04 | 252 | 79 | 0.29 | 0.63 | 5.39 |
+| ST05 | 255 | 80 | 0.43 | 0.73 | 3.00 |
+| ST06 | 253 | 79 | 0.38 | 0.65 | 1.73 |
+| ST07 | 253 | 78 | 0.47 | 0.74 | 2.45 |
+| ST08 | 255 | 77 | 0.43 | 0.67 | 1.41 |
+| ST09 | 253 | 80 | 0.44 | 0.88 | 4.69 |
+| ST10 | 256 | 80 | 0.38 | 0.71 | 4.24 |
+| ST11 | 255 | 80 | 0.43 | 0.68 | 1.73 |
+| ST12 | 253 | 80 | 0.33 | 0.68 | 5.48 |
+| ST13 | 255 | 79 | 0.35 | 0.62 | 3.32 |
+| ST14 | 255 | 80 | 0.47 | 0.84 | 6.40 |
+| ST15 | 254 | 80 | 0.52 | 0.90 | 6.00 |
+| ST16 | 255 | 80 | 0.41 | 0.77 | 5.20 |
+| ST17 | 250 | 80 | 0.54 | 0.90 | 5.39 |
+| ST18 | 255 | 78 | 0.42 | 0.66 | 1.41 |
+| ST19 | 254 | 80 | 0.38 | 0.65 | 3.00 |
+| ST20 | 254 | 79 | 0.47 | 0.77 | 2.45 |
+| ST21 | 254 | 80 | 0.27 | 0.58 | 5.00 |
 
-A mean under half a 5-bit step (the photographs' 250-odd colours cluster
-tightly) with a worst pixel 5-10 steps off; side by side with the original
+A mean about half a 5-bit step (the photographs' 250-odd colours cluster
+tightly) with a worst pixel 1.4-6.4 steps off: the last ten entries of
+the budget go to the colours a weighted cut would strand (before that
+the worst pixel was 5-10 steps off), and a photo pixel never shares an
+entry with the fixed region, because the game tints the picture's CRAM
+bank on its own during play (`docs/gfx_engine.md` "The picture tint")
+and a shared entry would escape the port's tint (it did: white speckles
+in the sky, 2026-09-08); side by side with the original
 (`build/sprites/remap_st01.png`) the difference is not visible at 1:1.
 The sprites and tiles are exact by construction (`sh_sprites.py
 --selftest` checks every colour is in the palette). Not reproduced by a

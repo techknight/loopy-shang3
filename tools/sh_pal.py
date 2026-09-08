@@ -27,17 +27,23 @@ blobs once per style, and the photo blobs once per stage; a stage's
 palette is fixed + style + photo.
 
 Quantiser: weighted median cut over the photo's used colours (at most 256:
-the picture is already indexed), colours already present in the fixed
-region taken as free, then a few Lloyd iterations with the fixed colours
-as immovable centroids, then nearest-colour remap over fixed + photo
-entries (never the style slots, so one photo blob serves every style).
-Ties always go to the lower index / the smaller colour.
+the picture is already indexed) for all but OUTLIER_ENTRIES of the budget;
+then the remaining entries go one at a time to the colour farthest from
+every entry so far (the rare colours a weighted cut would strand); then a
+few Lloyd iterations; then nearest-colour remap over the photo entries
+only -- never a fixed or style slot, because the game tints the picture's
+CRAM bank by itself during play (docs/gfx_engine.md "The picture tint")
+and the port tints the photo region of the palette the same way, so a
+photo pixel on a shared entry would escape the tint. One photo blob
+serves every style. Ties always go to the lower index / the smaller
+colour.
 
     python3 tools/sh_pal.py --selftest      # synthetic data, no disc
 """
 import sys
 
 LLOYD_ITERATIONS = 8
+OUTLIER_ENTRIES = 10
 
 
 def sat_rgb(word):
@@ -132,8 +138,19 @@ def quantise(hist, budget, fixed):
     items = sorted((c, w) for c, w in hist.items() if c not in fixed_set)
     if not items or budget <= 0:
         return []
-    cents = median_cut(items, budget)
     fixed_list = list(fixed)
+    # The median cut spends its boxes by weight, so a rare colour far from
+    # everything (a few pixels of spray in a sky) lands on a distant entry
+    # and shows as a speckle -- worst under the game's play-time tint,
+    # which flattens the common colours together. The last OUTLIER_ENTRIES
+    # go to the colours farthest from every entry, one at a time.
+    cents = median_cut(items, max(budget - OUTLIER_ENTRIES, 1))
+    while len(cents) < budget:
+        entries = fixed_list + cents
+        worst = max(items, key=lambda it: (dist2(it[0], entries[nearest(it[0], entries)]), it[0]))
+        if dist2(worst[0], entries[nearest(worst[0], entries)]) == 0:
+            break
+        cents.append(worst[0])
     for _ in range(LLOYD_ITERATIONS):
         entries = fixed_list + cents
         groups = [[] for _ in cents]
@@ -207,8 +224,15 @@ class Layout:
         return [loopy_word(c) if c else 0 for c in self.entries(style, photo)]
 
     def photo_entries(self, photo):
-        """fixed + photo only (no style slots): what the photo may map to."""
+        """fixed + photo only (no style slots)."""
         return self.entries(None, photo)
+
+    def photo_only_entries(self, photo):
+        """The photo slots alone: what a photo pixel may map to."""
+        e = [None] * 256
+        for i, c in enumerate(photo):
+            e[self.photo_base + i] = c
+        return e
 
     def fixed_entries(self):
         """The fixed region only, index 0 excluded: the nearest-colour
@@ -222,8 +246,13 @@ def photo_remap(layout, pix, pal):
     """Quantise one photograph into the layout -> (photo colours, remapped
     pixels, {'mean', 'max', 'rms', 'colours', 'used'})."""
     hist = histogram(pix, pal)
-    photo = quantise(hist, layout.photo_budget, layout.fixed)
-    entries = layout.photo_entries(photo)
+    # The photo maps onto its own entries only: the game tints the
+    # picture's CRAM bank on its own (the AutoColRamOffsetSet ramp,
+    # docs/gfx_engine.md), and the port tints [photo_base, 256) the same
+    # way, so a photo pixel on a fixed entry would escape the tint (seen
+    # as white speckles in a tinted sky, 2026-09-08).
+    photo = quantise(hist, layout.photo_budget, [])
+    entries = layout.photo_only_entries(photo)
     cmap = {}
     for i, c in enumerate(entries):
         if c is not None and c not in cmap:
@@ -303,11 +332,13 @@ def selftest():
     ok &= all(small.photo_base <= v or v <= len(fixed) for v in set(out))
     photo2, out2, st2 = photo_remap(small, pix, pal)
     ok &= photo2 == photo and out2 == out          # deterministic
-    # a photo that fits exactly loses nothing
+    # a photo that fits exactly loses nothing, and keeps its own entries
+    # even for colours the fixed region has (red and green)
     pal2 = [0x001F, 0x03E0, 0x0842, 0x1084, 0x2108] + [0] * 251
     pix2 = bytes([0, 1, 2, 3, 4] * 100)
     p3, o3, st3 = photo_remap(lay, pix2, pal2)
-    ok &= st3['max'] == 0 and len(p3) == 3        # red and green are fixed already
+    ok &= st3['max'] == 0 and len(p3) == 5
+    ok &= all(v >= lay.photo_base for v in set(o3))
     print('sh_pal selftest:', 'ok' if ok else 'FAILED')
     return bool(ok)
 

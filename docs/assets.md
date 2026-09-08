@@ -77,12 +77,10 @@ Nothing yet: M0 is the bring-up ROM.
 
 ## Debt register
 
-- **Picture quantisation under the tint** (M3, `tools/sh_pal.py`): 80
-  entries for a 256-colour photograph, chosen by a plain RGB median cut;
-  after the play-time tint compresses the colours the residual error
-  shows as speckles in smooth areas. Candidate fix: weight the cut and
-  the nearest-entry match by the tinted appearance (green dominates in
-  Classic).
+- **Picture quantisation** (M3, `tools/sh_pal.py`): 80 entries for a
+  256-colour photograph (`docs/gfx.md`, error per stage). The ten
+  outlier entries removed the speckles the play-time tint exposed; the
+  remaining error is banding measured at a mean under half a step.
 - **Tile selection tint** (M3, `platform/lp_scene_classic.c`): the
   original draws the selected tile with a gouraud tint (docs/rules.md);
   the port outlines it in palette entry 1 until a tint path exists.
