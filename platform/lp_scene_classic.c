@@ -35,6 +35,7 @@
 #include "lp_lz.h"
 #include "lp_pad.h"
 #include "lp_palfx.h"
+#include "lp_sfx.h"
 
 #include "classic.h"
 #include "sh_layouts.h"
@@ -1020,6 +1021,10 @@ void LP_SceneClassic(void)
 #endif
 
 	LP_PadHoldInit();
+	// GameMain's registration (sub_06032494) starts the stage's song:
+	// StageBgm(stage) -- the free mode plays for its stage 0x0609E5B8 = 0.
+	LP_SfxInit();
+	LP_SfxPlayBgm(LP_SfxStageSong(STAGE_MODE ? (unsigned) stage : 0));
 	// Seed 0 as main does, advanced LP_SCENE_FROM draws (376 reproduces
 	// the board verified under BizHawk, docs/game.md).
 	sh_rng_seed(&rng, 0);
@@ -1123,6 +1128,8 @@ void LP_SceneClassic(void)
 #ifdef LP_MODE_stage
 		// The HUD tasks' frames (Eve pool order: after the mode task).
 		sh_timer_frame(&timer, gm_frame);
+		if (timer.beep >= 0)
+			LP_SfxBeep(timer.beep);
 		sh_score_frame(&score);
 		sh_topscore_frame(&top, &score);
 		if (hud_on && (score.dirty || top.dirty))
@@ -1135,9 +1142,16 @@ void LP_SceneClassic(void)
 				ScoreFxStart(game.events[i].arg, x + CROP_X, y);
 			}
 #endif
-		for (i = 0; i < game.nevents; ++i)
-			if (game.events[i].type == SH_EV_MESSAGE)
-				MessageSet(game.events[i].arg, game.events[i].cell);
+		for (i = 0; i < game.nevents; ++i) {
+			const sh_event_t *e = &game.events[i];
+
+			if (e->type == SH_EV_MESSAGE)
+				MessageSet(e->arg, e->cell);
+			else if (e->type == SH_EV_SE)
+				LP_SfxPlaySe(e->arg);
+			else if (e->type == SH_EV_BGM)
+				LP_SfxPlayBgm(e->arg);
+		}
 		for (i = 0; i < game.nevents; ++i)
 			if (game.events[i].type == SH_EV_DELFX) {
 				int x, y;

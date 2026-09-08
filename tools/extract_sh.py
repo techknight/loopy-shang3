@@ -581,6 +581,8 @@ def main(argv):
     tint = [[store.prog.s16(sh_sprites.TINT_TABLE + 6 * k + 2 * j) for j in range(3)] for k in range(6)]
     gour = [[[store.prog.s16(sh_sprites.GOURAUD_TABLES + 24 * k + 6 * v + 2 * j) for j in range(3)]
              for v in range(4)] for k in range(5)]
+    # the stage-song table 0x060671AC (sub_06033D20, docs/audio_engine.md): 17 bytes
+    stage_song = list(store.prog.read(sh_sprites.STAGE_SONGS, 17))
     # the default ranking tables (copied to 0x060A0DA4 + mode*0x3C at boot):
     # 5 x {u32 score, 3-char name + 0, s16 stage+1, u8 player, u8} per mode
     rank = []
@@ -608,6 +610,9 @@ def main(argv):
           '// entry = the mode 0x0609E5A8 (0..3) when the stage has no picture to',
           '// reveal or in the free mode, 4 for a picture stage; 5 is unused (31s).',
           c_array('int8_t', 'sh_tint', '[6][3]', [v for t in tint for v in t], str, 3), '',
+          '// The stage-song table 0x060671AC (sub_06033D20): [0] the demo, [1..12]',
+          '// tbl[1 + stage % 12] for the stage game, [13] stage 0x1D, [14..16] Qingdao.',
+          c_array('uint8_t', 'sh_stage_song', '[17]', stage_song, str, 17), '',
           '// The default ranking tables 0x06072928 (5 entries a mode, copied to',
           '// 0x060A0DA4 + mode*0x3C at boot; TopScore starts from entry 0): {score, stage}.',
           'typedef struct { uint32_t score; uint16_t stage; char name[4]; } sh_rank_t;',
