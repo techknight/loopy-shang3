@@ -139,6 +139,7 @@ EDGE_GAME_HIDDEN = 0x060689D8     # s16[2][4] raw ids (0x060689D8 right, 0x06068
 EDGE_GAME = 0x060689E8            # s16[2][4] + 0x1D (0x060689E8 right, 0x060689F0 bottom)
 EDGE_GAME_ID_BASE = 0x1D          # the "+0x1d" in 0x0603F962
 TILE_ID_BASE = 0xB8               # the "+0xb8": the sheet's first sprite id
+GAME16_ID_BASE_ID = 0x1D          # the "+0x1d": the 16-colour chain's first sprite id
 NBG2_DESC = 0x0606FD64            # the NBG2 cell descriptor (PN = CG_GKEEP)
 FREE_TABLE = 0x06066A20           # the free mode's picture table (index 0x060A0E61), 21 entries
 FREE_TABLE_N = 21

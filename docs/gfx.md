@@ -197,8 +197,10 @@ in the sky, 2026-09-08); side by side with the original
 The sprites and tiles are exact by construction (`sh_sprites.py
 --selftest` checks every colour is in the palette). Not reproduced by a
 palette: the VDP1 gouraud brightening of selected / hint-lit tiles (mode 4,
-tables 0..3) and the half-transparent hidden-tile pass; those are the
-drawer's business (M4).
+tables 0..3: a flat tint through the 16-entry reserve, `docs/assets.md`
+6), the shadow pieces (VDP1 shadow mode halves the pixel beneath: a
+nearest-half LUT, deviation 7) and the half-transparent hidden-tile pass
+(open).
 
 ### Sizes (LZSS, `extract_sh.py --report`)
 

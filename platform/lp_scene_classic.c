@@ -49,6 +49,7 @@ static uint8_t tiles[65536];                       // the tile style's sheet
 static uint8_t cursor_cells[58752];                // the cursor frames
 static uint8_t frame_cells[25984];                 // the NBG2 8x8 cells
 static uint8_t delfx_pix[SH_DELFX_RAW_MAX];        // the style's removal-burst frames
+static uint8_t shadow_pix[SH_SHADOW_RAW];          // the shadow pieces
 // The composed board: photo + text + tiles, the framebuffer's restore image.
 static uint8_t board_img[LP_FB_W * LP_FB_H];
 
@@ -65,6 +66,40 @@ static int tint_off[3];
 // gets a copy with the flat offset (the mean of the gouraud table's four
 // keys, minus 16) -- via a LUT over the tile region. The copies are kept
 // while any tinted tile is on screen and dropped when none is.
+// The current palette, and the shadow LUT over it (docs/assets.md 7): the
+// original's shadow pieces halve what lies beneath (VDP1 shadow mode);
+// the port maps each entry to the entry nearest half its colour.
+static uint16_t cur_pal[256];
+static uint8_t half_lut[256];
+
+static void PalSet(unsigned i, uint16_t c)
+{
+	cur_pal[i] = c;
+	LP_PalSet(i, c);
+}
+
+static void ShadowLutBuild(void)
+{
+	unsigned i, j;
+
+	half_lut[0] = 0;
+	for (i = 1; i < 256; ++i) {
+		int r = ((cur_pal[i] >> 10) & 31) / 2, g = ((cur_pal[i] >> 5) & 31) / 2, b = (cur_pal[i] & 31) / 2;
+		unsigned best = 0, bestd = ~0u;
+
+		for (j = 1; j < 256; ++j) {
+			int dr = ((cur_pal[j] >> 10) & 31) - r, dg = ((cur_pal[j] >> 5) & 31) - g, db = (cur_pal[j] & 31) - b;
+			unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
+
+			if (d < bestd) {
+				bestd = d;
+				best = j;
+			}
+		}
+		half_lut[i] = (uint8_t) best;
+	}
+}
+
 static uint8_t tint_lut[256];   // tile index -> reserve entry (0 = unassigned)
 static unsigned tint_used;      // copies assigned
 static int tint_off[3];         // the current table's flat offset
@@ -74,8 +109,8 @@ static void PhotoPalette(void)
 	unsigned i;
 
 	for (i = SH_PAL_PHOTO_BASE; i < 256; ++i)
-		LP_PalSet(i, LP_ColOffset(sh_game_pal[style][pic_index][i],
-		                          tint_off[0], tint_off[1], tint_off[2]));
+		PalSet(i, LP_ColOffset(sh_game_pal[style][pic_index][i],
+		                       tint_off[0], tint_off[1], tint_off[2]));
 }
 
 // HFIT=crop (docs/assets.md 1): the 320-wide screen shown from x = 34.
@@ -143,7 +178,7 @@ static uint8_t TintEntry(uint8_t v)
 	if (tint_used < SH_PAL_TINT_N) {
 		uint8_t e = (uint8_t) (SH_PAL_TINT_BASE + tint_used++);
 
-		LP_PalSet(e, want);
+		PalSet(e, want);
 		tint_lut[v] = e;
 		return e;
 	}
@@ -162,6 +197,28 @@ static uint8_t TintEntry(uint8_t v)
 		}
 	tint_lut[v] = (uint8_t) best;
 	return (uint8_t) best;
+}
+
+// A shadow piece: where the sprite is opaque, the pixel beneath goes to
+// the entry nearest half its colour (docs/assets.md 7).
+static void BlitShadow(const sh_def_t *d, int x, int y)
+{
+	const uint8_t *src = shadow_pix + d->off;
+	int w = d->w, h = d->h;
+	int sx = x + d->hx, sy = y + d->hy;
+	int x0 = sx < clip_x0 ? clip_x0 - sx : 0, y0 = sy < clip_y0 ? clip_y0 - sy : 0;
+	int x1 = sx + w > clip_x1 ? clip_x1 - sx : w;
+	int y1 = sy + h > clip_y1 ? clip_y1 - sy : h;
+	int r, c;
+
+	for (r = y0; r < y1; ++r) {
+		const uint8_t *s = src + r * w + x0;
+		uint8_t *dst = board_img + (sy + r) * LP_FB_W + sx + x0;
+
+		for (c = x0; c < x1; ++c, ++s, ++dst)
+			if (*s)
+				*dst = half_lut[*dst];
+	}
 }
 
 // The tinted face: gouraud table `table`'s flat offset (docs/assets.md 6).
@@ -261,6 +318,16 @@ static void CellPos(unsigned c, int *x, int *y)
 	*y = b->origin_y + row * 10 - layer * 4;
 }
 
+static const sh_def_t *ShadowDef(unsigned id)
+{
+	unsigned k;
+
+	for (k = 0; k < SH_SHADOW_N; ++k)
+		if (sh_shadow_id[k] == id)
+			return &sh_shadow_def[k];
+	return &sh_shadow_def[0];
+}
+
 static void Tile(unsigned c)
 {
 	const sh_board_t *b = &game.board;
@@ -283,8 +350,11 @@ static void Tile(unsigned c)
 	e = sh_tile_edge[style][game.face_down][1][vis & 3];
 	if ((vis & 3) && e)
 		BlitDef(tiles, &sh_tile_def_a[e], x, y);
-	// The shadow pieces (sh_game_edge, CG_GAME ids drawn with a colour
-	// override) are not composed yet: docs/assets.md debt.
+	// 4. the shadow pieces (sprite ids sh_game_edge, the normal pass).
+	if (vis & 0xC)
+		BlitShadow(ShadowDef(sh_game_edge[0][(vis & 0xC) >> 2]), x, y);
+	if (vis & 3)
+		BlitShadow(ShadowDef(sh_game_edge[1][vis & 3]), x, y);
 }
 
 // Back to front: layers 0..4, rows top to bottom, columns left to right,
@@ -486,7 +556,7 @@ void LP_SceneClassic(void)
 	stage = 29;
 	pic_index = sh_free_pic[0];
 	for (i = 0; i < 256; ++i)
-		LP_PalSet(i, sh_game_pal[style][pic_index][i]);
+		PalSet(i, sh_game_pal[style][pic_index][i]);
 	TintReset();
 	// The play-time tint, sh_tint[mode] in the free mode (sub_06033B60(1)
 	// at GameMain frame 0x1E, under the fade-in from black -- the port
@@ -495,11 +565,13 @@ void LP_SceneClassic(void)
 		tint_off[i] = sh_tint[0][i];
 	PhotoPalette();
 	ramp.active = 0;
+	ShadowLutBuild();
 	LP_LzUnpack(pic, &sh_st_lz[pic_index]);
 	LP_LzUnpack(tiles, &sh_tile_lz[style]);
 	LP_LzUnpack(cursor_cells, &sh_game_bg_lz);
 	LP_LzUnpack(frame_cells, &sh_game_cells_lz);
 	LP_LzUnpack(delfx_pix, &sh_delfx_lz[style]);
+	LP_LzUnpack(shadow_pix, &sh_shadow_lz);
 	memset(delfx, 0, sizeof delfx);
 
 	LP_PadHoldInit();
@@ -543,8 +615,13 @@ void LP_SceneClassic(void)
 					from[k] = (int8_t) tint_off[k];
 				LP_ColRampStart(&ramp, game.events[i].arg, -1, -1, from, to);
 			}
-		if (ramp.active && LP_ColRampFrame(&ramp, tint_off))
+		if (ramp.active && LP_ColRampFrame(&ramp, tint_off)) {
 			PhotoPalette();
+			if (!ramp.active) {
+				ShadowLutBuild();
+				ComposeAll();
+			}
+		}
 
 		// What changed on the board this frame, and the rectangles it
 		// touches: a tile placed (the build-up) or removed (a match's

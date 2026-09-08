@@ -207,6 +207,11 @@ def main(argv):
         delfx_first.append(first)
         delfx_blobs.append(blob)
         delfx_defs.append(defs)
+    # the shadow pieces the drawer submits after a tile's edges (sprite ids
+    # 0x1D + 0x060689E8/F0[..], sh_game_edge), packed apart as well
+    shadow_ids = sorted(set(sh_sprites.GAME16_ID_BASE_ID + v for k in store.edge_tables()['game'] for v in k if v))
+    shadow_blob, shadow_defs = pack_sprites([game_sprites[i] for i in shadow_ids], lut0)
+    golden['game.shadow'] = sha(shadow_blob)
     golden['game.delfx'] = sha(b''.join(delfx_blobs) + b''.join(struct.pack('>HH', i, f) for sq in delfx_seq for i, f in sq))
     golden['game.spr'] = sha(spr_blob)
     golden['game.def'] = sha(defs_bytes(spr_defs))
@@ -254,6 +259,7 @@ def main(argv):
         gblobs.append(('sh_blob_game_spr', len(spr_blob), sh_lz.compress(spr_blob), 'game_spr.lz'))
         for st, b in enumerate(delfx_blobs):
             gblobs.append((f'sh_blob_delfx{st}', len(b), sh_lz.compress(b), f'delfx{st}.lz'))
+        gblobs.append(('sh_blob_shadow', len(shadow_blob), sh_lz.compress(shadow_blob), 'shadow.lz'))
         for name in TILE_SHEETS:
             lab = name[3:].lower()
             gblobs.append((f'sh_blob_tile_{lab}', len(tile_blobs[lab]), sh_lz.compress(tile_blobs[lab]), f'tile_{lab}.lz'))
@@ -423,6 +429,14 @@ def main(argv):
           '// pieces; the shadow edges 128..133). Definitions 0x17..0x19 and 16-colour',
           '// 0x63..0x65 carry the definers\' h-4 (docs/gfx_engine.md section 2).',
           f'static const lp_lz_t sh_game_spr_lz = {lz("sh_blob_game_spr")};',
+          '// The shadow pieces (docs/rules.md step 4): the sprites sh_game_edge names,',
+          '// packed apart; sh_shadow_def[k] is sprite id sh_shadow_id[k] with off',
+          '// into sh_shadow_lz (nibble 15 of the 16-colour set, palette 1: near black).',
+          f'#define SH_SHADOW_N {len(shadow_ids)}',
+          f'#define SH_SHADOW_RAW {len(shadow_blob)}',
+          f'static const lp_lz_t sh_shadow_lz = {lz("sh_blob_shadow")};',
+          'static const uint8_t sh_shadow_id[SH_SHADOW_N] = { ' + ', '.join(str(i) for i in shadow_ids) + ' };',
+          c_defs('sh_shadow_def', shadow_defs),
           '// PaiDelEffect (docs/game.md): per tile style, its frames (16-colour',
           '// definitions first..last, packed apart: sh_delfx_def[style][id - first]',
           '// with off into the style blob) and its {id, frames} sequence, the',

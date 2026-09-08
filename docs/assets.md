@@ -76,6 +76,14 @@ below.
    (`docs/gfx.md`). The animation is lost; the colour is the average the
    original shows.
 
+7. **Tile shadows**: the drawer's shadow pieces (`docs/rules.md` step
+   4) are VDP1 sprites in shadow mode: where the piece is opaque, the
+   pixel beneath (a lower tile, the photograph) is halved. With a
+   palette framebuffer the port maps each entry to the palette entry
+   nearest half its colour (a LUT rebuilt when the palette changes), so
+   a shadow is as dark as the nearest existing colour allows -- exact
+   over the tinted photograph's green ramp, approximate on tile faces.
+
 ## Additions (not in the original)
 
 - Loopy XN-110 mouse support, standing in for the Saturn mouse the game
@@ -92,8 +100,6 @@ Nothing yet: M0 is the bring-up ROM.
   256-colour photograph (`docs/gfx.md`, error per stage). The ten
   outlier entries removed the speckles the play-time tint exposed; the
   remaining error is banding measured at a mean under half a step.
-- **Tile shadow pieces** (M3): `sh_game_edge` (the CG_GAME edge ids the
-  drawer submits with a colour override, CMDCOLR 0x2210) are not composed.
 - **The initial tint ramp** (M3): the original ramps the picture from
   full colour to the tint during the scene's fade-in from black
   (`sub_0603355A`); the port starts tinted, with the fade-in still to
