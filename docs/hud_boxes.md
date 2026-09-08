@@ -207,11 +207,14 @@ Draw list (x = 160, y0 = 116, or 108 in Qingdao; ids `0x0609E498 + def`, CMDCOLR
 |---|---|---|---|
 | 0xC | 144x88 plate (bank 6) | (160, y0) | always |
 | 5 | 40x16 "PAUSE" (bank 3) | (160, y0 - 20) | always |
-| 7 | 48x8 RESUME | (160, y0 + 16) | item 0 |
-| 6 | 32x8 QUIT | (160, y0 + 29) | item 1 |
-| 4 | 104x8 ORIGINAL MODE | (160, y0 + 42) | item 2 |
+| 7 | 48x8 RESUME | (160, y0 - 4) | item 0 |
+| 6 | 32x8 QUIT | (160, y0 + 9) | item 1 |
+| 4 | 104x8 ORIGINAL MODE | (160, y0 + 22) | item 2 |
 
-Items go through `sub_06037358(rec, def, i, dy)`: `y += dy`, CMDCOLR bank = `def 1's bank (9)` when
+Items go through `sub_06037358(rec, def, i, dy)`: `y += dy` **on the request's y as the title
+left it** (y0 - 20; the dy arguments are 16, 13, 13, so the items sit 4 above and 9 and 22
+below the plate's centre -- the port had them 20 lower until 2026-09-10, when the continue
+board's YES/NO were measured against the original at y0 + 2 / y0 + 18), CMDCOLR bank = `def 1's bank (9)` when
 `sel == i and (counter & 0x10) == 0`, else the item's own bank (10) -- the selected item flashes
 between palettes 16 frames on / 16 off, restarting on every move. Poll `sub_060368FC`: 1 resume, 2
 quit, 3 original mode, -1 cancel.
@@ -219,7 +222,8 @@ quit, 3 original mode, -1 cancel.
 ResetBoard is the same body with: pick = `sub_06023BE6(2, 1)` (Start also picks), cancel =
 `sub_06023F22(2)` only; two items, Up -> sel 0, Down -> sel 1; on pick g+0x69 = 0, result = sel + 1,
 `sub_060AB910(7, 0)`, close(0, 1), SFX 0xC; cancel: result -1, SFX 0xF. Draw: plate 0xC, title def 8
-(48x16 "RESET", bank 3) at y0 - 20, def 0xB YES at y0 + 22, def 3 NO at y0 + 38.
+(48x16 "RESET", bank 3) at y0 - 20, def 0xB YES at y0 + 2 (dy 22 from the title's y), def 3 NO
+at y0 + 18 (dy 16).
 
 ## 5. ContinueBoard (task 0x06036CF8, reg `sub_06036C20(g)`, work 0x58)
 
@@ -244,7 +248,8 @@ old = sel; if Up == 0 (either pad): sel = 0; if Down == 0: sel = 1; if changed: 
 Draw (y0 = 116 / 108): plate def 0xC at (160, y0); title def 0 (72x16 "CONTINUE", bank 3) at
 (**152**, y0 - 20); seconds `s = countdown / 60`: if s >= 10 def `0xE + s/10` (8x16 digits
 0xE..0x17, bank 4) at (195, y0 - 20) and def `0xE + s%10` at (203, y0 - 20), else only `0xE + s` at
-(195, y0 - 20); then x = 160, def 0xB YES at y0 + 22 (item 0), def 3 NO at y0 + 38 (item 1),
+(195, y0 - 20); then x = 160, def 0xB YES at y0 + 2 (item 0, dy 22 from the title's y), def 3 NO
+at y0 + 18 (item 1, dy 16),
 flashing as in section 4. Poll `sub_06037038`: 1 continue, 2 give up (0 = open, also when no board).
 
 ## 6. TryAgainBoard (task 0x06037136, reg `sub_0603705E(g)`, work 0x54)
@@ -263,8 +268,8 @@ Up -> sel 0, Down -> sel 1 (either pad); change: counter = 0, SFX 6
 ```
 
 Draw (y0 = 116 / 108): plate def 0xD (208x88, bank 6) at (160, y0); title def 0xA (72x16, bank 3) at
-(160, y0 - 20); item 0 def 9 (112x8 "SAME PATTERN", inferred) at y0 + 22; item 1 def 2 (112x8 "NEW
-PATTERN") at y0 + 38; flashing as above. Poll `sub_06037328`: 1 = same deal, 2 = new deal
+(160, y0 - 20); item 0 def 9 (112x8 "SAME PATTERN", inferred) at y0 + 2 (dy 22 from the title's
+y); item 1 def 2 (112x8 "NEW PATTERN") at y0 + 18 (dy 16); flashing as above. Poll `sub_06037328`: 1 = same deal, 2 = new deal
 (`docs/rules.md`).
 
 ## 7. WinBox (task 0x0603A210, reg `sub_0603A150(quadA, quadB, dir, frames)`, work 0x74)

@@ -853,11 +853,15 @@ static struct {
 	uint8_t item_hi[3][112 * 8];     // the same through bank 9
 	uint8_t digit[10][8 * 16];       // ContinueBoard's seconds, defs 0xE..0x17
 } menu;
+// The items' y from the plate's: sub_06037358 adds each item's dy to the
+// request's y as the title left it (y0 - 20), so the pause board's 16,
+// 13, 13 land at y0 - 4, 9, 22 and the two-item boards' 22, 16 at y0 + 2,
+// 18 (docs/hud_boxes.md 4, measured on the original's continue board).
 static const uint8_t pause_item_def[3] = { 7, 6, 4 };
-static const int8_t pause_item_dy[3] = { 16, 29, 42 };
+static const int8_t pause_item_dy[3] = { -4, 9, 22 };
 static const uint8_t yesno_item_def[2] = { 0xB, 3 };
 static const uint8_t again_item_def[2] = { 9, 2 };
-static const int8_t two_item_dy[2] = { 22, 38 };
+static const int8_t two_item_dy[2] = { 2, 18 };
 #define PAUSE_X 160
 #define PAUSE_Y0 116
 #define BACKDROP_Y 80
