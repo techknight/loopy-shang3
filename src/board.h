@@ -89,6 +89,9 @@ void sh_board_deal(sh_board_t *b, const uint32_t layout[SH_LAYOUT_WORDS],
 // reaches after its one-tile-per-frame walk).
 void sh_board_place_all(sh_board_t *b);
 
+// sub_060396F0(buf, N) on its own, for the other modes' deals (docs/rules.md).
+void sh_board_facelist(uint8_t *list, unsigned n, sh_rng_t *rng, unsigned option);
+
 // The generation-time / no-move free test (sub_06040480): fills the free
 // list, returns its length.
 unsigned sh_board_free_list(sh_board_t *b);

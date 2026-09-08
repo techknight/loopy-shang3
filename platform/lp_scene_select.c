@@ -305,10 +305,10 @@ static void ModeInput(const sh_cursor_in_t *in)
 	}
 	if (pick) {
 		if (!sm.confirmed && !sm.players_up && !sm.stage_up) {
-			// the mode picked: its rules (the panel rows printed); only
-			// Classic is ported -- the others are denied here (SFX 0x2E,
-			// the debt register)
-			if (sm.mode != 0) {
+			// the mode picked: its rules (the panel rows printed); Classic
+			// and Great Wall are ported -- the others are denied here (SFX
+			// 0x2E, the debt register)
+			if (sm.mode != 0 && sm.mode != 1) {
 				LP_SfxPlaySe(0x2E);
 			} else {
 				sm.confirmed = 1;

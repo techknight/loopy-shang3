@@ -77,6 +77,10 @@ below.
      Z; the footer still names the Saturn's buttons); the MUSIC switch
      pauses and resumes the song through the sound library; the AUDIO
      item has no effect (a mono synth).
+   - **Great Wall** (2026-09-10, docs/greatwall.md): the wall's bounce
+     on a landing shifts the whole display for a frame or two (the
+     original offsets the tiles alone); the landing puff
+     (`sub_0603E924`) is not drawn.
    - **The select screen** (2026-09-09, docs/select.md): the picture is
      cropped to columns 32..287 (its dragon borders lose 32 px each);
      the password panel (208 px from x 104) is drawn 24 px further left
@@ -209,11 +213,11 @@ below.
 
 - **The attract's other games** (M5, docs/demo.md): the original's
   demo cycles Classic, Great Wall, Beijing and Qingdao with its count;
-  the port's shows Classic every time (the count still picks the tile
-  set and the cursor style).
-- **The other games in the select** (M5, docs/select.md): SelMain is
-  ported, but Great Wall and Beijing are denied at the first pick (SFX
-  0x2E) until their modes exist; Golden Tile needs two pads.
+  the port's shows Classic and Great Wall (the count's 0 and 1) and
+  Classic again for the other two.
+- **Beijing and Golden Tile in the select** (M5, docs/select.md):
+  Beijing is denied at the first pick (SFX 0x2E) until its mode
+  exists; Golden Tile needs two pads.
 - **The bonus title's rainbow** (M7, docs/bonus.md): extract the gouraud
   tables the BonusBoard quads and the face-up card use (VDP1 VRAM, loaded
   with CG_BNS?) and bake them into the sprites at extraction, so the

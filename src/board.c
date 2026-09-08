@@ -96,13 +96,13 @@ int sh_board_is_free(const sh_board_t *b, unsigned c)
 
 // sub_060396F0(buf, N): the face list -- 36 quads in kind order, 100 quad
 // swaps, then 25 * option pair swaps.
-static void FaceList(sh_board_t *b, unsigned n, sh_rng_t *rng, unsigned option)
+void sh_board_facelist(uint8_t *list, unsigned n, sh_rng_t *rng, unsigned option)
 {
 	unsigned k, j, i;
 
 	for (k = 0; k < SH_KINDS; ++k)
 		for (j = 0; j < 4; ++j)
-			b->facelist[4 * k + j] = (uint8_t) (kind_order[k] * 4 + j + 1);
+			list[4 * k + j] = (uint8_t) (kind_order[k] * 4 + j + 1);
 	if (n > 3) {
 		unsigned nq = n / 4;
 		unsigned np = n / 2;
@@ -115,9 +115,9 @@ static void FaceList(sh_board_t *b, unsigned n, sh_rng_t *rng, unsigned option)
 
 			if (c == a)
 				++c;
-			memcpy(t, &b->facelist[a * 4], 4);
-			memcpy(&b->facelist[a * 4], &b->facelist[c * 4], 4);
-			memcpy(&b->facelist[c * 4], t, 4);
+			memcpy(t, &list[a * 4], 4);
+			memcpy(&list[a * 4], &list[c * 4], 4);
+			memcpy(&list[c * 4], t, 4);
 		}
 		for (i = 0; i < swaps; ++i) {
 			unsigned a = Draw(rng, np);
@@ -126,11 +126,16 @@ static void FaceList(sh_board_t *b, unsigned n, sh_rng_t *rng, unsigned option)
 
 			if (c == a)
 				++c;
-			memcpy(t, &b->facelist[a * 2], 2);
-			memcpy(&b->facelist[a * 2], &b->facelist[c * 2], 2);
-			memcpy(&b->facelist[c * 2], t, 2);
+			memcpy(t, &list[a * 2], 2);
+			memcpy(&list[a * 2], &list[c * 2], 2);
+			memcpy(&list[c * 2], t, 2);
 		}
 	}
+}
+
+static void FaceList(sh_board_t *b, unsigned n, sh_rng_t *rng, unsigned option)
+{
+	sh_board_facelist(b->facelist, n, rng, option);
 }
 
 // sub_0604026C.

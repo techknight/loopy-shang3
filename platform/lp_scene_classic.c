@@ -50,6 +50,7 @@ int LP_SoundUp(void);
 #include "sh_game.h"
 #include "bonus.h"
 #include "sh_bonus.h"
+#include "greatwall.h"
 
 static sh_classic_t game;
 
@@ -511,10 +512,36 @@ static void TilesLeft(void)
 
 // --- the tiles (sub_0603F962's output per tile, docs/rules.md) -----------------
 
+// Great Wall (docs/greatwall.md): a tile at (row, col) draws at (originX
+// + col * 8, originY + row * 20), a falling one 5 px lower a sub-step, a
+// sliding one 2 px aside a sub-step; the board's bounce goes through the
+// display shift.
+static void GwCellPos(unsigned c, int *x, int *y)
+{
+	const sh_board_t *b = &game.board;
+	uint8_t s = b->cell[c].state;
+	int row = GW_ROW(c), col = GW_COL(c);
+
+	*x = b->origin_x + col * 8 - CROP_X;
+	*y = b->origin_y + row * 20;
+	if ((s & 0x38) == GW_ST_FALL)
+		*y += (s & 3) * 5;
+	else if ((s & 0x38) == GW_ST_SLIDE_L)
+		*x -= (s & 3) * 2;
+	else if ((s & 0x38) == GW_ST_SLIDE_R)
+		*x += (s & 3) * 2;
+}
+
 static void CellPos(unsigned c, int *x, int *y)
 {
 	const sh_board_t *b = &game.board;
-	int layer = (int) ((c - SH_GRID_ORIGIN) / SH_GRID_LAYER);
+	int layer;
+
+	if (game.mode == 1) {
+		GwCellPos(c, x, y);
+		return;
+	}
+	layer = (int) ((c - SH_GRID_ORIGIN) / SH_GRID_LAYER);
 	int row = (int) (((c - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS);
 	int col = (int) ((c - SH_GRID_ORIGIN) % SH_GRID_COLS);
 
@@ -576,6 +603,73 @@ static void Tile(unsigned c)
 		BlitShadow(ShadowDef(sh_game_edge[1][vis & 3]), x, y);
 }
 
+// Great Wall's tile (sub_06042A58): the face from sheet B (the wall and
+// the face-down back = record 147's), the selection's tint, the removal
+// sequence's frame; then the two bevels above and left of it (0x9A /
+// 0x98, or the walls' 0x9B / 0x99, for every tile face down).
+static void GwTile(unsigned c)
+{
+	const sh_board_t *b = &game.board;
+	const sh_cell_t *k = &b->cell[c];
+	int wall = k->face == GW_WALL;
+	const sh_tile_t *t = wall ? 0 : &b->tile[k->face - 1];
+	int cell = (game.face_down || wall) ? sh_tile_face[style][147].cell : sh_tile_face[style][k->face].cell;
+	unsigned edge_r = (wall || game.face_down) ? 0x9B : 0x9A;
+	unsigned edge_b = (wall || game.face_down) ? 0x99 : 0x98;
+	int x, y, drawn = 0;
+
+	GwCellPos(c, &x, &y);
+	if (x + 12 <= clip_x0 || x - 12 >= clip_x1 || y + 8 <= clip_y0 || y - 16 >= clip_y1)
+		return;
+	if (t && t->playing && !game.face_down) {
+		int si = sh_tile_face[style][k->face].seq;
+		unsigned id = sh_tile_seq[style][si][t->seq_index][0];
+
+		if (id < 156) {
+			BlitDef(tiles, &sh_tile_def_b[id], x, y);
+			drawn = 1;
+		}
+	}
+	if (!drawn) {
+		int table = -1;
+
+		if ((k->state & 0xC0) == SH_ST_SEL_P1)
+			table = 0;
+		else if ((k->state & 0xC0) == SH_ST_HINT)
+			table = k->state == SH_ST_HINT ? 2 : 3;
+		if (table >= 0 && !game.face_down)
+			BlitDefTinted(tiles, &sh_tile_def_b[cell], x, y, table);
+		else
+			BlitDef(tiles, &sh_tile_def_b[cell], x, y);
+	}
+	BlitDef(tiles, &sh_tile_def_b[edge_r], x, y);
+	BlitDef(tiles, &sh_tile_def_b[edge_b], x, y);
+}
+
+// sub_0604288C's order: along the anti-diagonals col + 2 * row, so a
+// lower row's bevels cover the row above and a right neighbour's the
+// tile to its left; a tile in the middle of a fall is drawn one step
+// later (from the cell to its right).
+static void GwBoard(void)
+{
+	const sh_board_t *b = &game.board;
+	int d, row;
+
+	for (d = 0; d < 32 + 2 * 8; ++d)
+		for (row = 0; row < GW_ROWS; ++row) {
+			int col = d - 2 * row;
+			unsigned c;
+
+			if (col < 0 || col >= GW_COLS)
+				continue;
+			c = GW_CELL(row, col);
+			if (b->cell[c].face && !gw_falling_moving(b->cell[c].state))
+				GwTile(c);
+			if (col >= 1 && b->cell[c - 1].face && gw_falling_moving(b->cell[c - 1].state))
+				GwTile(c - 1);
+		}
+}
+
 // Back to front: layers 0..4, rows top to bottom, columns left to right,
 // so a tile's right and bottom edges are covered by the tiles beside and
 // below it and a higher layer covers a lower. Only the cells whose pieces
@@ -589,6 +683,10 @@ static void Board(void)
 	const sh_board_t *b = &game.board;
 	int layer;
 
+	if (game.mode == 1) {
+		GwBoard();
+		return;
+	}
 	for (layer = 0; layer < SH_LAYERS; ++layer) {
 		int ox = b->origin_x - layer * 4 - CROP_X, oy = b->origin_y - layer * 4;
 		// cx = ox + col*8: pieces reach x in [cx-8, cx+20) -> cols with
@@ -627,7 +725,8 @@ static void ComposeClip(void)
 
 static void ComposeAll(void)
 {
-	sh_board_visibility(&game.board);
+	if (game.mode == 0)
+		sh_board_visibility(&game.board);
 	ClipAll();
 	ComposeClip();
 	LP_FbBackdrop(board_img);
@@ -653,6 +752,12 @@ static void ComposeTile(unsigned c)
 	int px, py;
 
 	CellPos(c, &px, &py);
+	if (game.mode == 1) {
+		// the face and bevels (-12..+12, -16..+8) plus a fall's 15 px or a
+		// slide's 6 px since the last frame, 8 px of margin
+		ComposeRect(px - 12 - 6 - 8, py - 16 - 8, 24 + 12 + 16, 24 + 15 + 16);
+		return;
+	}
 	ComposeRect(px - 8 - 8, py - 12 - 8, 16 + 4 + 16, 20 + 4 + 16);
 }
 
@@ -2536,7 +2641,7 @@ int LP_SceneClassic(void)
 		mask_colour = (uint8_t) best;
 	}
 	LP_LzUnpack(pic, &sh_st_lz[pic_index]);
-	LP_LzUnpack(tiles, &sh_tile_lz[style]);
+	LP_LzUnpack(tiles, &sh_tile_lz[lp_game.mode == 1 ? 3 + style : style]);   // sheet A, or B for Great Wall
 	LP_LzUnpack(cursor_cells, &sh_game_bg_lz);
 	LP_LzUnpack(frame_cells, &sh_game_cells_lz);
 	LP_LzUnpack(delfx_pix, &sh_delfx_lz[style]);
@@ -2559,8 +2664,12 @@ int LP_SceneClassic(void)
 	// GameMain's registration (frame 0): the cursor slides in; the Classic
 	// task itself registers at sub_06032A40 (frame 100): the deal and the
 	// build-up (sh_classic_register below).
-	sh_classic_start(&game, sh_layout_classic[stage], &lp_game.rng,
-	                 lp_game.option[LP_OPT_SHUFFLE], !STAGE_MODE);
+	if (lp_game.mode == 1)
+		sh_greatwall_start(&game, sh_layout_greatwall[stage], &lp_game.rng,
+		                   lp_game.option[LP_OPT_SHUFFLE], !STAGE_MODE);
+	else
+		sh_classic_start(&game, sh_layout_classic[stage], &lp_game.rng,
+		                 lp_game.option[LP_OPT_SHUFFLE], !STAGE_MODE);
 	// docs/hud_boxes.md: no boxes in the free mode or with 0x060A0D98 = 0
 	if (!lp_game.option[LP_OPT_BOXES])
 		game.boxes_on = 0;
@@ -2645,7 +2754,7 @@ int LP_SceneClassic(void)
 				// (0x0609E58E == 1, docs/stage_clear.md; the free mode and
 				// stage 1 measured (-15, -4, -15) under BizHawk).
 				for (i = 0; i < 3; ++i)
-					to[i] = sh_tint[STAGE_MODE && bonus_stage ? 4 : 0][i];
+					to[i] = sh_tint[STAGE_MODE && bonus_stage ? 4 : lp_game.mode][i];   // the mode's tint (Great Wall's is the night)
 				LP_ColRampStart(&ramp, 1, -1, -1, zero, to);
 			}
 			// The stage game reaches sub_06032A40 through WaitEveExec(0x1E)
@@ -2654,11 +2763,18 @@ int LP_SceneClassic(void)
 			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64)) {
 				hud_on = 1;
 				stage_board_on = 0;              // GameMain +0x64: the board kills itself
-				sh_classic_register(&game);
+				if (game.mode == 1)
+					sh_greatwall_register(&game);
+				else
+					sh_classic_register(&game);
 				demo.msg_on = 1;                 // GameMain +0x6C (sub_06032A40)
 			}
-			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64) + 0x32)
-				sh_classic_go(&game);
+			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64) + 0x32) {
+				if (game.mode == 1)
+					sh_greatwall_go(&game);
+				else
+					sh_classic_go(&game);
+			}
 			if (fade_a.active && LP_ColRampFrame(&fade_a, off_a))
 				pal_dirty |= 1;
 			if (fade_b.active && LP_ColRampFrame(&fade_b, off_b))
@@ -2692,18 +2808,40 @@ int LP_SceneClassic(void)
 		// R leaves the timer two seconds, to reach the continue boards by
 		// a time-out; held for a second it leaves one tile instead (a
 		// no-moves stop with time left: the try-again path).
-		if (in.l == 0 && game.state == SH_CL_PLAY)
-			sh_classic_debug_clear(&game);
-		if (in.r == 60 && game.state == SH_CL_PLAY)
-			sh_classic_debug_stuck(&game);
+		if (in.l == 0 && game.state == SH_CL_PLAY) {
+			if (game.mode == 1)
+				sh_greatwall_debug_clear(&game);
+			else
+				sh_classic_debug_clear(&game);
+		}
+		if (in.r == 60 && game.state == SH_CL_PLAY) {
+			if (game.mode == 1)
+				sh_greatwall_debug_stuck(&game);
+			else
+				sh_classic_debug_stuck(&game);
+		}
 		if (STAGE_MODE && in.r == 0 && game.state == SH_CL_PLAY && timer.rem > 120) {
 			timer.rem = timer.disp = 120;
 			sh_score_op(&score, 2, 20000);       // and a score that ranks (the naming)
 		}
 #endif
-		sh_classic_frame(&game, &in, frame++);
+		if (game.mode == 1)
+			sh_greatwall_frame(&game, &in, frame++);
+		else
+			sh_classic_frame(&game, &in, frame++);
 		if (lp_game.demo)
 			DemoFrame();
+		if (game.mode == 1) {
+			// the board's bounce (sub_0604288C: the tiles' y): the display
+			// shifted instead of the wall recomposed (docs/assets.md 1)
+			static int last_bounce;
+			int dy = game.gw_bounce >> 16;
+
+			if (dy != last_bounce) {
+				LP_FbDisplayShift(dy);
+				last_bounce = dy;
+			}
+		}
 
 		if (STAGE_MODE) {
 		// The HUD tasks' frames (Eve pool order: after the mode task).
@@ -2730,8 +2868,12 @@ int LP_SceneClassic(void)
 			int16_t secs_before = (int16_t) (menu.countdown / 60);
 			int result = MenuFrame(&in);
 
-			if (result)
-				sh_classic_board_result(&game, result);
+			if (result) {
+				if (game.mode == 1)
+					sh_greatwall_board_result(&game, result);
+				else
+					sh_classic_board_result(&game, result);
+			}
 			if (menu.up) {
 				if (((before & 0x10) != (menu.counter & 0x10)) || sel_before != menu.sel) {
 					if (menu.kind == MENU_PAUSE)
@@ -2804,13 +2946,14 @@ int LP_SceneClassic(void)
 			TintReset();
 			ComposeAll();
 		}
-		for (i = 0; i < SH_TILES; ++i)
-			if (game.board.tile[i].cell != prev_cell[i]) {
-				if (prev_cell[i] >= 0)
-					sh_board_visibility_near(&game.board, (unsigned) prev_cell[i]);
-				if (game.board.tile[i].cell >= 0)
-					sh_board_visibility_near(&game.board, (unsigned) game.board.tile[i].cell);
-			}
+		if (game.mode == 0)
+			for (i = 0; i < SH_TILES; ++i)
+				if (game.board.tile[i].cell != prev_cell[i]) {
+					if (prev_cell[i] >= 0)
+						sh_board_visibility_near(&game.board, (unsigned) prev_cell[i]);
+					if (game.board.tile[i].cell >= 0)
+						sh_board_visibility_near(&game.board, (unsigned) game.board.tile[i].cell);
+				}
 		{
 			unsigned playing = 0;
 
@@ -2828,6 +2971,8 @@ int LP_SceneClassic(void)
 					prev_cell[i] = c;
 				} else if (c >= 0 && game.board.tile[i].playing && playing <= 4) {
 					ComposeTile((unsigned) c);      // the sequence's frame changes
+				} else if (c >= 0 && game.mode == 1 && (game.board.cell[c].state & 0x38) >= GW_ST_FALL) {
+					ComposeTile((unsigned) c);      // a fall or slide's sub-step
 				}
 			}
 			// a pair at a time in play; the debug clear sets forty going,

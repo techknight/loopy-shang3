@@ -12,6 +12,7 @@
 #include "sh.h"
 #include "rng.h"
 #include "save.h"
+#include "greatwall.h"
 #include "board.h"
 #include "classic.h"
 
@@ -720,6 +721,45 @@ int main(int argc, char **argv)
 	}
 	if (argc >= 3 && strcmp(argv[1], "rngcheck") == 0)
 		return RngCompare(argv[2]);
+	// gwdeal STAGE RNGDUMP FACEGRID [ADVANCE]: the Great Wall deal from the
+	// RNG state dumped before it (bizhawk/gw_probe.lua's gw_rng_*.bin: the
+	// index, then x[0..55]), against the dumped face grid (315 bytes).
+	if (argc >= 5 && strcmp(argv[1], "gwdeal") == 0) {
+		static sh_classic_t g;
+		sh_rng_t r;
+		uint8_t d[2 + 56 * 4], want[GW_ROWS * GW_STRIDE];
+		FILE *f = fopen(argv[3], "rb");
+		unsigned k, adv = argc >= 6 ? (unsigned) atoi(argv[5]) : 0, bad = 0;
+
+		if (!f || fread(d, 1, sizeof d, f) != sizeof d) {
+			printf("cannot read %s\n", argv[3]);
+			return 1;
+		}
+		fclose(f);
+		f = fopen(argv[4], "rb");
+		if (!f || fread(want, 1, sizeof want, f) != sizeof want) {
+			printf("cannot read %s\n", argv[4]);
+			return 1;
+		}
+		fclose(f);
+		r.i = (uint16_t) ((d[0] << 8) | d[1]);
+		for (k = 0; k < 56; ++k)
+			r.x[k] = ((uint32_t) d[2 + 4 * k] << 24) | ((uint32_t) d[3 + 4 * k] << 16) |
+			         ((uint32_t) d[4 + 4 * k] << 8) | d[5 + 4 * k];
+		for (k = 0; k < adv; ++k)
+			(void) sh_rng_next(&r);
+		sh_greatwall_start(&g, sh_layout_greatwall[atoi(argv[2])], &r, 2, 0);
+		sh_greatwall_register(&g);
+		for (k = 0; k < sizeof want; ++k)
+			if (g.board.facegrid[k] != want[k]) {
+				if (bad < 8)
+					printf("cell %u (row %d col %d): port %u original %u\n", k, (int) (k - GW_PAD) / GW_STRIDE,
+					       (int) (k - GW_PAD) % GW_STRIDE, g.board.facegrid[k], want[k]);
+				++bad;
+			}
+		printf("gwdeal: %u of %u cells differ (advance %u, rng index now %u)\n", bad, (unsigned) sizeof want, adv, r.i);
+		return bad != 0;
+	}
 #ifdef SH_HAVE_LAYOUTS
 	if (argc >= 4 && strcmp(argv[1], "dealcheck") == 0)
 		return DealCompare(atoi(argv[2]), argv[3], argc >= 5 ? (unsigned) atoi(argv[4]) : 1u);

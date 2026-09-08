@@ -516,6 +516,9 @@ int LP_SceneTitle(void)
 	LP_LzUnpack(bm_pix, &sh_title_bm_lz);
 	// sub_06022B00: the record written if anything in it changed
 	LP_GameSaveStore();
+	// 0x0609E5A8 = the demo count % 4: the attract's game (Classic and
+	// Great Wall here; the other two fall back to Classic)
+	lp_game.mode = (uint8_t) (lp_game.demo_count % 4 == 1 ? 1 : 0);
 	memset(&tm, 0, sizeof tm);
 	tm.from = lp_game.title_from;
 	tm.held = -1;

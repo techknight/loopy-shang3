@@ -85,7 +85,7 @@ typedef struct {
 	uint8_t help, back, box_max;
 	uint8_t boxes_on;      // option 0x060A0D98: the boxes exist (stage game)
 	sh_rect_t help_rect, back_rect, lamp_rect;   // the cursor-over rectangles
-	uint16_t build_col, build_row, build_layer;   // +0x9AEC/+0x9AEE/+0x9AF0
+	int16_t build_col, build_row, build_layer;    // +0x9AEC/+0x9AEE/+0x9AF0 (Great Wall: +0x639C/+0x639E, its scans)
 	uint32_t build_i;      // the scan position, as a cell index
 	unsigned placed;       // tiles placed so far in the build-up
 	uint8_t face_down;     // +0x58
@@ -102,6 +102,14 @@ typedef struct {
 	sh_rng_t *rng;
 	uint8_t shuffle_option;
 	uint8_t anim_on;       // 0x0609E59F: the special tiles' removal sequences and sounds
+	uint8_t mode;          // 0x0609E5A8: 0 Classic, 1 Great Wall (src/greatwall.c over this record)
+	// Great Wall (docs/greatwall.md): +0x63A3 a removal in progress,
+	// +0x63A5 something moved in the last collapse pass, +0x63A6 the pass's
+	// result, +0x63B0 landings this frame, +0x63A8 / +0x63AC the board's
+	// bounce speed and offset (16.16), +0x63A0 the build-up's count
+	uint8_t gw_pending, gw_falling, gw_moving, gw_landings;
+	int32_t gw_bounce_v, gw_bounce;
+	uint16_t gw_build_count;
 	uint8_t registered;    // the Classic task exists (sub_0603EBC4 ran: dealt, building)
 	uint8_t go;            // GameMain +0x6F: 1 set by sub_06032D34, 2 once the mode saw it
 	int status;            // the last sub_06040786 result

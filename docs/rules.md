@@ -159,6 +159,8 @@ pause menu's item 3 re-enters it (`sub_0603348E(3)`).
 
 ## Greatwall (mode 1)
 
+The full trace and the port are in docs/greatwall.md; this is the first pass.
+
 Single-layer brick wall, 8 rows of 16 tile slots (`docs/layouts.md`), cell
 8 px, tile 2 cells, row 20 px; fixed wall tiles (face 0x93) never move and
 never match; a hidden floor row 8 of walls supports the bottom row.
