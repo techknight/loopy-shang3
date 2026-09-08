@@ -6,11 +6,23 @@ gitignored: it is derived from the disc, and the repository never carries
 disc-derived bytes.  The Makefile runs this as `make gen` before any
 object is compiled.
 
-What comes out (M1):
+What comes out (M1, M3):
 
     src/sh_gen/sh_assets.h   palettes (Loopy RGB555), the blob tables
     src/sh_gen/sh_assets.s   .incbin of every compressed blob
     src/sh_gen/*.lz          the blobs: 21 stage pictures, 6 tile sheets
+    src/sh_gen/sh_game.h     the game scene (docs/gfx.md "The game scene's
+                             sprites and palette"): the CG_GAME sprites by
+                             id, the tile sheets as the definer trims them,
+                             the tile-kind records and edge tables, the
+                             cursor frames and NBG2 frame art, the banners, and
+                             one merged 256-colour palette per tile style
+                             and stage (tools/sh_sprites.py, tools/sh_pal.py)
+
+The stage pictures in sh_st_lz are remapped to the merged palette
+(sh_pal_st[i] = the style-0 palette of stage i), so the gallery shows what
+the game will show; the goldens pin both the decoded originals and the
+remapped output.
 
     python3 tools/extract_sh.py                 # generate
     python3 tools/extract_sh.py --check         # compare decoded data to test/golden/gfx_sha1.txt
@@ -23,6 +35,7 @@ the disc in the repository.
 """
 import hashlib
 import os
+import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,6 +45,8 @@ from saturn_disc import Disc, DiscError, KNOWN  # noqa: E402
 import sh_gfx  # noqa: E402
 import sh_layouts  # noqa: E402
 import sh_lz  # noqa: E402
+import sh_pal  # noqa: E402
+import sh_sprites  # noqa: E402
 
 GEN = os.path.join(REPO, 'src', 'sh_gen')
 GOLDEN = os.path.join(REPO, 'test', 'golden', 'gfx_sha1.txt')
@@ -60,6 +75,41 @@ def c_u16_array(name, dims, values, per_line=12):
     return '\n'.join(out) + '\n'
 
 
+def c_array(ctype, name, dims, values, fmt, per_line=12):
+    out = [f'static const {ctype} {name}{dims} = {{']
+    line = []
+    for i, v in enumerate(values):
+        line.append(fmt(v))
+        if len(line) == per_line or i == len(values) - 1:
+            out.append('\t' + ', '.join(line) + ',')
+            line = []
+    out.append('};')
+    return '\n'.join(out) + '\n'
+
+
+def c_defs(name, defs):
+    """{u16 w, u16 h, s16 hx, s16 hy, u32 off} rows."""
+    out = [f'static const sh_def_t {name}[{len(defs)}] = {{']
+    for i, (w, h, hx, hy, off) in enumerate(defs):
+        out.append(f'\t{{ {w}, {h}, {hx}, {hy}, {off}u }},\t// {i} (0x{i:02X})')
+    out.append('};')
+    return '\n'.join(out) + '\n'
+
+
+def pack_sprites(sprites, lut_for):
+    """Concatenate remapped sprites -> (blob, [(w, h, hx, hy, off)])."""
+    blob = bytearray()
+    defs = []
+    for s in sprites:
+        defs.append((s.w, s.h, s.hx, s.hy, len(blob)))
+        blob += s.pix.translate(lut_for(s))
+    return bytes(blob), defs
+
+
+def defs_bytes(defs):
+    return b''.join(struct.pack('>HHhhI', *d) for d in defs)
+
+
 def main(argv):
     check = '--check' in argv
     write_golden = '--write-golden' in argv
@@ -72,6 +122,20 @@ def main(argv):
 
     golden = {}          # key -> sha1 of decoded data
     blobs = []           # (symbol, raw_len, packed bytes, file name)
+    emit = not (check or write_golden or report) or report
+    sha = lambda b: hashlib.sha1(b).hexdigest()
+    words_bytes = lambda ws: bytes(b for c in ws for b in (c >> 8, c & 255))
+
+    # --- the game scene's sprites and the merged palette (docs/gfx.md) ---------------
+    # tools/sh_sprites.py walks the descriptor chains of section 5 of
+    # docs/gfx_engine.md; tools/sh_pal.py lays the one palette out:
+    # [0] transparent, [1, 1+F) the HUD/frame/banner colours, [1+F, 1+F+T)
+    # the tile style's colours, the rest the stage photograph.
+    store = sh_sprites.Store(disc)
+    scene = store.game_scene()
+    lay = sh_pal.game_layout(scene)
+    photo_stats = []     # per stage: sh_pal.photo_remap's stats
+    photo_pals = []      # per stage: the photo colours (fill the photo slots)
     h = [STAMP, '#ifndef SH_ASSETS_H', '#define SH_ASSETS_H', '',
          '#include <stdint.h>', '#include "lp_lz.h"', '',
          f'#define SH_DISC_TRACK1_SHA1 "{disc.track_sha1}"',
@@ -91,9 +155,13 @@ def main(argv):
         st_pals.append(lpal)
         golden[f'{name}.pix'] = hashlib.sha1(pix).hexdigest()
         golden[f'{name}.pal'] = hashlib.sha1(bytes(b for c in lpal for b in (c >> 8, c & 255))).hexdigest()
-        if not (check or write_golden or report) or report:
-            packed = sh_lz.compress(pix)
-            blobs.append((f'sh_blob_st{i:02d}', len(pix), packed, f'st{i:02d}.lz'))
+        photo, remapped, stats = sh_pal.photo_remap(lay, pix, pal)
+        photo_pals.append(photo)
+        photo_stats.append(stats)
+        golden[f'game.{name.lower()[3:]}'] = sha(remapped)
+        if emit:
+            packed = sh_lz.compress(remapped)
+            blobs.append((f'sh_blob_st{i:02d}', len(remapped), packed, f'st{i:02d}.lz'))
 
     # --- tile sheets ---------------------------------------------------------------
     sheet_pals = []
@@ -112,9 +180,70 @@ def main(argv):
             packed = sh_lz.compress(body)
             blobs.append((f'sh_blob_{name[3:].lower()}', len(body), packed, f'{name[3:].lower()}.lz'))
 
+    # --- the game scene: blobs, tables, palettes ---------------------------------------
+    gblobs = []          # (symbol, raw, packed, file name)
+    cmap0 = lay.cmap(0)
+    fixed_fallback = lay.fixed_entries()
+    lut0 = lambda spr: sh_pal.remap_lut(spr.pal, cmap0, pix=spr.pix)
+    # CG_GAME sprites by id: 0..28 the 32k_256 chain 0x0606EAE4, 29..183 the
+    # 16-colour chain 0x0606EBA4 (ids in load order, 0x06031F28).
+    game_sprites = scene['game32'] + scene['game16']
+    spr_blob, spr_defs = pack_sprites(game_sprites, lut0)
+    golden['game.spr'] = sha(spr_blob)
+    golden['game.def'] = sha(defs_bytes(spr_defs))
+    # tile sheets as the definer trims them (16x20 cells, 4-row bottom edges)
+    tile_blobs = {}
+    tile_defs = {}
+    for name in TILE_SHEETS:
+        lab = name[3:].lower()
+        style = int(lab[-1]) - 1
+        cm = lay.cmap(style)
+        blob, defs = pack_sprites(scene[lab], lambda spr, cm=cm: sh_pal.remap_lut(spr.pal, cm, pix=spr.pix))
+        tile_blobs[lab] = blob
+        tile_defs[lab[:4]] = defs
+        golden[f'game.tiles.{lab}'] = sha(blob)
+    golden['game.tile_def_a'] = sha(defs_bytes(tile_defs['paia']))
+    golden['game.tile_def_b'] = sha(defs_bytes(tile_defs['paib']))
+    # tile-kind records and edge tables
+    faces = [store.tile_records(st) for st in range(3)]
+    golden['game.tile_face'] = sha(b''.join(struct.pack('>IhBBb', r['anim'], r['cell'], r['points'], r['time'], r['se'])
+                                            for recs in faces for r in recs))
+    edges = store.edge_tables()
+    flat_edges = [v for st in edges['sheet'] for va in st for k in va for v in k] + \
+        [v for k in edges['game_hidden'] for v in k] + [v for k in edges['game'] for v in k]
+    golden['game.edges'] = sha(b''.join(struct.pack('>h', v) for v in flat_edges))
+    # NBG0 strips (82 cells, 0x0606FDA4) and the NBG2 cell block with CG_GKEEP
+    bg_blob, bg_defs = pack_sprites(scene['nbg0'], lut0)
+    golden['game.bg'] = sha(bg_blob)
+    golden['game.bg_def'] = sha(defs_bytes(bg_defs))
+    block = scene['nbg2_block'][0]
+    cells_blob = block.pix.translate(sh_pal.remap_lut(block.pal, cmap0, fixed_fallback, pix=block.pix))
+    nbg2_desc = sh_sprites.chain(store.prog, sh_sprites.NBG2_DESC)[0]
+    cell_defs = [(d.w, d.h, d.hx, d.hy, d.off) for d in nbg2_desc.defs]
+    gkeep = store.pn_words(nbg2_desc)
+    golden['game.cells'] = sha(cells_blob)
+    golden['game.cell_def'] = sha(defs_bytes(cell_defs))
+    golden['game.gkeep'] = sha(b''.join(struct.pack('>I', w) for w in gkeep))
+    # the stage banners (40x136 4bpp, the stage table's descA)
+    banners = [scene[f'st{i:02d}'][0] for i in range(1, ST_COUNT + 1)]
+    banner_blobs = [b.pix.translate(lut0(b)) for b in banners]
+    golden['game.banner'] = sha(b''.join(banner_blobs))
+    # palettes: [style][stage]
+    game_pals = [[lay.words(st, photo_pals[i]) for i in range(ST_COUNT)] for st in range(3)]
+    golden['game.pal'] = sha(words_bytes([c for st in game_pals for p in st for c in p]))
+    if emit:
+        gblobs.append(('sh_blob_game_spr', len(spr_blob), sh_lz.compress(spr_blob), 'game_spr.lz'))
+        for name in TILE_SHEETS:
+            lab = name[3:].lower()
+            gblobs.append((f'sh_blob_tile_{lab}', len(tile_blobs[lab]), sh_lz.compress(tile_blobs[lab]), f'tile_{lab}.lz'))
+        gblobs.append(('sh_blob_game_bg', len(bg_blob), sh_lz.compress(bg_blob), 'game_bg.lz'))
+        gblobs.append(('sh_blob_game_cells', len(cells_blob), sh_lz.compress(cells_blob), 'game_cells.lz'))
+        for i, b in enumerate(banner_blobs, 1):
+            gblobs.append((f'sh_blob_banner{i:02d}', len(b), sh_lz.compress(b), f'banner{i:02d}.lz'))
+
     # --- layouts (docs/layouts.md): the program's own tables, verbatim ---------------
     prog = disc.program()
-    lay = [STAMP, '#ifndef SH_LAYOUTS_H', '#define SH_LAYOUTS_H', '', '#include <stdint.h>', '',
+    lay_h = [STAMP, '#ifndef SH_LAYOUTS_H', '#define SH_LAYOUTS_H', '', '#include <stdint.h>', '',
            '// The four layout tables as A00.BIN holds them (tools/sh_layouts.py has the',
            '// formats). The core decodes them exactly as the deal routines do.',
            f'#define SH_CLASSIC_LAYOUTS {sh_layouts.CLASSIC_COUNT}',
@@ -134,19 +263,19 @@ def main(argv):
              list(prog.read(sh_layouts.BEIJING, sh_layouts.BEIJING_COUNT * 128)), 'uint8_t')]
     for name, dims, vals, ctype in tabs:
         golden[f'layout.{name}'] = hashlib.sha1(bytes(b for v in vals for b in (v.to_bytes(4, "big") if ctype == "uint32_t" else bytes([v])))).hexdigest()
-        lay.append(f'static const {ctype} {name}{dims} = {{')
+        lay_h.append(f'static const {ctype} {name}{dims} = {{')
         per_entry = int(dims.split('][')[1].rstrip(']'))
         per_line = 8 if ctype == 'uint32_t' else 16
         for e in range(len(vals) // per_entry):
-            lay.append('	{')
+            lay_h.append('	{')
             chunk = vals[e * per_entry:(e + 1) * per_entry]
             for j in range(0, per_entry, per_line):
                 part = chunk[j:j + per_line]
-                lay.append('		' + ', '.join(f'0x{v:08X}' if ctype == 'uint32_t' else f'0x{v:02X}' for v in part) + ',')
-            lay.append('	},')
-        lay.append('};')
-        lay.append('')
-    lay.append('#endif')
+                lay_h.append('		' + ', '.join(f'0x{v:08X}' if ctype == 'uint32_t' else f'0x{v:02X}' for v in part) + ',')
+            lay_h.append('	},')
+        lay_h.append('};')
+        lay_h.append('')
+    lay_h.append('#endif')
 
     # --- golden ---------------------------------------------------------------------
     if write_golden:
@@ -182,19 +311,25 @@ def main(argv):
 
     if report:
         total = 0
-        for sym, raw, packed, fn in blobs:
-            print(f'{fn:12} {raw:7d} -> {len(packed):7d}  {100.0 * len(packed) / raw:5.1f}%')
+        for sym, raw, packed, fn in blobs + gblobs:
+            print(f'{fn:14} {raw:7d} -> {len(packed):7d}  {100.0 * len(packed) / raw:5.1f}%')
             total += len(packed)
-        print(f'{"total":12} {total:7d} bytes of blobs')
+        print(f'{"total":14} {total:7d} bytes of blobs')
+        print(f'{"game palettes":14} {3 * ST_COUNT * 512:7d} bytes (sh_game_pal[3][21][256])')
+        print(f'merged palette: fixed {len(lay.fixed)} at 1, tile slots {lay.tile_slots} at {lay.tile_base} '
+              f'(styles {[len(t) for t in lay.tiles]}), photo {lay.photo_budget} at {lay.photo_base}')
+        print('photo error per stage (5-bit RGB units): stage colours used mean rms max')
+        for i, st in enumerate(photo_stats, 1):
+            print(f'  ST{i:02d} {st["colours"]:3d} {st["used"]:3d} {st["mean"]:5.2f} {st["rms"]:5.2f} {st["max"]:5.2f}')
         return 0
 
     # --- emit -----------------------------------------------------------------------
     os.makedirs(GEN, exist_ok=True)
-    for sym, raw, packed, fn in blobs:
+    for sym, raw, packed, fn in blobs + gblobs:
         with open(os.path.join(GEN, fn), 'wb') as fh:
             fh.write(packed)
     s = [STAMP_S, '\t.section .rodata', '']
-    for sym, raw, packed, fn in blobs:
+    for sym, raw, packed, fn in blobs + gblobs:
         s.append('\t.balign 4')
         s.append(f'\t.global _{sym}')
         s.append(f'_{sym}:')
@@ -206,7 +341,9 @@ def main(argv):
     for sym, raw, packed, fn in blobs:
         h.append(f'extern const uint8_t {sym}[];')
     h.append('')
-    h.append('// The 21 stage pictures, 320x240 8bpp, LZSS (platform/lp_lz.h).')
+    h.append('// The 21 stage pictures, 320x240 8bpp, LZSS (platform/lp_lz.h), REMAPPED')
+    h.append('// to the merged game palette (sh_game.h: sh_game_pal[style][stage]; sh_pal_st')
+    h.append('// below is the style-0 palette of each stage).')
     h.append(f'static const lp_lz_t sh_st_lz[SH_ST_COUNT] = {{')
     for sym, raw, packed, fn in blobs[:ST_COUNT]:
         h.append(f'\t{{ {raw}u, {len(packed)}u, {sym} }},')
@@ -221,8 +358,10 @@ def main(argv):
              ', '.join(str(n) for n in sheet_counts) + ' };')
     h.append(f'#define SH_TILE_CELLS_MAX {max(sheet_counts)}')
     h.append('')
-    h.append('// Palettes, already in the Loopy\'s RGB555 (red high).')
-    flat = [c for p in st_pals for c in p]
+    h.append('// Palettes, already in the Loopy\'s RGB555 (red high). sh_pal_st is the')
+    h.append('// merged game palette per stage (tile style 0); the pictures\' own palettes')
+    h.append('// are not in the ROM (the game never shows them; docs/assets.md deviation 5).')
+    flat = [c for p in game_pals[0] for c in p]
     h.append(c_u16_array('sh_pal_st', f'[SH_ST_COUNT][256]', flat))
     flat = [c for p in sheet_pals for c in p]
     h.append(c_u16_array('sh_pal_tiles', f'[SH_TILE_SHEETS][256]', flat))
@@ -230,9 +369,121 @@ def main(argv):
     with open(os.path.join(GEN, 'sh_assets.h'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write('\n'.join(h) + '\n')
     with open(os.path.join(GEN, 'sh_layouts.h'), 'w', encoding='utf-8', newline='\n') as fh:
-        fh.write('\n'.join(lay) + '\n')
-    total = sum(len(p) for _, _, p, _ in blobs)
-    print(f'extract_sh: {len(blobs)} blobs, {total} bytes packed, into {os.path.relpath(GEN, REPO)}')
+        fh.write('\n'.join(lay_h) + '\n')
+
+    # --- sh_game.h -------------------------------------------------------------------
+    gb = {sym: (raw, packed) for sym, raw, packed, fn in gblobs}
+    lz = lambda sym: f'{{ {gb[sym][0]}u, {len(gb[sym][1])}u, {sym} }}'
+    g = [STAMP, '#ifndef SH_GAME_H', '#define SH_GAME_H', '', '#include <stdint.h>', '#include "lp_lz.h"',
+         '#include "sh_assets.h"', '',
+         '// The Classic game screen\'s art and tables, from the descriptor chains and',
+         '// tables of A00.BIN (tools/sh_sprites.py cites each address; docs/gfx.md',
+         '// "The game scene\'s sprites and palette"). Every 8bpp blob is already',
+         '// remapped to the merged palette sh_game_pal[style][stage]; index 0 is',
+         '// transparent.', '',
+         '// A definition as the program keeps it (docs/gfx_engine.md section 2):',
+         '// size, hot spot (offset from the draw point to the top-left), and the',
+         '// offset of the pixels in the blob (rows packed, w bytes each).',
+         'typedef struct { uint16_t w, h; int16_t hx, hy; uint32_t off; } sh_def_t;', '',
+         f'#define SH_TILE_STYLES 3', f'#define SH_GAME_SPRITES {len(spr_defs)}',
+         f'#define SH_GAME_ID16 {len(scene["game32"])}\t// sprite id of 16-colour definition 0 (the drawer\'s +0x1D)',
+         f'#define SH_TILE_ID_BASE 0x{sh_sprites.TILE_ID_BASE:X}\t// sprite id of tile-sheet definition 0 (the drawer\'s +0xB8)', '',
+         '// The merged palette\'s regions (tools/sh_pal.py).',
+         f'#define SH_PAL_FIXED_N {len(lay.fixed)}\t\t// [1, 1+N): HUD sprites, frame, banners -- same in every palette',
+         f'#define SH_PAL_TILE_BASE {lay.tile_base}', f'#define SH_PAL_TILE_N {lay.tile_slots}\t\t// the style\'s tile colours',
+         f'#define SH_PAL_PHOTO_BASE {lay.photo_base}', f'#define SH_PAL_PHOTO_N {lay.photo_budget}\t\t// the stage photograph', '']
+    for sym, raw, packed, fn in gblobs:
+        g.append(f'extern const uint8_t {sym}[];')
+    g += ['',
+          '// CG_GAME sprites by the original\'s sprite id 0..0xB7: ids 0..28 are the',
+          '// 32k_256 chain 0x0606EAE4 (23 8x8 cells, the hidden-pass edge pieces 23..28),',
+          '// ids 29..183 the 16-colour chain 0x0606EBA4 (boards, boxes, digits, cursor',
+          '// pieces; the shadow edges 128..133). Definitions 0x17..0x19 and 16-colour',
+          '// 0x63..0x65 carry the definers\' h-4 (docs/gfx_engine.md section 2).',
+          f'static const lp_lz_t sh_game_spr_lz = {lz("sh_blob_game_spr")};',
+          c_defs('sh_game_def', spr_defs),
+          '// The tile sheets as the definers trim them (0x06025AF8: 16x20 cells, 4-row',
+          '// bottom edges), one blob per file in the order of sh_tiles_lz (A1..A3, B1..B3;',
+          '// A = modes 0,2,3, B = mode 1; the file = the tile style 0x0609E5A0). Sprite',
+          '// id = SH_TILE_ID_BASE + definition index. The three files of a family',
+          '// share one definition table (0x06069EA4.., 0x0606C0F4..).',
+          f'#define SH_TILE_DEFS_A {len(tile_defs["paia"])}', f'#define SH_TILE_DEFS_B {len(tile_defs["paib"])}',
+          'static const lp_lz_t sh_tile_lz[SH_TILE_SHEETS] = {']
+    for name in TILE_SHEETS:
+        g.append(f'\t{lz("sh_blob_tile_" + name[3:].lower())},')
+    g += ['};', c_defs('sh_tile_def_a', tile_defs['paia']), c_defs('sh_tile_def_b', tile_defs['paib']),
+          '// Face -> sprite ("ChrPai", docs/game.md): PTR_DAT_0606893C[style] ->',
+          '// 0x0606746C / 0x06067B5C / 0x0606824C, 148 records indexed by FACE (0 empty,',
+          '// 1..144 tiles, 145/146 Qingdao goals, 147 the wall = the face-down back).',
+          '// cell: tile-sheet definition (sprite id - 0xB8); points 1/3; time 12/24/48',
+          '// (x10 frames); se: sound, -1 none; anim: sequence address, 0 static.',
+          'typedef struct { uint32_t anim; int16_t cell; uint8_t points, time; int8_t se; } sh_tile_face_t;',
+          f'static const sh_tile_face_t sh_tile_face[SH_TILE_STYLES][{sh_sprites.TILE_RECORDS}] = {{']
+    for recs in faces:
+        g.append('\t{')
+        for r in recs:
+            g.append(f'\t\t{{ 0x{r["anim"]:08X}u, {r["cell"]}, {r["points"]}, {r["time"]}, {r["se"]} }},')
+        g.append('\t},')
+    g += ['};', '',
+          '// 3D edges (the Classic drawer 0x0603F962; tools/sh_sprites.py has the',
+          '// decoding). sh_tile_edge[style][variant][kind][sel]: tile-sheet definition',
+          '// of the edge piece; variant = face-down flag (work+0x58), kind 0 = right',
+          '// edge, sel = (vis & 0x0C) >> 2; kind 1 = bottom edge, sel = vis & 3; 0 = none.',
+          '// Table 0x06068948 (0x06068950 is its bottom-edge half).',
+          'static const int16_t sh_tile_edge[SH_TILE_STYLES][3][2][4] = {']
+    for st in edges['sheet']:
+        g.append('\t{ ' + ', '.join('{ { ' + ', '.join(str(v) for v in va[0]) + ' }, { ' + ', '.join(str(v) for v in va[1]) + ' } }' for va in st) + ' },')
+    g += ['};',
+          '// The half-transparent pass\'s CG_GAME edge pieces, sprite ids as stored',
+          '// (0x060689D8 right, 0x060689E0 bottom).',
+          'static const int16_t sh_game_edge_hidden[2][4] = { { ' + ', '.join(str(v) for v in edges['game_hidden'][0]) +
+          ' }, { ' + ', '.join(str(v) for v in edges['game_hidden'][1]) + ' } };',
+          '// The normal pass\'s shadow pieces, sprite ids (0x060689E8 / 0x060689F0 + 0x1D);',
+          '// drawn with the CMDCOLR override 0x2210 (docs/gfx.md).',
+          'static const int16_t sh_game_edge[2][4] = { { ' +
+          ', '.join(str(v + sh_sprites.EDGE_GAME_ID_BASE if v else 0) for v in edges['game'][0]) + ' }, { ' +
+          ', '.join(str(v + sh_sprites.EDGE_GAME_ID_BASE if v else 0) for v in edges['game'][1]) + ' } };', '',
+          '// The cursor frames: the 82 cells of 0x0606FDA4 (32x24 and 24x24; the hand,',
+          '// the hand with a 1/2, an arrow, a wand, for P1 then P2), laid into eight',
+          '// 24-row strips of the 512-wide NBG0/NBG1 bitmap by FUN_06032094 from',
+          '// FUN_06031F28: strip n is cells first..last side by side (each advanced by',
+          '// its own width) at rows n*24; each layer scrolls to show one frame (PlCur).',
+          f'#define SH_GAME_BG_CELLS {len(bg_defs)}',
+          f'static const lp_lz_t sh_game_bg_lz = {lz("sh_blob_game_bg")};',
+          c_defs('sh_game_bg_def', bg_defs),
+          'static const uint8_t sh_game_bg_strip[8][2] = { ' +
+          ', '.join(f'{{ {a}, {b} }}' for a, b in sh_sprites.NBG0_STRIPS) + ' };', '',
+          '// NBG2: the 406 8x8 cells of 0x0606FD64 (64 bytes each, cell number order;',
+          '// FUN_06026BB6 copies them from character number 2 on) and CG_GKEEP, the 660',
+          '// pattern-name words the definitions index: {w, h, off = byte offset into',
+          '// sh_game_gkeep}; the frame builder 0x0603948A uses definitions 0..17 and',
+          '// the text writer 0x06028978 the fonts 18..20 (glyph c at off + (c-0x10)*4),',
+          '// | 0x20000002 when written. Cell number = (word & 0x7FFF) / 2. Only the',
+          '// cells those definitions reach keep every colour exactly; the rest (the',
+          '// other modes\' frames, definitions 21..55) are nearest-colour.',
+          f'#define SH_GAME_CELLS {len(cells_blob) // 64}',
+          f'static const lp_lz_t sh_game_cells_lz = {lz("sh_blob_game_cells")};',
+          c_defs('sh_game_cell_def', cell_defs),
+          c_array('uint32_t', 'sh_game_gkeep', f'[{len(gkeep)}]', gkeep, lambda v: f'0x{v:08X}u', 8),
+          '// The stage banners: the stage table 0x06066C6C\'s descA, one 40x136 4bpp',
+          '// definition per picture (hot spot (-20,-68), palette bank 1 = the CG_GAME',
+          '// 16-colour set\'s palette 1, which the sprite CRAM bank holds; the file\'s',
+          '// own sub-palette 1 differs only in entries 0 and 15).',
+          '#define SH_BANNER_W 40', '#define SH_BANNER_H 136',
+          'static const lp_lz_t sh_game_banner_lz[SH_ST_COUNT] = {']
+    for i in range(1, ST_COUNT + 1):
+        g.append(f'\t{lz(f"sh_blob_banner{i:02d}")},')
+    g += ['};', '',
+          '// The merged palette per tile style and stage picture, Loopy RGB555: the',
+          '// fixed and tile regions are the same for every stage of a style, only',
+          '// [SH_PAL_PHOTO_BASE, 256) differs, so the sprite and tile blobs are shared.',
+          c_array('uint16_t', 'sh_game_pal', '[SH_TILE_STYLES][SH_ST_COUNT][256]',
+                  [c for st in game_pals for p in st for c in p], lambda v: f'0x{v:04X}'),
+          '#endif']
+    with open(os.path.join(GEN, 'sh_game.h'), 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write('\n'.join(g) + '\n')
+    total = sum(len(p) for _, _, p, _ in blobs + gblobs)
+    print(f'extract_sh: {len(blobs) + len(gblobs)} blobs, {total} bytes packed, into {os.path.relpath(GEN, REPO)}')
     return 0
 
 

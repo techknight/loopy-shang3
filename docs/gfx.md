@@ -67,3 +67,145 @@ the worst case.
 
 Work RAM: the gallery keeps one unpacked picture (76,800) and one sheet
 (66,048); with the framebuffer machinery the build uses 211 KB of 504.
+
+## The game scene's sprites and palette (M3, 2026-09-08)
+
+Everything the Classic screen draws is now extracted by walking the
+program's own tables (`tools/sh_sprites.py`; the addresses are section 5
+of `docs/gfx_engine.md`) and emitted into `src/sh_gen/sh_game.h` with the
+blobs beside it. No rectangle is hand-typed: each chain's 32-byte
+descriptors and 16-byte definitions are read from A00.BIN, a virtual
+address is resolved to a file by the base constants of section 1
+(`--selftest` confirms all 39 of them against the stage table 0x06066C6C
+and the catalogued source/palette ranges; only `CG_TEST.BIN`, which has no
+load site, has no base), and the definers' height quirks are applied as
+0x060257BA and 0x06025AF8 apply them.
+
+What is extracted:
+
+- **CG_GAME sprites by id 0..0xB7**: ids 0..28 the 32k_256 chain
+  0x0606EAE4 (23 8x8 cells and the hidden-pass edge pieces), 29..183 the
+  16-colour chain 0x0606EBA4 (boards, boxes, digits, cursor pieces, the
+  shadow edges 128..133). 4bpp is two pixels a byte, high nibble first
+  (the bytes go verbatim into VDP1 VRAM). `sh_game_def[id]` = {w, h, hx,
+  hy, offset into the blob}, so the port cites the disassembly's ids.
+- **The tile sheets** A1..A3 and B1..B3 as the definer trims them: 16x20
+  cells (definitions 0..163 of A, 0..151 of B -- `docs/gfx_engine.md` says
+  0..171; 164..172 are the 16x8/24x8 bottom edges, defined 4 rows tall),
+  8-wide right edges, one 24x24 piece. `sh_tile_def_a/b` (the three files
+  of a family share one definition table).
+- **Face -> sprite** (`sh_tile_face[style][face]` from PTR_DAT_0606893C ->
+  0x0606746C / 0x06067B5C / 0x0606824C): {anim, cell, points, time, se},
+  148 records indexed by face; record 0 is empty; the face-down back the
+  drawer reads at +0x6E8 is record 147's cell (the wall; `docs/game.md`
+  calls it "entry 148"). Every record 1..147 has points 1 or 3, time 12,
+  24 or 48, cell 0..43.
+- **The edge tables** decoded from the drawer 0x0603F962:
+  `sh_tile_edge[style][face-down][right|bottom][vis]` (0x06068948; the
+  doc's 0x06068950 is its bottom-edge half, the strides are style 0x30,
+  variant 0x10, kind 8), `sh_game_edge_hidden` (0x060689D8/E0, raw sprite
+  ids 23..28 used by the half-transparent pass -- no +0x1D, unlike the doc)
+  and `sh_game_edge` (0x060689E8/F0 + 0x1D = ids 128..133, single-colour
+  shadow pieces the normal pass draws with the CMDCOLR override 0x2210).
+  That override addresses a palette by absolute CRAM colour, which the
+  extractor cannot resolve without the CRAM mode; the pieces are cut with
+  their definition's own bank (1, colour 0x0842) and the port's drawer
+  will have to settle it (open).
+- **The cursor frames**: the 82 cells of 0x0606FDA4 that FUN_06032094
+  lays into eight 24-row strips of the NBG0/NBG1 bitmap are the two
+  players' cursors (hand, hand with 1/2, arrow, wand -- 11/11/11/8 frames
+  each, 32x24 and 24x24), not "back-BG strips" as `docs/gfx_engine.md`
+  reads them: NBG0 and NBG1 are one bitmap with two scrolls at priority 5,
+  which is how PlCur draws without a sprite id (the doc's open item).
+  `sh_game_bg_lz` + `sh_game_bg_def` + `sh_game_bg_strip`.
+- **The NBG2 frame**: the 406 8x8 cells of 0x0606FD64 and `CG_GKEEP` (660
+  pattern-name words) with the 56 definitions, which are rectangles of
+  pattern names (w, h, byte offset into GKEEP), not pixels. The frame
+  builder 0x0603948A uses definitions 0..17 and the text writer
+  0x06028978 the three 128x56 fonts 18..20; those 240 cells keep every
+  colour, the other modes' cells are nearest-colour.
+- **The stage banners**: the stage table's `descA`, a 40x136 4bpp sprite
+  per picture, drawn with palette bank 1 of the sprite CRAM bank = the
+  CG_GAME 16-colour set's palette 1 (the ST file's own sub-palette 1
+  differs from it only in entries 0 and 15; the banner uses nibble 15).
+- **The photographs**, remapped (below).
+
+### The merge policy (`tools/sh_pal.py`; docs/assets.md deviation 5)
+
+One 256-entry palette per (tile style, stage picture), `sh_game_pal[3][21]`,
+laid out so the blobs are shared:
+
+| Indices | Content | Same in |
+|---|---|---|
+| 0 | transparent / black | all |
+| 1..96 | every distinct colour of the HUD sprites, cursor frames, Classic NBG2 cells and banners, exactly (a sorted census: 8 + 51 + 21 + 13 + 12 colours, with overlaps) | all 63 palettes |
+| 97..175 | the tile style's colours (its A and B sheets minus the fixed ones: 74 / 76 / 79 for styles 0..2; the B sheets add nothing) | every stage of a style |
+| 176..255 | the photograph, quantised to 80 entries | one stage |
+
+So the sprite, cursor, frame and banner blobs are remapped once, the tile
+blobs once per style, the photo blobs once per stage; a stage's palette is
+fixed + style + photo, and switching the tile style mid-game (0x0603380A)
+changes 79 entries and the tile blob only. The photograph loses colours:
+weighted median cut over its used colours (it is already 8bpp, so at most
+256), the colours already in the fixed region taken as free, eight Lloyd
+iterations with the fixed colours as immovable centroids, then a
+nearest-colour remap over the fixed and photo entries (never the style
+slots, so one photo blob serves every style). Everything is sorted and
+tie-broken, so the goldens (`test/golden/gfx_sha1.txt`, the `game.*`
+keys) are stable. Why not one palette for all three styles: the three A
+sheets together use 177 colours (220 with the HUD), which would leave the
+photo 30 entries.
+
+Measured error of the photographs (distance in 5-bit RGB units, over all
+320x240 pixels; `extract_sh.py --report`):
+
+| Stage | colours | entries used | mean | rms | max |
+|---|---|---|---|---|---|
+| ST01 | 253 | 80 | 0.33 | 0.64 | 7.48 |
+| ST02 | 256 | 80 | 0.45 | 0.77 | 8.12 |
+| ST03 | 255 | 77 | 0.41 | 0.66 | 7.28 |
+| ST04 | 252 | 80 | 0.24 | 0.57 | 9.27 |
+| ST05 | 255 | 80 | 0.39 | 0.70 | 6.48 |
+| ST06 | 253 | 79 | 0.35 | 0.63 | 8.25 |
+| ST07 | 253 | 78 | 0.43 | 0.70 | 5.48 |
+| ST08 | 255 | 77 | 0.39 | 0.65 | 7.68 |
+| ST09 | 253 | 80 | 0.33 | 0.76 | 9.22 |
+| ST10 | 256 | 75 | 0.36 | 0.70 | 8.06 |
+| ST11 | 255 | 78 | 0.40 | 0.66 | 6.40 |
+| ST12 | 253 | 80 | 0.28 | 0.62 | 9.85 |
+| ST13 | 255 | 78 | 0.32 | 0.62 | 8.60 |
+| ST14 | 255 | 79 | 0.43 | 0.88 | 9.49 |
+| ST15 | 254 | 78 | 0.38 | 0.76 | 9.00 |
+| ST16 | 255 | 80 | 0.35 | 0.71 | 10.34 |
+| ST17 | 250 | 80 | 0.45 | 0.81 | 9.22 |
+| ST18 | 255 | 78 | 0.39 | 0.65 | 7.35 |
+| ST19 | 254 | 79 | 0.35 | 0.64 | 8.72 |
+| ST20 | 254 | 79 | 0.40 | 0.72 | 5.10 |
+| ST21 | 254 | 79 | 0.23 | 0.56 | 8.06 |
+
+A mean under half a 5-bit step (the photographs' 250-odd colours cluster
+tightly) with a worst pixel 5-10 steps off; side by side with the original
+(`build/sprites/remap_st01.png`) the difference is not visible at 1:1.
+The sprites and tiles are exact by construction (`sh_sprites.py
+--selftest` checks every colour is in the palette). Not reproduced by a
+palette: the VDP1 gouraud brightening of selected / hint-lit tiles (mode 4,
+tables 0..3) and the half-transparent hidden-tile pass; those are the
+drawer's business (M4).
+
+### Sizes (LZSS, `extract_sh.py --report`)
+
+| Blob | Raw | Packed |
+|---|---|---|
+| 21 photographs, remapped (`sh_st_lz`, replacing the originals; the gallery shows them with `sh_pal_st` = the style-0 palette) | 1,612,800 | 1,155,797 (better than the originals' ~1,370,000: fewer colours) |
+| 6 raw tile sheets (`sh_tiles_lz`, kept for the gallery) | 375,552 | 87,907 |
+| CG_GAME sprites 0..0xB7 (`sh_game_spr_lz`) | 186,304 | 35,789 |
+| 6 trimmed tile sheets (`sh_tile_lz`) | 312,864 | 80,057 |
+| cursor frames (`sh_game_bg_lz`) | 58,752 | 9,407 |
+| NBG2 cells (`sh_game_cells_lz`) | 25,984 | 6,739 |
+| 21 banners (`sh_game_banner_lz`) | 114,240 | 28,173 |
+| palettes `sh_game_pal[3][21][256]` | 32,256 | (uncompressed) |
+| **blobs total** | | **1,403,869** |
+
+ROM with the gallery build: 1,400 KB of 4 MB (`scripts/build.sh
+SCENE=gallery`, 2026-09-08). The two 8bpp copies of the tile sheets cost
+80 KB; the raw one goes when the gallery learns the trimmed form.

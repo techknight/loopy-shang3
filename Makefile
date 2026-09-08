@@ -169,7 +169,7 @@ all: rom
 
 gen: $(GEN_HEADERS)
 
-$(GEN_HEADERS) $(GEN_ASM) &: tools/extract_sh.py tools/saturn_disc.py tools/sh_gfx.py tools/sh_lz.py tools/disc_manifest.json $(OBJDIR)/.flags
+$(GEN_HEADERS) $(GEN_ASM) &: tools/extract_sh.py tools/saturn_disc.py tools/sh_gfx.py tools/sh_lz.py tools/sh_sprites.py tools/sh_pal.py tools/sh_layouts.py tools/disc_manifest.json $(OBJDIR)/.flags
 	python3 tools/extract_sh.py
 
 src/sh_gen/sh_tables.h: tools/sh_tables.py tools/saturn_disc.py tools/disc_manifest.json $(OBJDIR)/.flags
