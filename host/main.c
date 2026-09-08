@@ -367,6 +367,7 @@ static void ClassicTest(void)
 	in.up = in.down = in.left = in.right = in.l = in.r = -1;
 	in.pick = -1;
 	sh_classic_start(&g, layout, &r, 0, 1);
+	sh_classic_register(&g);
 	sh_classic_go(&g);
 	CHECK(g.state == SH_CL_BUILDUP);
 	// 18 tiles: 18 build-up frames (the 19th finds nothing and starts play).
@@ -475,6 +476,7 @@ int main(int argc, char **argv)
 		for (n = atoi(argv[3]); n > 0; --n)
 			(void) sh_rng_next(&r);
 		sh_classic_start(&g, sh_layout_classic[atoi(argv[2])], &r, 2, 1);
+		sh_classic_register(&g);
 		sh_classic_go(&g);
 		memset(&in, 0, sizeof in);
 		in.up = in.down = in.left = in.right = in.l = in.r = in.pick = -0x8000;

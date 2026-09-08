@@ -24,21 +24,29 @@ void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
 {
 	memset(g, 0, sizeof *g);
 	g->free_mode = (uint8_t) free_mode;
+	g->layout = layout;
+	g->rng = rng;
+	g->shuffle_option = (uint8_t) shuffle_option;
 	g->board.origin_x = 0x26;
 	g->board.origin_y = (int16_t) (free_mode ? 0x35 : 0x2D);
 	g->board.player[0].index = 0;
-	sh_board_deal(&g->board, layout, rng, shuffle_option);
-	// The deal leaves the cell grid empty; state 0 builds it up a tile a
-	// frame (sub_06040660) from the face grid.
-	memset(g->board.cell, 0, sizeof g->board.cell);
-	g->board.left = 0;
 	g->state = SH_CL_BUILDUP;
-	g->go = 0;
 	g->build_i = SH_GRID_ORIGIN;
 	// The cursor (sub_0604F0A8 from GameMain's registration): style 0,
 	// port 1 connected, sliding in from off-screen.
 	sh_cursor_init(&g->cursor, 0, 1);
 	sh_cursor_slide_home(&g->cursor);
+}
+
+void sh_classic_register(sh_classic_t *g)
+{
+	sh_board_deal(&g->board, g->layout, g->rng, g->shuffle_option);
+	// The deal leaves the cell grid empty; state 0 builds it up a tile a
+	// frame (sub_06040660) from the face grid.
+	memset(g->board.cell, 0, sizeof g->board.cell);
+	g->board.left = 0;
+	g->build_i = SH_GRID_ORIGIN;
+	g->registered = 1;
 }
 
 // sub_06040660: the build-up places one face-grid tile per frame in scan
@@ -62,9 +70,16 @@ static void BuildUp(sh_classic_t *g)
 			return;
 		}
 	}
-	// Every tile placed: play.
+	// Every tile placed: play (0x0603EF00 / 0x0603F5xx): +0x53/+0x54/+0x57
+	// cleared; if GameMain's go is 1, it becomes 2 and the cursors are
+	// enabled (sub_0604FFEC(2, 4, 1); PlCur enabled itself at the end of
+	// its slide already); the stage game then starts the timer (op 4).
 	g->state = SH_CL_PLAY;
 	g->changed = 1;
+	if (g->go == 1) {
+		g->go = 2;
+		sh_cursor_enable(&g->cursor, 1);
+	}
 }
 
 // The drawer's per-tile death count (sub_0603F962): a dying tile counts
@@ -141,7 +156,8 @@ static void Picks(sh_classic_t *g, const sh_cursor_in_t *in)
 
 void sh_classic_go(sh_classic_t *g)
 {
-	g->go = 1;
+	if (g->go == 0)
+		g->go = 1;
 }
 
 void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_frame)
@@ -149,7 +165,7 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 	g->nevents = 0;
 	switch (g->state) {
 	case SH_CL_BUILDUP:
-		if (g->go)
+		if (g->registered)
 			BuildUp(g);
 		break;
 	case SH_CL_PLAY:

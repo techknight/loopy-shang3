@@ -259,10 +259,15 @@ Score x2 + TopScore; in the free mode LeftPai instead; BeijingFrame for mode 2;
 Message; 5 ColorGour), restores carried-over scores/help/undo counts from
 0x060A24B4.. (`sub_0603376E`), then the mode task, then
 `WaitEveExec(0x32, sub_06032D34)` which refills the timer and sets +0x6F =
-1 (go) 50 frames later: the mode task runs from its registration but
-starts its build-up only on go (it sets +0x6F = 2). Free mode timeline:
+1 (go) 50 frames later. The mode task deals at its registration and
+builds up from its first frame regardless; when the build-up ends
+(0x0603EF00 / 0x0603F5xx) it clears +0x53/+0x54/+0x57 and, if +0x6F is
+1, sets it to 2, enables the cursors (`sub_0604FFEC(2, 4, 1)`) and in
+the stage game starts the timer (`sub_0603443A(0, 4)`); the free mode
+calls `sub_0603E8A4(1, ..)` (a WinBox flag) instead. Free mode timeline:
 black at 0, layers fade 3..33, picture fade 30..80 (tinted from 31),
-LeftPai and the mode task at 100, build-up from 150 (`sh_classic_go`). State 1 is empty: the mode task drives the stage; with the debug
+LeftPai and the Classic task at 100 (deal, build-up 100..244), go at
+150 (`sh_classic_register` / `sh_classic_go` in the port). State 1 is empty: the mode task drives the stage; with the debug
 flag `sub_06032DA0` gives a left/right stage select.
 
 ### Scene flow

@@ -638,11 +638,9 @@ void LP_SceneClassic(void)
 		for (n = 0; n < LP_SCENE_FROM; ++n)
 			(void) sh_rng_next(&rng);
 	}
-	// The Classic task registers at sub_06032A40 (frame 100), but its
-	// cursor (PlCur) at GameMain's own registration (frame 0), sliding in
-	// from off-screen; the port starts the core at frame 0 with the
-	// build gated on "go" (frame 150). The deal's RNG draws happen at
-	// frame 0 instead of 100: nothing else draws in between.
+	// GameMain's registration (frame 0): the cursor slides in; the Classic
+	// task itself registers at sub_06032A40 (frame 100): the deal and the
+	// build-up (sh_classic_register below).
 	sh_classic_start(&game, sh_layout_classic[stage], &rng, 2, 1);
 	ComposeAll();
 	prev_left = game.board.left;
@@ -664,8 +662,10 @@ void LP_SceneClassic(void)
 		// build flag 0x0609E598 clear): frame 3 the layers' fade-in
 		// (sub_060273D2: set A -31 -> 0 over 0x1E), frame 0x1E the
 		// photograph's (sub_0603355A(0x32): set B over 0x32, and the tint
-		// applied in one frame), frame 0x64 sub_06032A40 (HUD: LeftPai),
-		// frame 0x64 + 0x32 "go" (WaitEveExec(0x32, sub_06032D34)).
+		// applied in one frame), frame 0x64 sub_06032A40 (LeftPai, and the
+		// Classic task: deal, build-up), frame 0x64 + 0x32 "go"
+		// (WaitEveExec(0x32, sub_06032D34)), seen by the mode task when
+		// its build-up ends.
 		{
 			static const int8_t black[3] = { -31, -31, -31 }, zero[3] = { 0, 0, 0 };
 			int pal_dirty = 0;
@@ -680,8 +680,10 @@ void LP_SceneClassic(void)
 					to[i] = sh_tint[0][i];
 				LP_ColRampStart(&ramp, 1, -1, -1, zero, to);
 			}
-			if (gm_frame == 0x64)
+			if (gm_frame == 0x64) {
 				hud_on = 1;
+				sh_classic_register(&game);
+			}
 			if (gm_frame == 0x64 + 0x32)
 				sh_classic_go(&game);
 			if (fade_a.active && LP_ColRampFrame(&fade_a, off_a))

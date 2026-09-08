@@ -54,20 +54,31 @@ typedef struct {
 	uint32_t build_i;      // the scan position, as a cell index
 	unsigned placed;       // tiles placed so far in the build-up
 	uint8_t face_down;     // +0x58
-	uint8_t go;            // GameMain +0x6F reached 1: the mode may build (sub_06032D34)
+	const uint32_t *layout;    // the stage's layout words, for the registration's deal
+	sh_rng_t *rng;
+	uint8_t shuffle_option;
+	uint8_t registered;    // the Classic task exists (sub_0603EBC4 ran: dealt, building)
+	uint8_t go;            // GameMain +0x6F: 1 set by sub_06032D34, 2 once the mode saw it
 	int status;            // the last sub_06040786 result
 	sh_event_t events[SH_EVENTS_MAX];
 	unsigned nevents;
 } sh_classic_t;
 
-// sub_0603EBC4 + the deal: origin (0x26, 0x2D) for the stage game, (0x26,
-// 0x35) for the free mode (GameMain 0x06032C80 / 0x06032C30).
+// GameMain's registration (frame 0): the cursor (PlCur, sub_0604F0A8)
+// exists and slides in; the board is not dealt yet. Origin (0x26, 0x2D)
+// for the stage game, (0x26, 0x35) for the free mode (GameMain 0x06032C80
+// / 0x06032C30).
 void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
                       sh_rng_t *rng, unsigned shuffle_option, int free_mode);
 
+// sub_0603EBC4, the Classic task's registration (sub_06032A40, GameMain
+// frame 100): the deal, then the build-up runs one tile a frame.
+void sh_classic_register(sh_classic_t *g);
+
 // GameMain's "go" (+0x6F = 1, set by sub_06032D34 fifty frames after the
-// mode task's registration): until it, the mode task runs but does not
-// build (it sets +0x6F = 2 and starts).
+// registration). The mode task checks it when its build-up ends: it sets
+// +0x6F = 2, enables the cursors (sub_0604FFEC(2, 4, 1)) and, in the
+// stage game, starts the timer.
 void sh_classic_go(sh_classic_t *g);
 
 // One game frame: the mode task's run (0x0603EDB0 -> sub_0603EE34 for
