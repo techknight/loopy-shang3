@@ -209,9 +209,17 @@ def main(argv):
         delfx_first.append(first)
         delfx_blobs.append(blob)
         delfx_defs.append(defs)
+    # ScoreEffect's number sprites (docs/hud_score.md): CG_GAME sprite ids
+    # 0x4C..0x65 (P1's 10..90, 100..900, x2..x9), packed apart like the burst
+    scorefx_blob, scorefx_defs = pack_sprites(game_sprites[0x4C:0x66], lut0)
+    golden['game.scorefx'] = sha(scorefx_blob)
     # the stage game's HUD: CG_GARC's 67 definitions (docs/hud_timer.md etc.)
-    garc_blob, garc_defs = pack_sprites(scene['garc'], lut0)
-    golden['game.garc'] = sha(garc_blob)
+    # packed one definition per blob (a scene unpacks only what it draws:
+    # the whole sheet is 90 KB of the Loopy's RAM), so every def's off is 0
+    garc_pieces = [pack_sprites([spr], lut0) for spr in scene['garc']]
+    garc_blobs = [b for b, _ in garc_pieces]
+    garc_defs = [d[0] for _, d in garc_pieces]
+    golden['game.garc'] = sha(b''.join(garc_blobs))
     golden['game.garc_def'] = sha(defs_bytes(garc_defs))
     # the shadow pieces the drawer submits after a tile's edges (sprite ids
     # 0x1D + 0x060689E8/F0[..], sh_game_edge), packed apart as well
@@ -266,7 +274,9 @@ def main(argv):
         for st, b in enumerate(delfx_blobs):
             gblobs.append((f'sh_blob_delfx{st}', len(b), sh_lz.compress(b), f'delfx{st}.lz'))
         gblobs.append(('sh_blob_shadow', len(shadow_blob), sh_lz.compress(shadow_blob), 'shadow.lz'))
-        gblobs.append(('sh_blob_garc', len(garc_blob), sh_lz.compress(garc_blob), 'garc.lz'))
+        for k, b in enumerate(garc_blobs):
+            gblobs.append((f'sh_blob_garc{k:02d}', len(b), sh_lz.compress(b), f'garc{k:02d}.lz'))
+        gblobs.append(('sh_blob_scorefx', len(scorefx_blob), sh_lz.compress(scorefx_blob), 'scorefx.lz'))
         for name in TILE_SHEETS:
             lab = name[3:].lower()
             gblobs.append((f'sh_blob_tile_{lab}', len(tile_blobs[lab]), sh_lz.compress(tile_blobs[lab]), f'tile_{lab}.lz'))
@@ -440,9 +450,19 @@ def main(argv):
           '// docs/hud_score.md): 67 16-colour definitions by index; sprite id =',
           '// SH_GARC_ID_BASE + index (0x0609E498, Greatwall 340).',
           f'#define SH_GARC_ID_BASE {sh_sprites.GARC_ID_BASE}',
-          f'#define SH_GARC_RAW {len(garc_blob)}',
-          f'static const lp_lz_t sh_garc_lz = {lz("sh_blob_garc")};',
+          f'#define SH_GARC_N {len(garc_defs)}',
+          f'#define SH_GARC_RAW_MAX {max(len(b) for b in garc_blobs)}',
+          'static const lp_lz_t sh_garc_lz[SH_GARC_N] = {']
+    for k in range(len(garc_blobs)):
+        g.append(f'	{lz(f"sh_blob_garc{k:02d}")},')
+    g += ['};',
           c_defs('sh_garc_def', garc_defs),
+          '// ScoreEffect (docs/hud_score.md): sprite ids 0x4C..0x65, by id - 0x4C:',
+          '// 0..8 = 10..90 (hot spot -11,-3), 9..17 = 100..900 (-8,-3), 18..25 = x2..x9.',
+          '#define SH_SCOREFX_ID_BASE 0x4C',
+          f'#define SH_SCOREFX_RAW {len(scorefx_blob)}',
+          f'static const lp_lz_t sh_scorefx_lz = {lz("sh_blob_scorefx")};',
+          c_defs('sh_scorefx_def', scorefx_defs),
           '// The shadow pieces (docs/rules.md step 4): the sprites sh_game_edge names,',
           '// packed apart; sh_shadow_def[k] is sprite id sh_shadow_id[k] with off',
           '// into sh_shadow_lz (nibble 15 of the 16-colour set, palette 1: near black).',

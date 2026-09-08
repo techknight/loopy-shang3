@@ -50,6 +50,28 @@ static uint8_t cursor_cells[58752];                // the cursor frames
 static uint8_t frame_cells[25984];                 // the NBG2 8x8 cells
 static uint8_t delfx_pix[SH_DELFX_RAW_MAX];        // the style's removal-burst frames
 static uint8_t shadow_pix[SH_SHADOW_RAW];          // the shadow pieces
+#ifdef LP_MODE_stage
+static uint8_t garc_bar[64];                       // CG_GARC definition 31, the timer bar's cell
+static uint8_t scorefx_pix[SH_SCOREFX_RAW];        // ScoreEffect's numbers
+// The stage game's HUD records (docs/hud_timer.md, docs/hud_score.md) and
+// the face table the core reads points and time bonuses from.
+static sh_timer_t timer;
+static sh_score_t score;
+static sh_topscore_t top;
+static sh_face_info_t faces[148];
+typedef struct {
+	uint8_t active;
+	uint8_t def;        // sh_scorefx_def index
+	int16_t frames;
+	int32_t x, y;       // 16.16
+} lp_scorefx_t;
+#define SCOREFX_MAX 8
+static lp_scorefx_t scorefx[SCOREFX_MAX];
+static void HudCells(void);
+#define STAGE_MODE 1
+#else
+#define STAGE_MODE 0
+#endif
 // The composed board: photo + text + tiles, the framebuffer's restore image.
 static uint8_t board_img[LP_FB_W * LP_FB_H];
 
@@ -308,6 +330,18 @@ static void Cell(unsigned pn_word, int cx, int cy)
 		Blit(frame_cells + cell * 64, 8, 8, cx * 8 - CROP_X, cy * 8);
 }
 
+// A cell definition (a w x h rectangle of pattern names, the writer
+// sub_06026E1C) at cell coordinates.
+static void CellRect(int def, int cx, int cy)
+{
+	const sh_def_t *d = &sh_game_cell_def[def];
+	unsigned i, j;
+
+	for (j = 0; j < d->h / 8; ++j)
+		for (i = 0; i < d->w / 8; ++i)
+			Cell(sh_game_gkeep[d->off / 4 + j * (d->w / 8) + i], cx + (int) i, cy + (int) j);
+}
+
 // The NBG2 text writer sub_06028978(col, row, str, font, base): glyph c
 // is the GKEEP word at definition (18 + font).off + (c - 0x10) * 4.
 static void Text(int font, int cx, int cy, const char *s)
@@ -331,7 +365,7 @@ static void TilesLeft(void)
 	char buf[4];
 	unsigned n = game.board.left;
 
-	if (!hud_on)
+	if (!hud_on || STAGE_MODE)
 		return;
 	buf[0] = (char) ('0' + n / 100);
 	buf[1] = (char) ('0' + (n / 10) % 10);
@@ -432,6 +466,9 @@ static void ComposeClip(void)
 {
 	Photo();
 	TilesLeft();
+#ifdef LP_MODE_stage
+	HudCells();
+#endif
 	Board();
 }
 
@@ -553,6 +590,150 @@ static void DelFxFrame(void)
 	}
 }
 
+#ifdef LP_MODE_stage
+// --- the stage game's HUD (docs/hud_timer.md, docs/hud_score.md) -------------------
+
+// NBG2 cell text at a pixel position (the port's re-laid HUD, docs/assets.md 1).
+static void TextAt(int font, int px, int py, const char *str)
+{
+	const sh_def_t *d = &sh_game_cell_def[18 + font];
+
+	for (; *str; ++str, px += 8) {
+		unsigned c = (unsigned) (unsigned char) *str;
+		unsigned cell;
+
+		if (c < 0x10)
+			continue;
+		cell = (sh_game_gkeep[d->off / 4 + (c - 0x10)] & 0x7FFF) / 2;
+		if (cell < SH_GAME_CELLS)
+			Blit(frame_cells + cell * 64, 8, 8, px, py);
+	}
+}
+
+// The original's row 2 (y 16): P1 at col 1 and its digits at 4..9 (font 1),
+// TOP at col 15 and its digits at 19..24 (font 0). The 34 px crop would put
+// P1 off the left edge, so P1 moves to x = 2 (digits at 26); TOP keeps its
+// place (120 - 34 = 86, digits at 118).
+#define HUD_P1_X 2
+#define HUD_TOP_X 86
+#define HUD_ROW_Y 16
+// The Timer's panel: cell definition 0x1E (24x4 cells) at cell (8, 25); the
+// lamp definitions 0x1F..0x24 at cell (11, 27); the bar and its track at
+// (88, 212) -- all in the original's pixels, shown from CROP_X.
+#define BAR_X (88 - CROP_X)
+#define BAR_Y 212
+
+static void HudCells(void)
+{
+	char buf[7];
+
+	if (!hud_on)
+		return;
+	CellRect(0x1E, 8, 25);                  // the TIME panel (Timer_reg)
+	CellRect(0x1F, 11, 27);                 // the idle lamp (TimerLamp entry 0x1F)
+	TextAt(1, HUD_P1_X, HUD_ROW_Y, "P1");
+	sh_format6(score.shown < 0 ? 0 : score.shown, buf);
+	TextAt(1, HUD_P1_X + 24, HUD_ROW_Y, buf);
+	TextAt(0, HUD_TOP_X, HUD_ROW_Y, "TOP");
+	sh_format6(top.shown < 0 ? top.value : top.shown, buf);
+	TextAt(0, HUD_TOP_X + 32, HUD_ROW_Y, buf);
+}
+
+// The track (TimerMask: character 65, an 8x8 cell, stretched to 145x4 with
+// CMDCOLR 0x2210 -- CRAM entry 0x21F, near black) and the bar (Timer:
+// GARC definition 31 stretched to (w+1) x 3), into the framebuffer each
+// frame. Nearest sampling stands in for VDP1's distorted-sprite walk.
+static uint8_t mask_colour;
+
+static void Stretched(const uint8_t *cell8, int x, int y, int w, int h)
+{
+	uint8_t *fb = LP_Fb();
+	int r, c;
+
+	for (r = 0; r < h; ++r) {
+		int sy = r * 8 / h;
+
+		if (y + r < 0 || y + r >= LP_FB_H)
+			continue;
+		for (c = 0; c < w; ++c) {
+			int sx = c * 8 / w;
+			uint8_t v = cell8[sy * 8 + sx];
+
+			if (v && x + c >= 0 && x + c < LP_FB_W)
+				fb[(y + r) * LP_FB_W + x + c] = v;
+		}
+	}
+	LP_FbTouch(x, y, w, h);
+}
+
+static void HudBar(void)
+{
+	static uint8_t solid[64];
+
+	if (!hud_on || timer.frozen)
+		return;
+	if (!solid[0])
+		memset(solid, mask_colour, sizeof solid);
+	Stretched(solid, BAR_X, BAR_Y, 145, 4);
+	if (timer.bar_w >= 0 && timer.bar_on)
+		Stretched(garc_bar, BAR_X, BAR_Y, timer.bar_w + 1, 3);
+}
+
+// ScoreEffect (task 0x06038200): the value sprite rising a quarter pixel
+// a frame for 60 frames from the tile's draw point.
+static void ScoreFxStart(int points, int x, int y)
+{
+	int i;
+
+	for (i = 0; i < SCOREFX_MAX; ++i)
+		if (!scorefx[i].active) {
+			int v = points * 100;
+
+			scorefx[i].active = 1;
+			// definition points/10 + 0x2E (10..90) or points/100 + 0x37
+			// (100..900), less 0x2E for this table
+			scorefx[i].def = (uint8_t) (v >= 100 ? v / 100 + 9 - 1 : v / 10 - 1);
+			scorefx[i].frames = 0;
+			scorefx[i].x = x << 16;
+			scorefx[i].y = y << 16;
+			return;
+		}
+}
+
+static void ScoreFxFrame(void)
+{
+	int i;
+
+	for (i = 0; i < SCOREFX_MAX; ++i) {
+		lp_scorefx_t *e = &scorefx[i];
+		const sh_def_t *d;
+		int sx, sy, r, c;
+		uint8_t *fb = LP_Fb();
+
+		if (!e->active)
+			continue;
+		e->frames++;
+		e->y -= 0x4000;
+		d = &sh_scorefx_def[e->def];
+		sx = (e->x >> 16) - CROP_X + d->hx;
+		sy = (e->y >> 16) + d->hy;
+		for (r = 0; r < d->h; ++r) {
+			if (sy + r < 0 || sy + r >= LP_FB_H)
+				continue;
+			for (c = 0; c < d->w; ++c) {
+				uint8_t v = scorefx_pix[d->off + r * d->w + c];
+
+				if (v && sx + c >= 0 && sx + c < LP_FB_W)
+					fb[(sy + r) * LP_FB_W + sx + c] = v;
+			}
+		}
+		LP_FbTouch(sx, sy, d->w, d->h);
+		if (e->frames == 60)
+			e->active = 0;
+	}
+}
+#endif
+
 // --- the cursor (PlCur's NBG0 frame) -----------------------------------------------
 
 static void Cursor(void)
@@ -606,8 +787,23 @@ void LP_SceneClassic(void)
 	// board bizhawk/board_dump.lua verified (docs/game.md); its picture is
 	// the free-mode table's entry 0x060A0E61 = 0 (ST01, verified by the
 	// CRAM dump of bizhawk/nbg2_dump.lua).
+#ifdef LP_MODE_stage
+	// The stage game at LP_STAGE (0x0609E5B8): the stage table's layout and
+	// picture (a bonus stage has none and is not ported: its picture falls
+	// back to the first).
+	stage = LP_STAGE;
+	pic_index = sh_stage_pic[stage] < 0 ? 0 : sh_stage_pic[stage];
+	sh_timer_init(&timer, 0);            // option 0x060A0D96 = 0: 3600 frames
+	sh_score_init(&score);
+	sh_topscore_init(&top, 0);           // the ranking table's first entry (a fresh save: 0; open)
+	for (i = 0; i < 148; ++i) {
+		faces[i].points = sh_tile_face[style][i].points;
+		faces[i].time = sh_tile_face[style][i].time;
+	}
+#else
 	stage = 29;
 	pic_index = sh_free_pic[0];
+#endif
 	TintReset();
 	// GameMain frame 0: black (colour offsets A and B at -31), no tint yet.
 	for (i = 0; i < 3; ++i)
@@ -620,6 +816,23 @@ void LP_SceneClassic(void)
 	LayerPalette();
 	PhotoPalette();
 	ShadowLutBuild();
+#ifdef LP_MODE_stage
+	{
+		unsigned best = 1, bestd = ~0u;
+
+		for (i = 1; i < SH_PAL_TILE_BASE; ++i) {
+			uint16_t c = sh_game_pal[style][pic_index][i];
+			int dr = ((c >> 10) & 31) - 1, dg = (c >> 5) & 31, db = c & 31;
+			unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
+
+			if (d < bestd) {
+				bestd = d;
+				best = i;
+			}
+		}
+		mask_colour = (uint8_t) best;
+	}
+#endif
 	LP_LzUnpack(pic, &sh_st_lz[pic_index]);
 	LP_LzUnpack(tiles, &sh_tile_lz[style]);
 	LP_LzUnpack(cursor_cells, &sh_game_bg_lz);
@@ -627,6 +840,11 @@ void LP_SceneClassic(void)
 	LP_LzUnpack(delfx_pix, &sh_delfx_lz[style]);
 	LP_LzUnpack(shadow_pix, &sh_shadow_lz);
 	memset(delfx, 0, sizeof delfx);
+#ifdef LP_MODE_stage
+	LP_LzUnpack(garc_bar, &sh_garc_lz[31]);
+	LP_LzUnpack(scorefx_pix, &sh_scorefx_lz);
+	memset(scorefx, 0, sizeof scorefx);
+#endif
 
 	LP_PadHoldInit();
 	// Seed 0 as main does, advanced LP_SCENE_FROM draws (376 reproduces
@@ -641,7 +859,11 @@ void LP_SceneClassic(void)
 	// GameMain's registration (frame 0): the cursor slides in; the Classic
 	// task itself registers at sub_06032A40 (frame 100): the deal and the
 	// build-up (sh_classic_register below).
-	sh_classic_start(&game, sh_layout_classic[stage], &rng, 2, 1);
+	sh_classic_start(&game, sh_layout_classic[stage], &rng, 2, !STAGE_MODE);
+#ifdef LP_MODE_stage
+	sh_classic_hud(&game, &timer, &score, &top);
+	sh_classic_faces(&game, faces);
+#endif
 	ComposeAll();
 	prev_left = game.board.left;
 	prev_sel = game.board.player[0].selected;
@@ -676,15 +898,20 @@ void LP_SceneClassic(void)
 				int8_t to[3];
 
 				LP_ColRampStart(&fade_b, 0x32, -1, -1, black, zero);
+				// sub_06033B60(1, 1): the tint's table entry is 4 for a
+				// stage with a picture to reveal (0x0609E58E), else the mode.
 				for (i = 0; i < 3; ++i)
-					to[i] = sh_tint[0][i];
+					to[i] = sh_tint[STAGE_MODE ? 4 : 0][i];
 				LP_ColRampStart(&ramp, 1, -1, -1, zero, to);
 			}
-			if (gm_frame == 0x64) {
+			// The stage game reaches sub_06032A40 through WaitEveExec(0x1E)
+			// from frame 0x6E (its AutoColMixSet(0x8000, 0x1E, -1, 0x1F)
+			// ramps the StageBoard's sprite group, not ported yet).
+			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64)) {
 				hud_on = 1;
 				sh_classic_register(&game);
 			}
-			if (gm_frame == 0x64 + 0x32)
+			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64) + 0x32)
 				sh_classic_go(&game);
 			if (fade_a.active && LP_ColRampFrame(&fade_a, off_a))
 				pal_dirty |= 1;
@@ -705,12 +932,30 @@ void LP_SceneClassic(void)
 			}
 			if (hud_on == 1) {
 				hud_on = 2;
-				ComposeRect(LEFT_COL * 8 - CROP_X, LEFT_ROW * 8, 24, 8);
+				if (STAGE_MODE)
+					ComposeAll();
+				else
+					ComposeRect(LEFT_COL * 8 - CROP_X, LEFT_ROW * 8, 24, 8);
 			}
 			++gm_frame;
 		}
 		sh_classic_frame(&game, &in, frame++);
 
+#ifdef LP_MODE_stage
+		// The HUD tasks' frames (Eve pool order: after the mode task).
+		sh_timer_frame(&timer, gm_frame);
+		sh_score_frame(&score);
+		sh_topscore_frame(&top, &score);
+		if (hud_on && (score.dirty || top.dirty))
+			ComposeRect(0, HUD_ROW_Y, LP_FB_W, 8);
+		for (i = 0; i < game.nevents; ++i)
+			if (game.events[i].type == SH_EV_SCOREFX) {
+				int x, y;
+
+				CellPos((unsigned) game.events[i].cell, &x, &y);
+				ScoreFxStart(game.events[i].arg, x + CROP_X, y);
+			}
+#endif
 		for (i = 0; i < game.nevents; ++i)
 			if (game.events[i].type == SH_EV_DELFX) {
 				int x, y;
@@ -770,6 +1015,10 @@ void LP_SceneClassic(void)
 		LP_FbClear();
 		// The burst (bucket 2) lies under the cursor (NBG0 above the sprites).
 		DelFxFrame();
+#ifdef LP_MODE_stage
+		HudBar();
+		ScoreFxFrame();
+#endif
 		Cursor();
 #ifdef LP_DEBUG_FRAME
 		// Two rows of 8 bits at the top left (build with

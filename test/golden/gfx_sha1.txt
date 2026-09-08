@@ -63,9 +63,10 @@ cae0d7d9f571fd88cc2201105e47b2d97ede14ce  game.def
 c10d1f968f41b2e3ac781fbf714b0d1ee1079dba  game.delfx
 e792e2a0cf726682dbc3a8d285434339ca49bdb1  game.edges
 570cfe8abc8200645b2fbc21df746ffc87efc242  game.garc
-bf86266d47c0d992053d6e4d6b82d5b82708b575  game.garc_def
+dfb3721dd32a7425bd38de61d0520c196d84baaf  game.garc_def
 ebcd371f2bffd25bc564d44a8d8145145bc1c89e  game.gkeep
 b4f3ff0909d9662b3e6aba45a7d5b0ec4a3f6c7a  game.pal
+e1e7c285888e560313c8f5c674f2e500fbe88c15  game.scorefx
 27fa4b14ee6aee49ffab64d6df7e9c711b1c2cf9  game.shadow
 de084c3bc0d8f669e2d3733be7a6e81ce1ee6946  game.spr
 0141fcbbd437ebb912c1f22627a00f1da0abac73  game.st01

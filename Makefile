@@ -99,6 +99,14 @@ TRACE ?= 0
 ifeq ($(TRACE),1)
 CFLAGS += -DLP_TRACE_BOOT
 endif
+# MODE=free|stage: which game SCENE=classic boots into -- the free mode (the
+# title's first item: layout 29 over picture ST01, no timer or score) or the
+# stage game at STAGE (0-based; the stage table's layout and picture, timer,
+# score, HUD). FROM= advances the RNG before the deal either way.
+MODE ?= free
+STAGE ?= 0
+CFLAGS += -DLP_MODE_$(MODE) -DLP_STAGE=$(STAGE)
+
 # VRES=240|224: visible lines. The original is 320x240 and the Loopy's VDP
 # has a 240-line mode (MODE bit 1), so 240 is the default; 224 restores the
 # reference's layout for a display that cannot show it.
@@ -143,7 +151,7 @@ endif
 # a sentinel every object depends on; its mtime bumps only when the set
 # changes. (Pattern from LoopyDOOM.)
 .DEFAULT_GOAL := all
-FLAGSIG := HFIT=$(HFIT) VRES=$(VRES) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
+FLAGSIG := HFIT=$(HFIT) VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
 .PHONY: force
 force:
 $(OBJDIR)/.flags: force
