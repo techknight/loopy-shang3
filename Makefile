@@ -39,7 +39,7 @@ ELF    = ./LoopyShanghai.elf
 
 LDSCRIPT = ./tools/loopy.ld
 
-SRCS_S = $(wildcard boot/*.s)
+SRCS_S = $(wildcard boot/*.s) src/sh_gen/sh_assets.s
 # ---- loopy-soundlib (vendored; third_party/loopy-soundlib/VENDORED.md) ----
 LPSDIR   = third_party/loopy-soundlib
 SRCS_LPS = $(wildcard $(LPSDIR)/lps/*.c)
@@ -53,7 +53,7 @@ OBJS = $(patsubst %.s,$(OBJDIR)/%.o,$(SRCS_S)) \
 
 OPTIMIZE = -O2
 
-INCLUDES = -Iinclude -Iplatform -Isrc $(INC_LPS)
+INCLUDES = -Iinclude -Iplatform -Isrc -Isrc/sh_gen $(INC_LPS)
 
 CFLAGS  = $(OPTIMIZE) -g -gdwarf-4
 # -m1 selects the SH-1 ISA. -mrenesas is not optional: without it,
@@ -160,13 +160,17 @@ LIBS = -lc
 # anything reads it (set SHANGHAI_SATURN_DIR to the directory holding the
 # bin/cue; default ../saturn). The headers depend on the flag sentinel, so
 # a switch that changes extraction regenerates them.
-GEN_HEADERS =
+GEN_HEADERS = src/sh_gen/sh_assets.h
+GEN_ASM     = src/sh_gen/sh_assets.s
 
 .PHONY: all clean rom dump gen
 
 all: rom
 
 gen: $(GEN_HEADERS)
+
+$(GEN_HEADERS) $(GEN_ASM) &: tools/extract_sh.py tools/saturn_disc.py tools/sh_gfx.py tools/sh_lz.py tools/disc_manifest.json $(OBJDIR)/.flags
+	python3 tools/extract_sh.py
 
 rom: $(ROM) $(ROMSWP)
 
@@ -196,5 +200,9 @@ dump:
 
 clean:
 	rm -rf $(OBJDIR) $(ELF) $(ROM) $(ROMSWP)
+
+# The generated assets too (they are rebuilt from the disc by `make gen`).
+distclean: clean
+	rm -rf src/sh_gen
 
 -include $(OBJS:.o=.d)

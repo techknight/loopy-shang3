@@ -18,6 +18,7 @@
 
 # Generated from the disc at build time -- never committed
 /src/sh_*.h
+/src/sh_gen/
 
 # Disassembly listings, coverage reports and decompiler output are
 # derived from the game's code and stay out too.

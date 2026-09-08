@@ -26,10 +26,14 @@ fi
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 
-# Extract the disc's assets first, here in the source tree, because this is
-# where the disc image is reachable. The generated headers then travel with
-# the copy. The make args go to this step too, so a switch that changes
-# extraction is not silently ignored.
+# The disc's directory, made absolute so the extractor finds it from the
+# WSL-native work copy too (a fresh flag sentinel there makes make run the
+# extraction again; a few seconds, and it keeps one rule for both trees).
+export SHANGHAI_SATURN_DIR="$(realpath "${SHANGHAI_SATURN_DIR:-$SRC/../saturn}")"
+
+# Extract the disc's assets first, here in the source tree. The make args
+# go to this step too, so a switch that changes extraction is not silently
+# ignored.
 make -C "$SRC" gen "$@"
 
 case "$SRC" in

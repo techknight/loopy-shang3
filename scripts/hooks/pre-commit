@@ -23,7 +23,7 @@ bad=0
 while IFS= read -r f; do
     [ -f "$f" ] || continue
     case "$f" in
-        src/sh_*.h|*.cue|*.bin|*.iso|*.img|*.chd|*.lst|*_routines.txt|*.gpr|*.wav|*.mid)
+        src/sh_*.h|src/sh_gen/*|*.lz|*.cue|*.bin|*.iso|*.img|*.chd|*.lst|*_routines.txt|*.gpr|*.wav|*.mid)
             echo "refused: $f (disc-derived or build output)"; bad=1;;
         docs/img/*.png) ;;
         *.png)

@@ -24,6 +24,7 @@
 #include "lps.h"
 
 int LP_SoundUp(void);
+void LP_SceneGallery(void);
 
 // Palette: 0 black; 1..15 a grey ramp for the top band; 16.. a few solid
 // colours for the boxes.
@@ -77,6 +78,10 @@ int main(void)
 	LP_SoundInit();
 	LP_ClockInit();
 	LP_TRACE(3);
+
+#ifdef LP_SCENE_gallery
+	LP_SceneGallery();
+#endif
 
 	for (i = 1; i < 16; ++i)
 		LP_PalSet(i, RGB555(i * 2, i * 2, i * 2));

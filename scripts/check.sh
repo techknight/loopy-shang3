@@ -14,6 +14,10 @@ cd "$SRC"
 echo "== host selftest"
 make -s -f Makefile.host check
 
+echo "== decoders against the disc"
+python3 tools/sh_gfx.py --selftest
+python3 tools/extract_sh.py --check
+
 echo "== tree guard"
 scripts/hooks/pre-commit --all
 
