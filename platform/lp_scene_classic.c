@@ -78,6 +78,7 @@ typedef struct {
 #define SCOREFX_MAX 8
 static lp_scorefx_t scorefx[SCOREFX_MAX];
 static void HudCells(void);
+static void StageBoardFrame(void);
 #define STAGE_MODE 1
 #else
 #define STAGE_MODE 0
@@ -481,6 +482,9 @@ static void ComposeClip(void)
 	HudCells();
 #endif
 	Board();
+#ifdef LP_MODE_stage
+	StageBoardFrame();                       // bucket 0, on top, while it is up
+#endif
 }
 
 static void ComposeAll(void)
@@ -675,6 +679,10 @@ static void HudCells(void)
 
 	if (!hud_on)
 		return;
+	// The HUD lives in rows 16..24 (the score row) and 200..232 (the panel
+	// and boxes); a tile's recompose in between need not visit its cells.
+	if (clip_y0 >= HUD_ROW_Y + 8 && clip_y1 <= 200)
+		return;
 	CellRect(0x1E, 8, 25);                  // the TIME panel (Timer_reg)
 	CellRect(0x1F, 11, 27);                 // the idle lamp (TimerLamp entry 0x1F)
 	HudBoxes();
@@ -692,22 +700,35 @@ static void HudCells(void)
 // frame. Nearest sampling stands in for VDP1's distorted-sprite walk.
 static uint8_t mask_colour;
 
+// The SH-1 divides in software (hundreds of cycles), so the source
+// columns are stepped with an accumulator instead of c*8/w per pixel.
 static void Stretched(const uint8_t *cell8, int x, int y, int w, int h)
 {
 	uint8_t *fb = LP_Fb();
 	int r, c;
+	int x0 = x < 0 ? -x : 0, x1 = x + w > LP_FB_W ? LP_FB_W - x : w;
+	int sy = 0, ey = 0;
 
 	for (r = 0; r < h; ++r) {
-		int sy = r * 8 / h;
+		const uint8_t *src = cell8 + sy * 8;
+		uint8_t *dst = fb + (y + r) * LP_FB_W + x;
+		int sx = 0, ex = 0;
 
-		if (y + r < 0 || y + r >= LP_FB_H)
-			continue;
-		for (c = 0; c < w; ++c) {
-			int sx = c * 8 / w;
-			uint8_t v = cell8[sy * 8 + sx];
-
-			if (v && x + c >= 0 && x + c < LP_FB_W)
-				fb[(y + r) * LP_FB_W + x + c] = v;
+		if (y + r >= 0 && y + r < LP_FB_H) {
+			for (c = 0; c < x1; ++c) {
+				if (c >= x0 && src[sx])
+					dst[c] = src[sx];
+				ex += 8;
+				while (ex >= w) {
+					ex -= w;
+					++sx;
+				}
+			}
+		}
+		ey += 8;
+		while (ey >= h) {
+			ey -= h;
+			++sy;
 		}
 	}
 	LP_FbTouch(x, y, w, h);
@@ -731,23 +752,10 @@ static void StageBoardInit(void)
 	LP_LzUnpack(board_digit[1], &sh_garc_lz[0x35 + (stage + 1) % 10]);
 }
 
-static void BlitFb(const uint8_t *src, int w, int h, int x, int y)
-{
-	uint8_t *fb = LP_Fb();
-	int r, c;
-
-	for (r = 0; r < h; ++r) {
-		if (y + r < 0 || y + r >= LP_FB_H)
-			continue;
-		for (c = 0; c < w; ++c) {
-			uint8_t v = src[r * w + c];
-
-			if (v && x + c >= 0 && x + c < LP_FB_W)
-				fb[(y + r) * LP_FB_W + x + c] = v;
-		}
-	}
-	LP_FbTouch(x, y, w, h);
-}
+// The board is static while it is up, so it is part of the board image
+// (composed in, recomposed away at frame 140) rather than blitted every
+// frame: 20,000 pixels a frame was 38 ms on the SH-1.
+#define BlitFb Blit
 
 static void StageBoardFrame(void)
 {
@@ -1072,8 +1080,10 @@ void LP_SceneClassic(void)
 
 			if (gm_frame == 3) {
 				LP_ColRampStart(&fade_a, 0x1E, -1, -1, black, zero);
-				if (STAGE_MODE)
+				if (STAGE_MODE) {
 					stage_board_on = 1;      // StageBoard_reg, right after the load
+					ComposeAll();
+				}
 			}
 			if (gm_frame == 0x1E) {
 				int8_t to[3];
@@ -1208,7 +1218,13 @@ void LP_SceneClassic(void)
 			prev_left = game.board.left;
 		}
 
+#ifdef LP_DEBUG_FRAME
+		uint32_t work_t1 = LP_ClockMS();
+#endif
 		LP_FbClear();
+#ifdef LP_DEBUG_FRAME
+		uint32_t work_t2 = LP_ClockMS();
+#endif
 		// The burst (bucket 2) lies under the cursor (NBG0 above the sprites).
 		DelFxFrame();
 #ifdef LP_MODE_stage
@@ -1217,38 +1233,39 @@ void LP_SceneClassic(void)
 #endif
 		// Bucket 6: above the tiles' buckets, under the cursor's NBG0.
 		MessageFrame();
-#ifdef LP_MODE_stage
-		StageBoardFrame();                       // bucket 0, on top
-#endif
 		Cursor();
 #ifdef LP_DEBUG_FRAME
 		// Two rows of 8 bits at the top left (build with
 		// CFLAGS_EXTRA=-DLP_DEBUG_FRAME): ms per loop iteration and ms of
 		// the game + compose section, each averaged over 16 iterations.
 		{
-			static uint32_t last_ms, acc_loop, acc_work, n, show_loop, show_work;
+			// Rows: ms per loop; ms of game + HUD logic (to the clear); ms of
+			// the clear; ms of the draws after it (each averaged over 16).
+			static uint32_t last_ms, acc[4], n, show[4];
 			uint32_t now = LP_ClockMS();
-			int k, bx, by;
+			int k, bx, by, row;
 			uint8_t *fb = LP_Fb();
 
 			if (last_ms) {
-				acc_loop += now - last_ms;
-				acc_work += now - work_t0;
+				acc[0] += now - last_ms;
+				acc[1] += work_t1 - work_t0;
+				acc[2] += work_t2 - work_t1;
+				acc[3] += now - work_t2;
 				if (++n == 16) {
-					show_loop = acc_loop / 16;
-					show_work = acc_work / 16;
-					acc_loop = acc_work = 0;
+					for (row = 0; row < 4; ++row) {
+						show[row] = acc[row] / 16;
+						acc[row] = 0;
+					}
 					n = 0;
 				}
 			}
 			last_ms = now;
-			for (k = 0; k < 8; ++k)
-				for (by = 0; by < 6; ++by)
-					for (bx = 0; bx < 6; ++bx) {
-						fb[by * LP_FB_W + k * 8 + bx] = ((show_loop >> (7 - k)) & 1) ? 94 : 1;
-						fb[(by + 8) * LP_FB_W + k * 8 + bx] = ((show_work >> (7 - k)) & 1) ? 94 : 1;
-					}
-			LP_FbTouch(0, 0, 64, 14);
+			for (row = 0; row < 4; ++row)
+				for (k = 0; k < 8; ++k)
+					for (by = 0; by < 6; ++by)
+						for (bx = 0; bx < 6; ++bx)
+							fb[(row * 8 + by) * LP_FB_W + k * 8 + bx] = ((show[row] >> (7 - k)) & 1) ? 94 : 1;
+			LP_FbTouch(0, 0, 64, 32);
 		}
 #endif
 #ifdef LP_DEBUG_PICK
