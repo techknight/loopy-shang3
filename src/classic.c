@@ -210,6 +210,16 @@ void sh_classic_go(sh_classic_t *g)
 		g->go = 1;
 }
 
+void sh_classic_unpause(sh_classic_t *g, int result)
+{
+	if (g->state != SH_CL_PAUSED)
+		return;
+	if (result == 1 || result == -1)
+		g->state = SH_CL_PLAY;      // the timer restarts on the next playing frame (op 4)
+	else
+		g->state = SH_CL_DONE;
+}
+
 void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_frame)
 {
 	g->nevents = 0;
@@ -227,6 +237,7 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 		if (!g->free_mode && in->start == 0 && !g->animating) {
 			if (g->timer)
 				sh_timer_op(g->timer, 5, 0);
+			g->state = SH_CL_PAUSED;
 			Event(g, SH_EV_PAUSE, 0, -1);
 			break;
 		}
@@ -271,6 +282,10 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 				Event(g, SH_EV_MESSAGE, 6, -1);   // 0x0603F6D2: the dead-board notice, until Start
 			g->state = SH_CL_DONE;
 		}
+		break;
+	case SH_CL_PAUSED:
+		// The board's task runs; the mode polls sub_060368FC (the
+		// platform calls sh_classic_unpause with the result).
 		break;
 	case SH_CL_NOMOVES:
 		// 300 frames, then ContinueBoard (state 5).

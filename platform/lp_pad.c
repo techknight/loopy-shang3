@@ -126,4 +126,5 @@ void LP_PadCursorIn(sh_cursor_in_t *in)
 	// sub_06023BE6(player, 0): the larger of the two pick counters.
 	in->pick = a > c ? a : c;
 	in->start = hold[LP_HOLD_START];
+	in->cancel = hold[LP_HOLD_B];
 }

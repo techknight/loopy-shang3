@@ -23,6 +23,7 @@ enum {
 	SH_CL_PLAY = 1,
 	SH_CL_CLEARED = 2,   // 0x5A frames (0x78 in the free mode), then the stage clear
 	SH_CL_NOMOVES = 3,   // 300 frames, then the continue board
+	SH_CL_PAUSED = 7,    // PauseBoard is up (sub_06033098): nothing runs until its result
 	SH_CL_DONE = 8       // the port's end of the slice: cleared/stuck acknowledged
 };
 
@@ -104,6 +105,11 @@ void sh_classic_register(sh_classic_t *g);
 // +0x6F = 2, enables the cursors (sub_0604FFEC(2, 4, 1)) and, in the
 // stage game, starts the timer.
 void sh_classic_go(sh_classic_t *g);
+
+// PauseBoard's result (sub_060368FC): 1 resume, -1 cancel (resume), 2
+// quit (the game-over flow, not ported: the port ends the slice), 3 the
+// free mode (not ported: ends the slice).
+void sh_classic_unpause(sh_classic_t *g, int result);
 
 // One game frame: the mode task's run (0x0603EDB0 -> sub_0603EE34 for
 // the stage game, sub_0603F470 for the free mode), then the cursor's.

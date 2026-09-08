@@ -226,6 +226,19 @@ def main(argv):
     garc_defs = [d[0] for _, d in garc_pieces]
     golden['game.garc'] = sha(b''.join(garc_blobs))
     golden['game.garc_def'] = sha(defs_bytes(garc_defs))
+    # the boards' item words drawn through palette bank 9 when selected and
+    # flashing (docs/hud_boxes.md 4-6: CMDCOLR bank = definition 1's bank):
+    # the same definitions cut again with that bank's colours
+    garc_hi_ids = [2, 3, 4, 6, 7, 9, 0xB]
+    garc_hi_blobs = []
+    for i in garc_hi_ids:
+        spr = scene['garc'][i]
+        alt = sh_sprites.Sprite(label='garc_hi', index=i, w=spr.w, h=spr.h, h_full=spr.h_full, hx=spr.hx, hy=spr.hy,
+                                bank=9, off=spr.off, bpp=spr.bpp, pix=spr.pix,
+                                pal=store.bank16_palette(spr, 9), file=spr.file, foff=spr.foff,
+                                pal_file=spr.pal_file, pal_off=spr.pal_off)
+        garc_hi_blobs.append(pack_sprites([alt], lut0)[0])
+    golden['game.garc_hi'] = sha(b''.join(garc_hi_blobs))
     # the shadow pieces the drawer submits after a tile's edges (sprite ids
     # 0x1D + 0x060689E8/F0[..], sh_game_edge), packed apart as well
     shadow_ids = sorted(set(sh_sprites.GAME16_ID_BASE_ID + v for k in store.edge_tables()['game'] for v in k if v))
@@ -281,6 +294,8 @@ def main(argv):
         gblobs.append(('sh_blob_shadow', len(shadow_blob), sh_lz.compress(shadow_blob), 'shadow.lz'))
         for k, b in enumerate(garc_blobs):
             gblobs.append((f'sh_blob_garc{k:02d}', len(b), sh_lz.compress(b), f'garc{k:02d}.lz'))
+        for k, b in enumerate(garc_hi_blobs):
+            gblobs.append((f'sh_blob_garchi{k}', len(b), sh_lz.compress(b), f'garchi{k}.lz'))
         gblobs.append(('sh_blob_scorefx', len(scorefx_blob), sh_lz.compress(scorefx_blob), 'scorefx.lz'))
         gblobs.append(('sh_blob_msg', len(msg_blob), sh_lz.compress(msg_blob), 'msg.lz'))
         for name in TILE_SHEETS:
@@ -463,6 +478,11 @@ def main(argv):
         g.append(f'	{lz(f"sh_blob_garc{k:02d}")},')
     g += ['};',
           c_defs('sh_garc_def', garc_defs),
+          '// The board item words through palette bank 9 (the selected item flash):',
+          '// sh_garc_hi_lz[k] is definition sh_garc_hi_id[k] with those colours.',
+          f'#define SH_GARC_HI_N {len(garc_hi_ids)}',
+          'static const uint8_t sh_garc_hi_id[SH_GARC_HI_N] = { ' + ', '.join(str(i) for i in garc_hi_ids) + ' };',
+          'static const lp_lz_t sh_garc_hi_lz[SH_GARC_HI_N] = { ' + ', '.join(lz(f'sh_blob_garchi{k}') for k in range(len(garc_hi_ids))) + ' };',
           '// Message (docs/hud_boxes.md 1): sprite ids 0x42..0x4A by message id 0..8,',
           '// drawn at (160 + hx, y + hy), y = 226 stage game / 220 free mode / 188 Qingdao.',
           '#define SH_MSG_ID_BASE 0x42',

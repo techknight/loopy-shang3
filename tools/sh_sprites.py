@@ -403,6 +403,13 @@ class Store:
 
     # --- the game scene ---
 
+    def bank16_palette(self, spr, bank):
+        """The 16 colours of another palette bank of a 16-colour sprite's set
+        (the CMDCOLR overrides of the boards' flashing items)."""
+        data = self.data(spr.pal_file)
+        base = spr.pal_off - spr.bank * 0x20 + bank * 0x20
+        return [struct.unpack('>H', data[base + i * 2:base + i * 2 + 2])[0] for i in range(16)]
+
     def nbg2_cells(self, first, last):
         """The cell numbers the NBG2 definitions first..last reference through
         CG_GKEEP's pattern names (cell number = (word & 0x7FFF) / 2: an 8bpp

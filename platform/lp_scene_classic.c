@@ -36,6 +36,12 @@
 #include "lp_pad.h"
 #include "lp_palfx.h"
 #include "lp_sfx.h"
+#include "lps.h"
+#include "lps_seq.h"
+#if __has_include("sh_audio.h")
+#include "sh_audio.h"
+#endif
+int LP_SoundUp(void);
 
 #include "classic.h"
 #include "sh_layouts.h"
@@ -77,8 +83,12 @@ typedef struct {
 } lp_scorefx_t;
 #define SCOREFX_MAX 8
 static lp_scorefx_t scorefx[SCOREFX_MAX];
+static uint8_t mask_colour;    // the entry nearest CRAM 0x21F: the track, the boards' backdrop
 static void HudCells(void);
 static void StageBoardFrame(void);
+static void PauseBoardOpen(void);
+static int PauseBoardFrame(const sh_cursor_in_t *in);
+static void PauseBoardDraw(void);
 #define STAGE_MODE 1
 #else
 #define STAGE_MODE 0
@@ -484,6 +494,7 @@ static void ComposeClip(void)
 	Board();
 #ifdef LP_MODE_stage
 	StageBoardFrame();                       // bucket 0, on top, while it is up
+	PauseBoardDraw();
 #endif
 }
 
@@ -694,11 +705,173 @@ static void HudCells(void)
 	TextAt(0, HUD_TOP_X + 32, HUD_ROW_Y, buf);
 }
 
+// --- PauseBoard (docs/hud_boxes.md 4) ----------------------------------------------
+
+// sub_06033098 / task 0x060366B4: the dark backdrop (nine lines of the
+// monitor layer's blank cell: 128x72 at cell (12, 10) = px (96, 80)),
+// the plate (GARC 0xC, 144x88) at (160, 116), PAUSE (5) at y - 20, the
+// items RESUME (7) / QUIT (6) / ORIGINAL MODE (4) at y + 16 / 29 / 42,
+// the selected one flashing through palette bank 9 (16 frames on, 16
+// off, restarting on a move). Pick -> result sel + 1; Start or cancel
+// -> -1. The cursors slide off-screen in 15 frames while it is up and
+// back to where they were on resume.
+static struct {
+	uint8_t up;
+	int16_t sel;
+	int16_t counter;
+	int16_t saved_x, saved_y;
+	uint8_t art_ok;
+	uint8_t plate[144 * 88];
+	uint8_t title[40 * 16];
+	uint8_t item[3][104 * 8];       // RESUME (48x8), QUIT (32x8), ORIGINAL MODE (104x8)
+	uint8_t item_hi[3][104 * 8];    // the same through bank 9
+} pause;
+static const uint8_t pause_item_def[3] = { 7, 6, 4 };
+static const int8_t pause_item_dy[3] = { 16, 29, 42 };
+#define PAUSE_X 160
+#define PAUSE_Y0 116
+#define BACKDROP_X 96
+#define BACKDROP_Y 80
+#define BACKDROP_W 128
+#define BACKDROP_H 72
+
+static int GarcHiIndex(int def)
+{
+	int k;
+
+	for (k = 0; k < SH_GARC_HI_N; ++k)
+		if (sh_garc_hi_id[k] == def)
+			return k;
+	return -1;
+}
+
+static void PauseBoardLoad(void)
+{
+	int k;
+
+	if (pause.art_ok)
+		return;
+	LP_LzUnpack(pause.plate, &sh_garc_lz[0xC]);
+	LP_LzUnpack(pause.title, &sh_garc_lz[5]);
+	for (k = 0; k < 3; ++k) {
+		int hi = GarcHiIndex(pause_item_def[k]);
+
+		LP_LzUnpack(pause.item[k], &sh_garc_lz[pause_item_def[k]]);
+		if (hi >= 0)
+			LP_LzUnpack(pause.item_hi[k], &sh_garc_hi_lz[hi]);
+	}
+	pause.art_ok = 1;
+}
+
+static void PauseBoardOpen(void)
+{
+	PauseBoardLoad();
+	pause.up = 1;
+	pause.sel = 0;
+	pause.counter = -1;
+	// sub_060373C8(rec, 0, 1): park the cursor -- remember its position
+	// (or its slide target if it is sliding), input off, slide off in 15.
+	pause.saved_x = (int16_t) (game.cursor.in.sliding ? (game.cursor.tx >> 16) : sh_cursor_px(&game.cursor));
+	pause.saved_y = (int16_t) (game.cursor.in.sliding ? (game.cursor.ty >> 16) : sh_cursor_py(&game.cursor));
+	sh_cursor_enable(&game.cursor, 0);
+	sh_cursor_duration(&game.cursor, 15);
+	sh_cursor_slide_off(&game.cursor);
+	LP_SfxPlaySe(2);
+#ifdef SH_HAVE_AUDIO
+	if (LP_SoundUp())
+		LPS_MusicPause(1);
+#endif
+	ComposeAll();
+}
+
+// sub_06037514(rec, 0, restore): input on, slide back over 15 frames.
+static void PauseBoardClose(int restore)
+{
+	pause.up = 0;
+	if (restore) {
+		sh_cursor_enable(&game.cursor, 1);
+		sh_cursor_duration(&game.cursor, -15);
+		sh_cursor_slide_to(&game.cursor, pause.saved_x, pause.saved_y);
+	}
+#ifdef SH_HAVE_AUDIO
+	if (LP_SoundUp())
+		LPS_MusicPause(0);
+#endif
+	ComposeAll();
+}
+
+// The task's frame; returns the board's result (0 while open).
+static int PauseBoardFrame(const sh_cursor_in_t *in)
+{
+	int old = pause.sel, result = 0;
+
+	if (!pause.up)
+		return 0;
+	pause.counter = (int16_t) ((pause.counter + 1) & 0x7FFF);
+	if (pause.counter != 0) {
+		if (in->pick == 0) {
+			result = pause.sel + 1;
+			PauseBoardClose(result != 2);      // QUIT leaves the cursors parked
+			LP_SfxPlaySe(0xC);
+			return result;
+		}
+		if (in->start == 0 || in->cancel == 0) {
+			PauseBoardClose(1);
+			LP_SfxPlaySe(0xF);
+			return -1;
+		}
+	}
+	if (in->up == 0 && pause.sel > 0)
+		pause.sel--;
+	if (in->down == 0 && pause.sel < 2)
+		pause.sel++;
+	if (pause.sel != old) {
+		pause.counter = 0;
+		LP_SfxPlaySe(6);
+	}
+	return 0;
+}
+
+// Drawn into the board image (bucket 0 over everything; the flash
+// recomposes the items' rows).
+static void PauseBoardDraw(void)
+{
+	const sh_def_t *d;
+	int k, r;
+
+	if (!pause.up)
+		return;
+	// the backdrop: the monitor layer's blank cell, a dark block (its
+	// palette entry is the monitor's; near black here -- open)
+	for (r = 0; r < BACKDROP_H; ++r) {
+		int y = BACKDROP_Y + r;
+
+		if (y >= clip_y0 && y < clip_y1) {
+			int x0 = BACKDROP_X - CROP_X, x1 = x0 + BACKDROP_W, x;
+
+			if (x0 < clip_x0) x0 = clip_x0;
+			if (x1 > clip_x1) x1 = clip_x1;
+			for (x = x0; x < x1; ++x)
+				board_img[y * LP_FB_W + x] = mask_colour;
+		}
+	}
+	d = &sh_garc_def[0xC];
+	Blit(pause.plate, d->w, d->h, PAUSE_X - CROP_X + d->hx, PAUSE_Y0 + d->hy);
+	d = &sh_garc_def[5];
+	Blit(pause.title, d->w, d->h, PAUSE_X - CROP_X + d->hx, PAUSE_Y0 - 20 + d->hy);
+	for (k = 0; k < 3; ++k) {
+		int hi = pause.sel == k && (pause.counter & 0x10) == 0 && GarcHiIndex(pause_item_def[k]) >= 0;
+
+		d = &sh_garc_def[pause_item_def[k]];
+		Blit(hi ? pause.item_hi[k] : pause.item[k], d->w, d->h,
+		     PAUSE_X - CROP_X + d->hx, PAUSE_Y0 + pause_item_dy[k] + d->hy);
+	}
+}
+
 // The track (TimerMask: character 65, an 8x8 cell, stretched to 145x4 with
 // CMDCOLR 0x2210 -- CRAM entry 0x21F, near black) and the bar (Timer:
 // GARC definition 31 stretched to (w+1) x 3), into the framebuffer each
 // frame. Nearest sampling stands in for VDP1's distorted-sprite walk.
-static uint8_t mask_colour;
 
 // The SH-1 divides in software (hundreds of cycles), so the source
 // columns are stepped with an accumulator instead of c*8/w per pixel.
@@ -1152,6 +1325,18 @@ void LP_SceneClassic(void)
 				ScoreFxStart(game.events[i].arg, x + CROP_X, y);
 			}
 #endif
+#ifdef LP_MODE_stage
+		// The pause board's task, and the selected item's flash.
+		if (pause.up) {
+			int16_t before = pause.counter, sel_before = pause.sel;
+			int result = PauseBoardFrame(&in);
+
+			if (result)
+				sh_classic_unpause(&game, result);
+			else if (((before & 0x10) != (pause.counter & 0x10)) || sel_before != pause.sel)
+				ComposeRect(PAUSE_X - CROP_X - 56, PAUSE_Y0 + 12, 112, 36);
+		}
+#endif
 		for (i = 0; i < game.nevents; ++i) {
 			const sh_event_t *e = &game.events[i];
 
@@ -1161,6 +1346,10 @@ void LP_SceneClassic(void)
 				LP_SfxPlaySe(e->arg);
 			else if (e->type == SH_EV_BGM)
 				LP_SfxPlayBgm(e->arg);
+#ifdef LP_MODE_stage
+			else if (e->type == SH_EV_PAUSE)
+				PauseBoardOpen();
+#endif
 		}
 		for (i = 0; i < game.nevents; ++i)
 			if (game.events[i].type == SH_EV_DELFX) {

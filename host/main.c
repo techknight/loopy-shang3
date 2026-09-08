@@ -364,7 +364,7 @@ static void ClassicTest(void)
 	TestLayout(layout);
 	sh_rng_seed(&r, 0);
 	memset(&in, 0, sizeof in);
-	in.up = in.down = in.left = in.right = in.l = in.r = in.start = -1;
+	in.up = in.down = in.left = in.right = in.l = in.r = in.start = in.cancel = -1;
 	in.pick = -1;
 	sh_classic_start(&g, layout, &r, 0, 1);
 	sh_classic_register(&g);
@@ -458,7 +458,7 @@ static void StageTest(void)
 	sh_classic_register(&g);
 	CHECK(timer.rem == 3600 && timer.disp == 0 && timer.running == 0);
 	memset(&in, 0, sizeof in);
-	in.up = in.down = in.left = in.right = in.l = in.r = in.pick = in.start = -1;
+	in.up = in.down = in.left = in.right = in.l = in.r = in.pick = in.start = in.cancel = -1;
 	// The refill sweep: disp climbs 45 a frame while the mode builds.
 	sh_timer_frame(&timer, frame);
 	CHECK(timer.disp == 45 && timer.bar_w == 1);
@@ -518,7 +518,12 @@ static void StageTest(void)
 	in.start = 0;
 	sh_classic_frame(&g, &in, frame++);
 	CHECK(timer.running == 0 && g.nevents && g.events[0].type == SH_EV_PAUSE);
+	CHECK(g.state == SH_CL_PAUSED);
 	in.start = -1;
+	sh_classic_frame(&g, &in, frame++);
+	CHECK(g.state == SH_CL_PAUSED && timer.running == 0);   // nothing runs while the board is up
+	sh_classic_unpause(&g, 1);
+	CHECK(g.state == SH_CL_PLAY);
 	// Time up: with 1 frame left the next running frame ends the stage.
 	timer.rem = 1;
 	timer.disp = 1;
@@ -597,7 +602,7 @@ int main(int argc, char **argv)
 		sh_classic_register(&g);
 		sh_classic_go(&g);
 		memset(&in, 0, sizeof in);
-		in.up = in.down = in.left = in.right = in.l = in.r = in.pick = in.start = -0x8000;
+		in.up = in.down = in.left = in.right = in.l = in.r = in.pick = in.start = in.cancel = -0x8000;
 		for (f = 0; f < 360; ++f)
 			sh_classic_frame(&g, &in, frame++);
 		printf("after 360 frames: state %d cursor (%d,%d) cstate %d enabled %d\n", g.state,

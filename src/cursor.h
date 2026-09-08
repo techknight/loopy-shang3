@@ -34,6 +34,7 @@ typedef struct {
 	int16_t mouse_dx, mouse_dy;      // the raw mouse delta this frame (0x060A2348)
 	int16_t pick;                    // the pick button's hold counter (sub_06023BE6: A or C)
 	int16_t start;                   // Start's hold counter (sub_06023B04): the mode tasks' pause / menu
+	int16_t cancel;                  // the cancel button's (sub_06023F22: B): deselect, close a board
 } sh_cursor_in_t;
 
 typedef struct {
