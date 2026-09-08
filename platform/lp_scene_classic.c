@@ -22,7 +22,7 @@
 // position, which is also the hit point.
 //
 
-#ifdef LP_SCENE_classic
+// Compiled into every build: the title reaches it (SCENE=classic only picks the boot scene).
 
 #include <string.h>
 
@@ -2874,4 +2874,4 @@ int LP_SceneClassic(void)
 	}
 }
 
-#endif
+

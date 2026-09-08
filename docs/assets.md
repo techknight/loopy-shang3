@@ -63,6 +63,10 @@ below.
      positions and pick rectangles. MISS moves from x = 12 to 2 like the
      boxes. The totals' PLAYER 1 label (x 32..111) loses its first two
      columns; the PLAYER 2 label and its "2" fit.
+   - **The title** (2026-09-09, docs/title.md): the photograph is
+     cropped to columns 32..287; the SHANGHAI: logo (280 px centred on
+     160) loses 12 columns at each side, the tickers scroll across the
+     narrower screen, everything else fits.
 2. **Players**: one controller port. The disassembly (docs/rules.md)
    shows every two-player mode is simultaneous -- both player blocks are
    polled in the same frame, two cursors on one shared board (Qingdao
@@ -150,6 +154,13 @@ below.
     blank cell and its char 3, 30 and 34 cells wide) are the boards'
     half-blend panel.
 
+12. **The title's photograph** (2026-09-09, docs/title.md): the
+    original's NBG0 is a 15-bit RGB bitmap; the port's is quantised to
+    the 209 palette entries left after the title's 45 sprite colours
+    (`tools/sh_title.py`, the stage pictures' median cut). The
+    backup-RAM message scene before the title (MessMain, scene 8) is not
+    shown: the Loopy has one save device.
+
 ## Additions (not in the original)
 
 - Loopy XN-110 mouse support, standing in for the Saturn mouse the game
@@ -162,6 +173,15 @@ Nothing yet: M0 is the bring-up ROM.
 
 ## Debt register
 
+- **The front end's other scenes** (M4, docs/title.md): DemoMain (the
+  attract after 2100 idle frames), SelMain (ARCADE MODE: the mode, the
+  players, the stage and the password) and ConfMain (OPTIONS) are not
+  ported: the title stays on idle, ARCADE MODE starts the stage game at
+  the build's LP_STAGE, OPTIONS returns to the menu.
+- **The free mode at run time** (M4): the classic scene compiles as
+  either the free or the stage game (MODE=); the title's ORIGINAL MODE
+  can only start the game the build carries until the mode is a
+  run-time flag.
 - **The bonus title's rainbow** (M7, docs/bonus.md): extract the gouraud
   tables the BonusBoard quads and the face-up card use (VDP1 VRAM, loaded
   with CG_BNS?) and bake them into the sprites at extraction, so the

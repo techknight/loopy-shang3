@@ -14,6 +14,7 @@
 typedef struct {
 	uint8_t mode;          // 0x0609E5A8: 0 Classic, 1 Greatwall, 2 Beijing, 3 Qingdao
 	uint8_t free_mode;     // 0x0609E5B0
+	uint8_t title_from;    // TitleMain's argument: 0 from power-on, n = back to item n - 1
 	uint8_t reentered;     // 0x0609E59D: the free mode re-entered
 	uint8_t game_over;     // GameMain +0x67
 	uint16_t stage;        // 0x0609E5B8: the stage index 0..29
@@ -29,12 +30,16 @@ enum {
 	LP_NEXT_HALT = 0,      // stay on the last frame (a scene not ported yet)
 	LP_NEXT_CLASSIC,       // GameMain (sub_06032494)
 	LP_NEXT_MAP,           // MapMain (sub_0602FA88)
-	LP_NEXT_GALLERY
+	LP_NEXT_GALLERY,
+	LP_NEXT_TITLE,         // TitleMain (sub_0602B22C)
+	LP_NEXT_SELECT,        // SelMain (sub_0602E8D2): not ported, the stage game for now
+	LP_NEXT_CONFIG         // ConfMain (sub_0602C586): not ported, back to the title
 };
 
 int LP_SceneClassic(void);
 int LP_SceneMap(void);
 int LP_SceneGallery(void);
+int LP_SceneTitle(void);
 
 // Zero the scene overlay before a scene starts.
 void LP_SceneWipe(void);

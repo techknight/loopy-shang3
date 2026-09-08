@@ -87,6 +87,10 @@ int main(void)
 		int next = LP_NEXT_HALT;
 		int n;
 
+		// no SCENE=: power-on goes to the title, as main does after the
+		// backup-RAM message (docs/title.md; the message scene is not
+		// ported -- the Loopy has one save device)
+		next = LP_NEXT_TITLE;
 #ifdef LP_SCENE_gallery
 		next = LP_NEXT_GALLERY;
 #endif
@@ -108,6 +112,11 @@ int main(void)
 			switch (next) {
 			case LP_NEXT_CLASSIC: next = LP_SceneClassic(); break;
 			case LP_NEXT_MAP: next = LP_SceneMap(); break;
+			case LP_NEXT_TITLE: next = LP_SceneTitle(); break;
+			// SelMain and ConfMain are not ported yet: ARCADE MODE starts
+			// the stage game at LP_STAGE, OPTIONS returns to the menu
+			case LP_NEXT_SELECT: lp_game.stage = LP_STAGE; next = LP_NEXT_CLASSIC; break;
+			case LP_NEXT_CONFIG: lp_game.title_from = 3; next = LP_NEXT_TITLE; break;
 #ifdef LP_SCENE_gallery
 			case LP_NEXT_GALLERY: next = LP_SceneGallery(); break;
 #endif

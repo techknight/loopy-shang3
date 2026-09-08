@@ -143,8 +143,9 @@ endif
 #   classic   the free-mode Classic board (M3); FROM= RNG draws before the deal
 SCENE ?=
 FROM ?= 0
+CFLAGS += -DLP_SCENE_FROM=$(FROM)
 ifneq ($(SCENE),)
-CFLAGS += -DLP_SCENE_$(SCENE) -DLP_SCENE_FROM=$(FROM)
+CFLAGS += -DLP_SCENE_$(SCENE)
 endif
 
 # make cannot see changes to CFLAGS, so the active flag set is stamped into
@@ -177,7 +178,7 @@ LIBS = -lc
 # anything reads it (set SHANGHAI_SATURN_DIR to the directory holding the
 # bin/cue; default ../saturn). The headers depend on the flag sentinel, so
 # a switch that changes extraction regenerates them.
-GEN_HEADERS = src/sh_gen/sh_assets.h src/sh_gen/sh_map.h src/sh_gen/sh_bonus.h
+GEN_HEADERS = src/sh_gen/sh_assets.h src/sh_gen/sh_map.h src/sh_gen/sh_bonus.h src/sh_gen/sh_title.h
 GEN_ASM     = src/sh_gen/sh_assets.s
 
 .PHONY: all clean rom dump gen
@@ -186,7 +187,7 @@ all: rom
 
 gen: $(GEN_HEADERS)
 
-$(GEN_HEADERS) $(GEN_ASM) &: tools/extract_sh.py tools/saturn_disc.py tools/sh_gfx.py tools/sh_lz.py tools/sh_sprites.py tools/sh_pal.py tools/sh_layouts.py tools/sh_map.py tools/sh_bonus.py tools/disc_manifest.json $(OBJDIR)/.flags
+$(GEN_HEADERS) $(GEN_ASM) &: tools/extract_sh.py tools/saturn_disc.py tools/sh_gfx.py tools/sh_lz.py tools/sh_sprites.py tools/sh_pal.py tools/sh_layouts.py tools/sh_map.py tools/sh_bonus.py tools/sh_title.py tools/disc_manifest.json $(OBJDIR)/.flags
 	python3 tools/extract_sh.py
 
 src/sh_gen/sh_tables.h: tools/sh_tables.py tools/saturn_disc.py tools/disc_manifest.json $(OBJDIR)/.flags

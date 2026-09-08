@@ -95,6 +95,7 @@ SECTIONS {
     .scene_classic { obj/platform/lp_scene_classic.o(.bss .bss.* COMMON) }
     .scene_map     { obj/platform/lp_scene_map.o(.bss .bss.* COMMON) }
     .scene_gallery { obj/platform/lp_scene_gallery.o(.bss .bss.* COMMON) }
+    .scene_title   { obj/platform/lp_scene_title.o(.bss .bss.* COMMON) }
   } >RAM
 
   __scene_link_start = ADDR(.scene_classic);
