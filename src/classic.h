@@ -54,6 +54,7 @@ typedef struct {
 	uint32_t build_i;      // the scan position, as a cell index
 	unsigned placed;       // tiles placed so far in the build-up
 	uint8_t face_down;     // +0x58
+	uint8_t go;            // GameMain +0x6F reached 1: the mode may build (sub_06032D34)
 	int status;            // the last sub_06040786 result
 	sh_event_t events[SH_EVENTS_MAX];
 	unsigned nevents;
@@ -63,6 +64,11 @@ typedef struct {
 // 0x35) for the free mode (GameMain 0x06032C80 / 0x06032C30).
 void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
                       sh_rng_t *rng, unsigned shuffle_option, int free_mode);
+
+// GameMain's "go" (+0x6F = 1, set by sub_06032D34 fifty frames after the
+// mode task's registration): until it, the mode task runs but does not
+// build (it sets +0x6F = 2 and starts).
+void sh_classic_go(sh_classic_t *g);
 
 // One game frame: the mode task's run (0x0603EDB0 -> sub_0603EE34 for
 // the stage game, sub_0603F470 for the free mode), then the cursor's.

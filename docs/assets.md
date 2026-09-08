@@ -103,7 +103,3 @@ Nothing yet: M0 is the bring-up ROM.
   256-colour photograph (`docs/gfx.md`, error per stage). The ten
   outlier entries removed the speckles the play-time tint exposed; the
   remaining error is banding measured at a mean under half a step.
-- **The initial tint ramp** (M3): the original ramps the picture from
-  full colour to the tint during the scene's fade-in from black
-  (`sub_0603355A`); the port starts tinted, with the fade-in still to
-  come with the scene flow.

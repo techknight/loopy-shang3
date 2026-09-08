@@ -33,6 +33,7 @@ void sh_classic_start(sh_classic_t *g, const uint32_t layout[SH_LAYOUT_WORDS],
 	memset(g->board.cell, 0, sizeof g->board.cell);
 	g->board.left = 0;
 	g->state = SH_CL_BUILDUP;
+	g->go = 0;
 	g->build_i = SH_GRID_ORIGIN;
 	// The cursor (sub_0604F0A8 from GameMain's registration): style 0,
 	// port 1 connected, sliding in from off-screen.
@@ -138,12 +139,18 @@ static void Picks(sh_classic_t *g, const sh_cursor_in_t *in)
 	}
 }
 
+void sh_classic_go(sh_classic_t *g)
+{
+	g->go = 1;
+}
+
 void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_frame)
 {
 	g->nevents = 0;
 	switch (g->state) {
 	case SH_CL_BUILDUP:
-		BuildUp(g);
+		if (g->go)
+			BuildUp(g);
 		break;
 	case SH_CL_PLAY:
 		Animate(g);

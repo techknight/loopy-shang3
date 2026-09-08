@@ -241,17 +241,28 @@ every HUD API goes through:
 | +0x18 | the mode task; +0x1C Message; +0x20 Timer (Qingdao: +0x24 TimerQingdao with two Timers at its +0x18/+0x1C); +0x28/+0x2C TimerLamp (Qingdao: TimerMask P1/P2); +0x30/+0x34 HelpBox P1/P2; +0x38/+0x3C BackBox; +0x40/+0x44 Score; +0x48 TopScore; +0x4C LeftPai (free mode); +0x50 BonusGame; +0x54 PauseBoard; +0x58 ResetBoard; +0x5C ContinueBoard; +0x60 TryAgainBoard |
 | +0x65..+0x70 | flags: +0x66 stage cleared, +0x67 game over, +0x68..+0x6B a board is open, +0x6F "play" (1 = go: the mode task waits for it, 2 = running), +0x70 back-picture printed |
 
-State 0 (`sub_0603294C`) is a frame-counted intro: frame 3 loads the
-palettes/back picture (`sub_06032032`, StageBoard for 1P), frame 0x1E
-fades in (`sub_0603355A(0x32)`), and at frame 0x6E (0x50 with the build
-flag 0x0609E598; 0x64/0x46 in the free mode) `WaitEveExec(0x1E, sub_06032A40)`.
+State 0 (`sub_0603294C`) is a frame-counted intro on +0x16 (0 at
+registration; PlCur is registered with GameMain, so the cursor's 22-frame
+slide-in runs from frame 0): frame 3 loads the palettes/back picture
+(`sub_06032032`, StageBoard for 1P) and starts the layers' fade-in
+(`sub_060273D2`: colour offset set A, sprites + NBGs, -31 -> 0 over
+0x1E frames); frame 0x1E `sub_0603355A(0x32)`: set B (RBG0, the picture)
+-31 -> 0 over 0x32 frames and `sub_06033B60(1, 1)`, the picture tint
+applied in one frame; then the stage game at frame 0x6E
+`AutoColMixSet(0x8000, 0x1E, -1, 0x1F)` and `WaitEveExec(0x1E,
+sub_06032A40)` (0x50 with the build flag 0x0609E598 set), the free mode
+`sub_06032A40` directly at frame 0x64 (0x46 with the build flag: its
+`sub_0603355A(0x32)` moves to frame 3).
 `sub_06032A40` registers the HUD (Timer + TimerMask + 2 TimerLamps, or
 TimerQingdao + 2 TimerMasks; HelpBox/BackBox x2 if option 0x060A0D98;
 Score x2 + TopScore; in the free mode LeftPai instead; BeijingFrame for mode 2;
 Message; 5 ColorGour), restores carried-over scores/help/undo counts from
 0x060A24B4.. (`sub_0603376E`), then the mode task, then
 `WaitEveExec(0x32, sub_06032D34)` which refills the timer and sets +0x6F =
-1 (go). State 1 is empty: the mode task drives the stage; with the debug
+1 (go) 50 frames later: the mode task runs from its registration but
+starts its build-up only on go (it sets +0x6F = 2). Free mode timeline:
+black at 0, layers fade 3..33, picture fade 30..80 (tinted from 31),
+LeftPai and the mode task at 100, build-up from 150 (`sh_classic_go`). State 1 is empty: the mode task drives the stage; with the debug
 flag `sub_06032DA0` gives a left/right stage select.
 
 ### Scene flow

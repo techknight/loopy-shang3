@@ -113,8 +113,10 @@ void sh_board_cancel(sh_board_t *b, sh_player_t *p);
 // animation ended): clears the cells, marks the records, updates `left`.
 void sh_board_remove_dying(sh_board_t *b);
 
-// sub_0603FF8C: recompute every tile's visibility bits (record +10).
+// sub_0603FF8C: recompute every tile's visibility bits (record +10), or
+// only those a change at cell `c` can have touched.
 void sh_board_visibility(sh_board_t *b);
+void sh_board_visibility_near(sh_board_t *b, unsigned c);
 
 // sub_06040786: 0 = cleared, -1 = playable, 1 = no moves.
 int sh_board_status(sh_board_t *b);

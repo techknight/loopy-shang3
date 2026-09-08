@@ -320,13 +320,17 @@ static int Occ(const sh_board_t *b, unsigned c, int dl, int dr, int dc)
 	return b->cell[c + dl * SH_GRID_LAYER + dr * SH_GRID_COLS + dc].face != 0;
 }
 
-void sh_board_visibility(sh_board_t *b)
+static void VisibilityRange(sh_board_t *b, int r0, int r1, int c0, int c1)
 {
 	int layer, row, col;
 
+	if (r0 < 0) r0 = 0;
+	if (c0 < 0) c0 = 0;
+	if (r1 > SH_LAYOUT_ROWS) r1 = SH_LAYOUT_ROWS;
+	if (c1 > SH_LAYOUT_COLS) c1 = SH_LAYOUT_COLS;
 	for (layer = 0; layer < SH_LAYERS; ++layer)
-		for (row = 0; row < SH_LAYOUT_ROWS; ++row)
-			for (col = 0; col < SH_LAYOUT_COLS; ++col) {
+		for (row = r0; row < r1; ++row)
+			for (col = c0; col < c1; ++col) {
 				unsigned c = SH_CELL(layer, row, col);
 				unsigned m = 0;
 				int right_up = 0, bottom_left = 0;
@@ -366,4 +370,21 @@ void sh_board_visibility(sh_board_t *b)
 				if ((m & 3) != 3) v |= 2;
 				b->tile[b->cell[c].face - 1].vis = v;
 			}
+}
+
+void sh_board_visibility(sh_board_t *b)
+{
+	VisibilityRange(b, 0, SH_LAYOUT_ROWS, 0, SH_LAYOUT_COLS);
+}
+
+// The bits a change at cell `c` can affect: a tile reads cells up to two
+// rows and three columns away on its own and the next layer; the tiles
+// that read `c` lie within that reach the other way (the layer offset
+// shifts by one cell at most).
+void sh_board_visibility_near(sh_board_t *b, unsigned c)
+{
+	int row = (int) (((c - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS);
+	int col = (int) ((c - SH_GRID_ORIGIN) % SH_GRID_COLS);
+
+	VisibilityRange(b, row - 3, row + 4, col - 4, col + 5);
 }

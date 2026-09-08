@@ -61,6 +61,14 @@ static int pic_index;  // the picture: the free mode's table entry 0x060A0E61
 // the photograph's palette entries, and the ramp that changes them.
 static lp_colramp_t ramp;
 static int tint_off[3];
+// The scene's colour-offset fades (VDP2 COxR, docs/gfx_engine.md "Fades"):
+// set A over the sprites and NBGs (every entry but the photograph's), set
+// B over RBG0 (the photograph). Both start at -31 (the scene comes up
+// black) and ramp to 0 on GameMain's clock (docs/game.md "GameMain").
+static lp_colramp_t fade_a, fade_b;
+static int off_a[3] = { -31, -31, -31 }, off_b[3] = { -31, -31, -31 };
+static uint32_t gm_frame;      // GameMain +0x16
+static int hud_on;             // sub_06032A40 has run: LeftPai draws
 // The selection tint (docs/assets.md 6): a tinted face is drawn through
 // the reserve [SH_PAL_TINT_BASE, +SH_PAL_TINT_N) -- each of its colours
 // gets a copy with the flat offset (the mean of the gouraud table's four
@@ -103,14 +111,38 @@ static void ShadowLutBuild(void)
 static uint8_t tint_lut[256];   // tile index -> reserve entry (0 = unassigned)
 static unsigned tint_used;      // copies assigned
 static int tint_off[3];         // the current table's flat offset
+static uint16_t reserve_base[SH_PAL_TINT_N];   // each copy's colour before offset A
 
+static uint16_t cur_pal_base(unsigned i)
+{
+	if (i >= SH_PAL_TINT_BASE && i < SH_PAL_TINT_BASE + SH_PAL_TINT_N)
+		return reserve_base[i - SH_PAL_TINT_BASE];
+	return sh_game_pal[style][pic_index][i];
+}
+
+// The photograph's entries: the CRAM tint, then colour offset B.
 static void PhotoPalette(void)
 {
 	unsigned i;
 
-	for (i = SH_PAL_PHOTO_BASE; i < 256; ++i)
-		PalSet(i, LP_ColOffset(sh_game_pal[style][pic_index][i],
-		                       tint_off[0], tint_off[1], tint_off[2]));
+	for (i = SH_PAL_PHOTO_BASE; i < 256; ++i) {
+		uint16_t c = LP_ColOffset(sh_game_pal[style][pic_index][i], tint_off[0], tint_off[1], tint_off[2]);
+
+		PalSet(i, LP_ColOffset(c, off_b[0], off_b[1], off_b[2]));
+	}
+}
+
+// Everything else: colour offset A over the palette (the tint reserve's
+// copies included, from their untinted sources).
+static void LayerPalette(void)
+{
+	unsigned i;
+
+	for (i = 1; i < SH_PAL_PHOTO_BASE; ++i) {
+		uint16_t c = cur_pal_base(i);
+
+		PalSet(i, LP_ColOffset(c, off_a[0], off_a[1], off_a[2]));
+	}
 }
 
 // HFIT=crop (docs/assets.md 1): the 320-wide screen shown from x = 34.
@@ -178,7 +210,8 @@ static uint8_t TintEntry(uint8_t v)
 	if (tint_used < SH_PAL_TINT_N) {
 		uint8_t e = (uint8_t) (SH_PAL_TINT_BASE + tint_used++);
 
-		PalSet(e, want);
+		reserve_base[e - SH_PAL_TINT_BASE] = want;
+		PalSet(e, LP_ColOffset(want, off_a[0], off_a[1], off_a[2]));
 		tint_lut[v] = e;
 		return e;
 	}
@@ -298,6 +331,8 @@ static void TilesLeft(void)
 	char buf[4];
 	unsigned n = game.board.left;
 
+	if (!hud_on)
+		return;
 	buf[0] = (char) ('0' + n / 100);
 	buf[1] = (char) ('0' + (n / 10) % 10);
 	buf[2] = (char) ('0' + n % 10);
@@ -359,20 +394,37 @@ static void Tile(unsigned c)
 
 // Back to front: layers 0..4, rows top to bottom, columns left to right,
 // so a tile's right and bottom edges are covered by the tiles beside and
-// below it and a higher layer covers a lower.
+// below it and a higher layer covers a lower. Only the cells whose pieces
+// can reach the clip are visited: a tile at (layer, row, col) spans
+// x in [cx - 8, cx + 20) and y in [cy - 12, cy + 24) around its point
+// (face, edges, shadows; the burst is not part of the image). The
+// visibility bits are the core's, recomputed by the scene when the
+// board changes (sh_board_visibility), not per composition.
 static void Board(void)
 {
-	int layer, row, col;
+	const sh_board_t *b = &game.board;
+	int layer;
 
-	sh_board_visibility(&game.board);
-	for (layer = 0; layer < SH_LAYERS; ++layer)
-		for (row = 0; row < SH_LAYOUT_ROWS; ++row)
-			for (col = 0; col < SH_LAYOUT_COLS; ++col) {
+	for (layer = 0; layer < SH_LAYERS; ++layer) {
+		int ox = b->origin_x - layer * 4 - CROP_X, oy = b->origin_y - layer * 4;
+		// cx = ox + col*8: pieces reach x in [cx-8, cx+20) -> cols with
+		// ox + col*8 + 20 > clip_x0 and ox + col*8 - 8 < clip_x1.
+		int c0 = (clip_x0 - ox - 20) / 8 - 1, c1 = (clip_x1 - ox + 8) / 8 + 1;
+		int r0 = (clip_y0 - oy - 24) / 10 - 1, r1 = (clip_y1 - oy + 12) / 10 + 1;
+		int row, col;
+
+		if (c0 < 0) c0 = 0;
+		if (r0 < 0) r0 = 0;
+		if (c1 > SH_LAYOUT_COLS) c1 = SH_LAYOUT_COLS;
+		if (r1 > SH_LAYOUT_ROWS) r1 = SH_LAYOUT_ROWS;
+		for (row = r0; row < r1; ++row)
+			for (col = c0; col < c1; ++col) {
 				unsigned c = SH_CELL(layer, row, col);
 
-				if (game.board.cell[c].face)
+				if (b->cell[c].face)
 					Tile(c);
 			}
+	}
 }
 
 // Everything within the clip, in layer order.
@@ -385,6 +437,7 @@ static void ComposeClip(void)
 
 static void ComposeAll(void)
 {
+	sh_board_visibility(&game.board);
 	ClipAll();
 	ComposeClip();
 	LP_FbBackdrop(board_img);
@@ -555,16 +608,17 @@ void LP_SceneClassic(void)
 	// CRAM dump of bizhawk/nbg2_dump.lua).
 	stage = 29;
 	pic_index = sh_free_pic[0];
-	for (i = 0; i < 256; ++i)
-		PalSet(i, sh_game_pal[style][pic_index][i]);
 	TintReset();
-	// The play-time tint, sh_tint[mode] in the free mode (sub_06033B60(1)
-	// at GameMain frame 0x1E, under the fade-in from black -- the port
-	// starts tinted; the fade-in comes with the scene flow).
+	// GameMain frame 0: black (colour offsets A and B at -31), no tint yet.
 	for (i = 0; i < 3; ++i)
-		tint_off[i] = sh_tint[0][i];
-	PhotoPalette();
+		tint_off[i] = 0;
 	ramp.active = 0;
+	fade_a.active = fade_b.active = 0;
+	gm_frame = 0;
+	hud_on = 0;
+	PalSet(0, 0);
+	LayerPalette();
+	PhotoPalette();
 	ShadowLutBuild();
 	LP_LzUnpack(pic, &sh_st_lz[pic_index]);
 	LP_LzUnpack(tiles, &sh_tile_lz[style]);
@@ -584,6 +638,11 @@ void LP_SceneClassic(void)
 		for (n = 0; n < LP_SCENE_FROM; ++n)
 			(void) sh_rng_next(&rng);
 	}
+	// The Classic task registers at sub_06032A40 (frame 100), but its
+	// cursor (PlCur) at GameMain's own registration (frame 0), sliding in
+	// from off-screen; the port starts the core at frame 0 with the
+	// build gated on "go" (frame 150). The deal's RNG draws happen at
+	// frame 0 instead of 100: nothing else draws in between.
 	sh_classic_start(&game, sh_layout_classic[stage], &rng, 2, 1);
 	ComposeAll();
 	prev_left = game.board.left;
@@ -594,9 +653,60 @@ void LP_SceneClassic(void)
 	for (;;) {
 		uint8_t sel;
 
+#ifdef LP_DEBUG_FRAME
+		uint32_t work_t0 = LP_ClockMS();
+#endif
 		LP_PadHoldFrame();
 		LP_PadCursorIn(&in);
 		game.cursor.in.device = (uint8_t) (LP_PadMouse() ? 1 : 0);
+
+		// GameMain state 0's clock (sub_0603294C, the free mode with the
+		// build flag 0x0609E598 clear): frame 3 the layers' fade-in
+		// (sub_060273D2: set A -31 -> 0 over 0x1E), frame 0x1E the
+		// photograph's (sub_0603355A(0x32): set B over 0x32, and the tint
+		// applied in one frame), frame 0x64 sub_06032A40 (HUD: LeftPai),
+		// frame 0x64 + 0x32 "go" (WaitEveExec(0x32, sub_06032D34)).
+		{
+			static const int8_t black[3] = { -31, -31, -31 }, zero[3] = { 0, 0, 0 };
+			int pal_dirty = 0;
+
+			if (gm_frame == 3)
+				LP_ColRampStart(&fade_a, 0x1E, -1, -1, black, zero);
+			if (gm_frame == 0x1E) {
+				int8_t to[3];
+
+				LP_ColRampStart(&fade_b, 0x32, -1, -1, black, zero);
+				for (i = 0; i < 3; ++i)
+					to[i] = sh_tint[0][i];
+				LP_ColRampStart(&ramp, 1, -1, -1, zero, to);
+			}
+			if (gm_frame == 0x64)
+				hud_on = 1;
+			if (gm_frame == 0x64 + 0x32)
+				sh_classic_go(&game);
+			if (fade_a.active && LP_ColRampFrame(&fade_a, off_a))
+				pal_dirty |= 1;
+			if (fade_b.active && LP_ColRampFrame(&fade_b, off_b))
+				pal_dirty |= 2;
+			if (ramp.active && LP_ColRampFrame(&ramp, tint_off)) {
+				pal_dirty |= 2;
+				if (!ramp.active)
+					pal_dirty |= 4;
+			}
+			if (pal_dirty & 1)
+				LayerPalette();
+			if (pal_dirty & 2)
+				PhotoPalette();
+			if (pal_dirty & 4) {
+				ShadowLutBuild();
+				ComposeAll();
+			}
+			if (hud_on == 1) {
+				hud_on = 2;
+				ComposeRect(LEFT_COL * 8 - CROP_X, LEFT_ROW * 8, 24, 8);
+			}
+			++gm_frame;
+		}
 		sh_classic_frame(&game, &in, frame++);
 
 		for (i = 0; i < game.nevents; ++i)
@@ -615,19 +725,19 @@ void LP_SceneClassic(void)
 					from[k] = (int8_t) tint_off[k];
 				LP_ColRampStart(&ramp, game.events[i].arg, -1, -1, from, to);
 			}
-		if (ramp.active && LP_ColRampFrame(&ramp, tint_off)) {
-			PhotoPalette();
-			if (!ramp.active) {
-				ShadowLutBuild();
-				ComposeAll();
-			}
-		}
 
 		// What changed on the board this frame, and the rectangles it
 		// touches: a tile placed (the build-up) or removed (a match's
 		// 12-frame death ended) is a tile whose cell changed; a selection
 		// made or cleared is that tile. A dying tile is drawn unchanged
 		// (docs/rules.md), so nothing happens until its removal.
+		for (i = 0; i < SH_TILES; ++i)
+			if (game.board.tile[i].cell != prev_cell[i]) {
+				if (prev_cell[i] >= 0)
+					sh_board_visibility_near(&game.board, (unsigned) prev_cell[i]);
+				if (game.board.tile[i].cell >= 0)
+					sh_board_visibility_near(&game.board, (unsigned) game.board.tile[i].cell);
+			}
 		for (i = 0; i < SH_TILES; ++i) {
 			int16_t c = game.board.tile[i].cell;
 
@@ -659,6 +769,36 @@ void LP_SceneClassic(void)
 		// The burst (bucket 2) lies under the cursor (NBG0 above the sprites).
 		DelFxFrame();
 		Cursor();
+#ifdef LP_DEBUG_FRAME
+		// Two rows of 8 bits at the top left (build with
+		// CFLAGS_EXTRA=-DLP_DEBUG_FRAME): ms per loop iteration and ms of
+		// the game + compose section, each averaged over 16 iterations.
+		{
+			static uint32_t last_ms, acc_loop, acc_work, n, show_loop, show_work;
+			uint32_t now = LP_ClockMS();
+			int k, bx, by;
+			uint8_t *fb = LP_Fb();
+
+			if (last_ms) {
+				acc_loop += now - last_ms;
+				acc_work += now - work_t0;
+				if (++n == 16) {
+					show_loop = acc_loop / 16;
+					show_work = acc_work / 16;
+					acc_loop = acc_work = 0;
+					n = 0;
+				}
+			}
+			last_ms = now;
+			for (k = 0; k < 8; ++k)
+				for (by = 0; by < 6; ++by)
+					for (bx = 0; bx < 6; ++bx) {
+						fb[by * LP_FB_W + k * 8 + bx] = ((show_loop >> (7 - k)) & 1) ? 94 : 1;
+						fb[(by + 8) * LP_FB_W + k * 8 + bx] = ((show_work >> (7 - k)) & 1) ? 94 : 1;
+					}
+			LP_FbTouch(0, 0, 64, 14);
+		}
+#endif
 #ifdef LP_DEBUG_PICK
 		{
 			// Diagnostic blocks at the top left (build with
