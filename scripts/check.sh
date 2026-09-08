@@ -13,6 +13,8 @@ cd "$SRC"
 
 echo "== host selftest"
 make -s -f Makefile.host check
+echo "== core goldens"
+./shhost golden | diff - <(grep -v "^#" test/golden/rng.txt) && echo "rng golden ok"
 
 echo "== decoders against the disc"
 python3 tools/sh_gfx.py --selftest

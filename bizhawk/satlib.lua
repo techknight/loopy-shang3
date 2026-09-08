@@ -94,9 +94,15 @@ function sat.read32(addr)
 	return memory.read_u32_be(o, d)
 end
 
+-- Byte by byte: read_bytes_as_array came back all zeros for a range
+-- read_u32_be showed populated (2026-09-08), so it is not trusted.
 function sat.readbytes(addr, n)
 	local d, o = locate(addr)
-	return memory.read_bytes_as_array(o, n, d)
+	local t = {}
+	for i = 1, n do
+		t[i] = memory.read_u8(o + i - 1, d)
+	end
+	return t
 end
 
 -- Bytes to a file under sat.outdir (created by the caller's script).

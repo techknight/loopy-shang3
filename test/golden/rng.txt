@@ -1,0 +1,4 @@
+# FNV-1a of the RNG after sh_rng_seed(0) and of its first 10,000 draws:
+# numbers computed by src/rng.c, no disc bytes. `shhost golden` regenerates.
+A91D9775  rng.seed0.table
+0B456E4C  rng.seed0.draws10000
