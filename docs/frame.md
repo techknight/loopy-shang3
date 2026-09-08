@@ -71,8 +71,8 @@ clears the busy flags (0x060A2518, 0x060A251C, 0x0607D998) and calls
 `sub_06023198` (the peripheral parser, `docs/input.md`); otherwise it
 calls `sub_060AA544` (library) then the parser, moves the frame
 counters (0x0609E564 -> 0x0609E568, 0x0609E56C -> 0x0609E570) and clears
-them. Then, unless paused, `sub_0602123C` (to read: the VDP2 present is
-expected here or in `loc_0602767A`).
+them. Then, unless paused, `sub_0602123C`: the sound-effect pump that
+tops up the eight ADPCM streams in sound RAM (`docs/audio_engine.md`).
 
 ## Open
 
