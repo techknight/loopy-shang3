@@ -603,6 +603,7 @@ def main(argv):
              for v in range(4)] for k in range(5)]
     # the stage-song table 0x060671AC (sub_06033D20, docs/audio_engine.md): 17 bytes
     stage_song = list(store.prog.read(sh_sprites.STAGE_SONGS, 17))
+    mon_font = list(store.prog.read(sh_sprites.MON_FONT, 128 * 8))
     # the default ranking tables (copied to 0x060A0DA4 + mode*0x3C at boot):
     # 5 x {u32 score, 3-char name + 0, s16 stage+1, u8 player, u8} per mode
     rank = []
@@ -633,6 +634,10 @@ def main(argv):
           '// The stage-song table 0x060671AC (sub_06033D20): [0] the demo, [1..12]',
           '// tbl[1 + stage % 12] for the stage game, [13] stage 0x1D, [14..16] Qingdao.',
           c_array('uint8_t', 'sh_stage_song', '[17]', stage_song, str, 17), '',
+          "// The debug monitor's 1bpp font 0x06053560 (128 glyphs of 8 rows, bit 7 the",
+          '// left pixel; FUN_06026CD4 makes NBG3 cells of it: colour 2 where set, 1',
+          "// elsewhere). The boards' panel is glyph 0x20, the game over's plate glyph 3.",
+          c_array('uint8_t', 'sh_mon_font', '[128][8]', mon_font, str, 8), '',
           '// The default ranking tables 0x06072928 (5 entries a mode, copied to',
           '// 0x060A0DA4 + mode*0x3C at boot; TopScore starts from entry 0): {score, stage}.',
           'typedef struct { uint32_t score; uint16_t stage; char name[4]; } sh_rank_t;',

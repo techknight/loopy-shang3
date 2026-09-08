@@ -173,7 +173,9 @@ request (zeroed, gouraud -1, bucket 0), +0x40 sel = 0, +0x44 GameMain, +0x48 res
 **Backdrop `sub_060373C8(rec, kind, park)`**: 9 lines of the monitor text layer (NBG3,
 `sub_06028EEC(xcell, line, str)`, `docs/eve.md`): kind 0 = 16 spaces (0x06054428) at x cell 12, kind
 1 = 24 spaces (0x0605443C) at x cell 8, lines 10..18 (9..17 in Qingdao) -- a 128x72 (192x72) block
-of the monitor's ' ' cell (char 0xBA0), i.e. the dark panel behind every board. `park`: per player,
+of the monitor's ' ' cell (char 0xBA0), i.e. the panel behind every board: colour 1 of the monitor
+palette, (0, 0, 15) dark blue, shown at NBG3's colour-calc ratio 0x10 -- a half blend, the tiles
+visible through it (seen under BizHawk, `bizhawk/out/go_cont_*.png`). `park`: per player,
 if input+0x16 == 0 save (x >> 16, y >> 16) at +0x4C+4p, else `sub_0604FFEC(p, 2, &x, &y)`; then
 `sub_0604FFEC(2, 4, 0)` (input off), `(2, 6, 15)`, `(2, 7)` (both cursors slide off-screen in 15
 frames). **Close `sub_06037514(rec, kind, restore)`**: the same block rewritten with char 0x01

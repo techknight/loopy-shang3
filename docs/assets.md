@@ -140,10 +140,16 @@ Nothing yet: M0 is the bring-up ROM.
   restart is read from the code (the registration parks nothing and the
   Eve work is zeroed), not seen under BizHawk: reaching a no-moves stop
   in the original is not scripted yet.
-- **The GameOver task** (M4, `sub_06037612`): give up / quit raise
-  `SH_EV_GAMEOVER`; the port plays BGM 0x17 and stops there. The task's
-  eight GameOverSub records, the 300-frame fade (`sub_06033B60(3, 300)`,
-  `AutoColMixSet(0x20, 300, 0x1F, 0)`) and the ranking entry are next.
+- **After the game over** (M4): the sequence (docs/game_over.md) ends
+  at frame 330 where `sub_06033270` would load the ranking's name entry
+  (CG_RANK) or the title; the port stays on the frame.
+- **The boards' panel** (M3, resolved 2026-09-09): under BizHawk
+  (`bizhawk/out/go_cont_*.png`) the panel is the monitor layer's blank
+  cell -- colour 1 of the monitor palette, (0, 0, 15) dark blue -- at
+  the game scene's colour-calc ratio 0x10: a half blend over the tiles,
+  which stay visible through it. The port maps each palette entry to
+  the entry nearest that mix (`PanelLutBuild`, the shadows' nearest-
+  colour rule, deviation 7).
 - **Picture quantisation** (M3, `tools/sh_pal.py`): 80 entries for a
   256-colour photograph (`docs/gfx.md`, error per stage). The ten
   outlier entries removed the speckles the play-time tint exposed; the

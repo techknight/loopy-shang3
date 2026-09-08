@@ -131,6 +131,11 @@ static void StageBoardFrame(void);
 static void MenuOpen(int kind);
 static int MenuFrame(const sh_cursor_in_t *in);
 static void MenuDraw(void);
+static void OverStart(void);
+static void OverFrame(void);
+static void OverPlate(void);
+static void OverMask(int x0, int y0, int w, int h);
+static void OverDraw(void);
 // The composed board: photo + text + tiles, the framebuffer's restore image.
 static uint8_t board_img[LP_FB_W * LP_FB_H];
 
@@ -194,6 +199,40 @@ static uint8_t tint_lut[256];   // tile index -> reserve entry (0 = unassigned)
 static unsigned tint_used;      // copies assigned
 static int tint_off[3];         // the current table's flat offset
 static uint16_t reserve_base[SH_PAL_TINT_N];   // each copy's colour before offset A
+// The last reserve entry is white (the debug overlays); the tint copies
+// use the rest.
+#define PAL_WHITE (SH_PAL_TINT_BASE + SH_PAL_TINT_N - 1)
+#define TINT_COPIES (SH_PAL_TINT_N - 1)
+
+// The boards' backdrop: the monitor layer NBG3 (its blank cell, colour 1
+// of the monitor palette = (r 0, g 0, b 15) under BizHawk) at the game
+// scene's colour-calc ratio 0x10 -- a half blend of dark blue over the
+// tiles (bizhawk/out/go_cont_*.png). Each palette entry maps to the
+// entry nearest that mix (the nearest-colour rule of the shadows).
+static uint8_t panel_lut[256];
+static unsigned pal_gen, panel_lut_gen = ~0u;   // the LUT follows the palette lazily (a board open)
+
+static void PanelLutBuild(void)
+{
+	unsigned i, j;
+
+	panel_lut[0] = 0;
+	for (i = 1; i < 256; ++i) {
+		int r = ((cur_pal[i] >> 10) & 31) / 2, g = ((cur_pal[i] >> 5) & 31) / 2, b = ((cur_pal[i] & 31) + 15) / 2;
+		unsigned best = 0, bestd = ~0u;
+
+		for (j = 1; j < 256; ++j) {
+			int dr = ((cur_pal[j] >> 10) & 31) - r, dg = ((cur_pal[j] >> 5) & 31) - g, db = (cur_pal[j] & 31) - b;
+			unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
+
+			if (d < bestd) {
+				bestd = d;
+				best = j;
+			}
+		}
+		panel_lut[i] = (uint8_t) best;
+	}
+}
 
 static uint16_t cur_pal_base(unsigned i)
 {
@@ -207,6 +246,8 @@ static void PhotoPalette(void)
 {
 	unsigned i;
 
+	++pal_gen;
+
 	for (i = SH_PAL_PHOTO_BASE; i < 256; ++i) {
 		uint16_t c = LP_ColOffset(sh_game_pal[style][pic_index][i], tint_off[0], tint_off[1], tint_off[2]);
 
@@ -219,6 +260,8 @@ static void PhotoPalette(void)
 static void LayerPalette(void)
 {
 	unsigned i;
+
+	++pal_gen;
 
 	for (i = 1; i < SH_PAL_PHOTO_BASE; ++i) {
 		uint16_t c = cur_pal_base(i);
@@ -291,7 +334,7 @@ static uint8_t TintEntry(uint8_t v)
 	if (tint_lut[v])
 		return tint_lut[v];
 	want = LP_ColOffset(base, tint_off[0], tint_off[1], tint_off[2]);
-	if (tint_used < SH_PAL_TINT_N) {
+	if (tint_used < TINT_COPIES) {
 		uint8_t e = (uint8_t) (SH_PAL_TINT_BASE + tint_used++);
 
 		reserve_base[e - SH_PAL_TINT_BASE] = want;
@@ -552,6 +595,7 @@ static void ComposeClip(void)
 	StageBoardFrame();                       // bucket 0, on top, while it is up
 #endif
 	MenuDraw();                              // the boards, bucket 0
+	OverPlate();                             // NBG3's plate over all of it
 #ifdef LP_MODE_stage
 	ClearCompose();
 #endif
@@ -869,6 +913,10 @@ static void MenuOpen(int kind)
 		menu.pick_start = 1;
 		break;
 	}
+	if (panel_lut_gen != pal_gen) {
+		PanelLutBuild();
+		panel_lut_gen = pal_gen;
+	}
 	LP_LzUnpack(menu.plate, &sh_garc_lz[menu.plate_def]);
 	LP_LzUnpack(menu.title, &sh_garc_lz[menu.title_def]);
 	for (k = 0; k < menu.nitems; ++k) {
@@ -1013,8 +1061,8 @@ static void MenuDraw(void)
 
 	if (!menu.up)
 		return;
-	// the backdrop: the monitor layer's blank cell, a dark block (its
-	// palette entry is the monitor's; near black here -- open)
+	// the backdrop: the monitor layer's blank cell at half ratio over
+	// the composed image (PanelLutBuild)
 	bx0 = (menu.wide ? 64 : 96) - CROP_X;
 	bw = menu.wide ? 192 : 128;
 	for (r = 0; r < BACKDROP_H; ++r) {
@@ -1026,7 +1074,7 @@ static void MenuDraw(void)
 			if (x0 < clip_x0) x0 = clip_x0;
 			if (x1 > clip_x1) x1 = clip_x1;
 			for (x = x0; x < x1; ++x)
-				board_img[y * LP_FB_W + x] = mask_colour;
+				board_img[y * LP_FB_W + x] = panel_lut[board_img[y * LP_FB_W + x]];
 		}
 	}
 	d = &sh_garc_def[menu.plate_def];
@@ -1050,6 +1098,243 @@ static void MenuDraw(void)
 		d = &sh_garc_def[menu.item_def[k]];
 		Blit(hi ? menu.item_hi[k] : menu.item[k], d->w, d->h,
 		     PAUSE_X - CROP_X + d->hx, PAUSE_Y0 + menu.item_dy[k] + d->hy);
+	}
+}
+
+// The 4x4 ordered dither the colour-calc ramps dissolve through (the
+// clear's HUD, the game over's plate).
+static const uint8_t bayer4[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+
+// --- GameOver (sub_06033148: task 0x060376F0, eight GameOverSub 0x06037888) --
+//
+// sub_06033148: BGM 0x17, the picture tint to -31 over 300 frames
+// (sub_06033B60(3, 300)), the monitor layer NBG3 filled with its font's
+// glyph 3 two frames in (sub_0603318E -> sub_06027304(3, 0, 0x27, 0x1D):
+// 40 x 30 cells of char 0xB83) and its colour-calc ratio ramped from 0x1F
+// (transparent) to 0 (opaque) over 300 frames (AutoColMixSet(0x20, 300,
+// 0x1F, 0)); 330 frames on, the next scene (sub_06033270: the ranking's
+// name entry or the title -- not ported: the port stays on the frame).
+// NBG3 sits above the tiles, the HUD and the cursor's layer and under the
+// sprites of priority 7: the Message and the letters.
+//
+// The letters: eight GameOverSub records i = 0..7 (GARC definitions
+// 0x06067428[i] = G A M E O V E R, 32x40, bank 11) at 3D positions x =
+// 28i - 104 (i < 4) or 28i - 92, y = 0, z from 1.0, each waiting 10i
+// frames; then per frame z += vz (3.53), vz -= 0.0197 to a floor of 0,
+// and the 32x40 quad (-16, -20)..(15, 19) projected through sub_06024644
+// / sub_06024874: screen = (160, 112) + corner * 320 / z (the SH-2 divider,
+// 16.16), the quad collapsed to a point while its projected width exceeds
+// 504 px. So each letter pops in some 16 times its size and shrinks to
+// 1:1 with a decelerating zoom over 179 frames.
+static const uint8_t over_letter_def[8] = { 26, 24, 27, 25, 28, 30, 25, 29 };
+#define OVER_LETTER_W 32
+#define OVER_LETTER_H 40
+#define OVER_PIX(def) (menu.plate + ((def) - 24) * (OVER_LETTER_W * OVER_LETTER_H))
+static struct {
+	uint8_t active;
+	uint8_t done;
+	uint16_t t;               // frames since sub_06033148
+	int32_t z[8], vz[8];      // +0x4C, +0x64 (16.16)
+	int16_t x[8];             // +0x44
+	int16_t level;            // the plate's dissolve level applied (0..32)
+} over;
+
+// The plate's pixel: black. Under BizHawk (bizhawk/gameover_probe.lua)
+// every layer below the letters fades linearly to black over the 300
+// frames -- a tile face (217, 210, 142) reads (145, 140, 95) at frame 100
+// -- so whatever NBG3 shows for glyph 3 here, it is black; palette entry
+// 0 is the port's black (docs/game_over.md).
+static uint8_t OverPlatePixel(int x, int y)
+{
+	(void) x;
+	(void) y;
+	return 0;
+}
+
+static void OverStart(void)
+{
+	int8_t from[3], to[3] = { -31, -31, -31 };
+	int i;
+
+	if (over.active)
+		return;
+	over.active = 1;
+	over.done = 0;
+	over.t = 0;
+	over.level = 0;
+	for (i = 0; i < 8; ++i) {
+		over.z[i] = 1 << 16;
+		over.vz[i] = 0x00038883;
+		over.x[i] = (int16_t) (i < 4 ? 28 * i - 104 : 28 * i - 92);
+	}
+	// the letters' art into the boards' buffers (no board opens again)
+	for (i = 24; i <= 30; ++i)
+		LP_LzUnpack(OVER_PIX(i), &sh_garc_lz[i]);
+	for (i = 0; i < 3; ++i)
+		from[i] = (int8_t) tint_off[i];
+	LP_ColRampStart(&ramp, 300, -1, -1, from, to);
+}
+
+// The plate's dither cells with values in [from, to) join the board image
+// and the framebuffer (the colour-calc ratio's linear blend as an ordered
+// dissolve, docs/assets.md 8).
+static void OverDissolve(int from, int to)
+{
+	int dy, dx, y, x, any = 0;
+	uint8_t *fb = LP_Fb();
+
+	for (dy = 0; dy < 4; ++dy)
+		for (dx = 0; dx < 4; ++dx) {
+			int v = bayer4[dy * 4 + dx] * 2;
+
+			if (v < from || v >= to)
+				continue;
+			any = 1;
+			for (y = dy; y < LP_FB_H; y += 4) {
+				uint8_t *img = board_img + y * LP_FB_W;
+				uint8_t *dst = fb + y * LP_FB_W;
+
+				for (x = dx; x < LP_FB_W; x += 4)
+					img[x] = dst[x] = OverPlatePixel(x, y);
+			}
+		}
+	if (any)
+		LP_FbTouch(0, 0, LP_FB_W, LP_FB_H);
+}
+
+// The same, over the clip, for a recomposition while the plate is up.
+static void OverPlate(void)
+{
+	int y, x;
+
+	if (!over.active || over.level <= 0)
+		return;
+	for (y = clip_y0; y < clip_y1; ++y) {
+		uint8_t *img = board_img + y * LP_FB_W;
+
+		for (x = clip_x0; x < clip_x1; ++x)
+			if (bayer4[(y & 3) * 4 + (x & 3)] * 2 < over.level)
+				img[x] = OverPlatePixel(x, y);
+	}
+}
+
+// The plate over a sprite drawn beneath it this frame (the timer's bar).
+static void OverMask(int x0, int y0, int w, int h)
+{
+	int y, x;
+	uint8_t *fb = LP_Fb();
+
+	if (!over.active || over.level <= 0)
+		return;
+	for (y = y0; y < y0 + h; ++y)
+		for (x = x0; x < x0 + w; ++x)
+			if (bayer4[(y & 3) * 4 + (x & 3)] * 2 < over.level)
+				fb[y * LP_FB_W + x] = OverPlatePixel(x, y);
+}
+
+static void OverFrame(void)
+{
+	int i, level;
+
+	if (!over.active || over.done)
+		return;
+	over.t++;
+	if (over.t >= 330) {
+		over.done = 1;         // sub_06033270 would load the next scene
+		return;
+	}
+	// AutoColMixSet(0x20, 300, 0x1F, 0): the ratio a frame, as the HUD's
+	// dissolve maps it (the clear's ramps)
+	level = over.t >= 300 ? 32 : over.t * 31 / 300 + 1;
+	if (level != over.level) {
+		OverDissolve(over.level, level);
+		over.level = (int16_t) level;
+	}
+	for (i = 0; i < 8; ++i) {
+		if (over.t <= 10 * i)
+			continue;
+		over.z[i] += over.vz[i];
+		over.vz[i] -= 1290;
+		if (over.vz[i] < 0)
+			over.vz[i] = 0;
+	}
+}
+
+// A letter's 32x40 texture over the quad (X0, Y0)..(X1, Y1) inclusive,
+// nearest sampled (VDP1's distorted sprite), transparent 0 skipped.
+static void OverLetter(const uint8_t *src, int X0, int Y0, int X1, int Y1)
+{
+	int W = X1 - X0 + 1, H = Y1 - Y0 + 1;
+	int ex[OVER_LETTER_W + 1], s, dy, sy = 0, acc = 0;
+	int cx0, cy0, cx1, cy1;
+	uint8_t *fb = LP_Fb();
+
+	if (W <= 0 || H <= 0)
+		return;
+	for (s = 0; s <= OVER_LETTER_W; ++s)
+		ex[s] = X0 + ((s * W) >> 5);
+	cx0 = X0 < 0 ? 0 : X0;
+	cx1 = X1 >= LP_FB_W ? LP_FB_W - 1 : X1;
+	cy0 = Y0 < 0 ? 0 : Y0;
+	cy1 = Y1 >= LP_FB_H ? LP_FB_H - 1 : Y1;
+	if (cx0 > cx1 || cy0 > cy1)
+		return;
+	for (dy = Y0; dy < cy0; ++dy) {
+		acc += OVER_LETTER_H;
+		while (acc >= H) {
+			acc -= H;
+			++sy;
+		}
+	}
+	for (dy = cy0; dy <= cy1; ++dy) {
+		const uint8_t *row = src + sy * OVER_LETTER_W;
+		uint8_t *dst = fb + dy * LP_FB_W;
+
+		for (s = 0; s < OVER_LETTER_W; ++s) {
+			uint8_t v = row[s];
+			int a, b;
+
+			if (!v)
+				continue;
+			a = ex[s];
+			b = ex[s + 1];
+			if (a < cx0)
+				a = cx0;
+			if (b > cx1 + 1)
+				b = cx1 + 1;
+			for (; a < b; ++a)
+				dst[a] = v;
+		}
+		acc += OVER_LETTER_H;
+		while (acc >= H) {
+			acc -= H;
+			++sy;
+		}
+	}
+	LP_FbTouch(cx0, cy0, cx1 - cx0 + 1, cy1 - cy0 + 1);
+}
+
+static void OverDraw(void)
+{
+	int i;
+
+	if (!over.active)
+		return;
+	for (i = 0; i < 8; ++i) {
+		uint32_t k;
+		int X0, X1, Y0, Y1;
+
+		if (over.t <= 10 * i)
+			continue;
+		// 320.0 / z as 16.16 (z >= 1.0)
+		k = ((160u << 24) / (uint32_t) (over.z[i] >> 8)) << 1;
+		X0 = 160 + (int) (((int64_t) (over.x[i] - 16) * (int32_t) k) >> 16);
+		X1 = 160 + (int) (((int64_t) (over.x[i] + 15) * (int32_t) k) >> 16);
+		Y0 = 112 + (int) (((int64_t) (-20) * (int32_t) k) >> 16);
+		Y1 = 112 + (int) (((int64_t) 19 * (int32_t) k) >> 16);
+		if (X1 - X0 > 504)
+			continue;              // sub_06024644: collapsed to a point
+		OverLetter(OVER_PIX(over_letter_def[i]), X0 - CROP_X, Y0, X1 - CROP_X, Y1);
 	}
 }
 
@@ -1244,7 +1529,9 @@ static void MessageFrame(void)
 	int sx, sy, r, c;
 	uint8_t *fb = LP_Fb();
 
-	if (message.hidden || message.msg < 0)
+	// 0x06033EB0: nothing drawn once the clear (+0x66) or the game over
+	// (+0x67) is flagged.
+	if (message.hidden || message.msg < 0 || over.active)
 		return;
 	if (message.time != -1 && (message.counter & 0x3F) == 0) {
 		if (--message.time < 0) {
@@ -1294,7 +1581,6 @@ static void ClearStart(void)
 
 // 4x4 ordered dither: the pixel survives a ratio r (0..31) when its cell
 // value * 2 >= r.
-static const uint8_t bayer4[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
 
 // The dissolve is monotonic, so the pixels a frame newly uncovers (the
 // dither cells whose value crosses the ratio this frame) are written into
@@ -1652,7 +1938,7 @@ void LP_SceneClassic(void)
 	// back to the first).
 	stage = LP_STAGE;
 	pic_index = sh_stage_pic[stage] < 0 ? 0 : sh_stage_pic[stage];
-	sh_timer_init(&timer, 0);            // option 0x060A0D96 = 0: 3600 frames
+	sh_timer_init(&timer, 2);            // option 0x060A0D96's default 2: three minutes (docs/game.md)
 	sh_score_init(&score);
 	sh_topscore_init(&top, (int32_t) sh_rank_default[0][0].score);   // the mode's ranking table, entry 0
 	for (i = 0; i < 148; ++i) {
@@ -1664,6 +1950,7 @@ void LP_SceneClassic(void)
 	pic_index = sh_free_pic[0];
 #endif
 	TintReset();
+	reserve_base[PAL_WHITE - SH_PAL_TINT_BASE] = 0x7FFF;
 	// GameMain frame 0: black (colour offsets A and B at -31), no tint yet.
 	for (i = 0; i < 3; ++i)
 		tint_off[i] = 0;
@@ -1676,7 +1963,7 @@ void LP_SceneClassic(void)
 	PhotoPalette();
 	ShadowLutBuild();
 	{
-		// The boards' backdrop and the timer's track: the fixed entry
+		// The timer's track: the fixed entry
 		// nearest CRAM 0x21F (near black).
 		unsigned best = 1, bestd = ~0u;
 
@@ -1882,6 +2169,7 @@ void LP_SceneClassic(void)
 					ComposeRect(195 - 4 - CROP_X, PAUSE_Y0 - 28, 16, 16);
 			}
 		}
+		OverFrame();
 		restarted = 0;
 		for (i = 0; i < game.nevents; ++i) {
 			const sh_event_t *e = &game.events[i];
@@ -1904,8 +2192,8 @@ void LP_SceneClassic(void)
 				MenuOpen(MENU_TRYAGAIN);
 			else if (e->type == SH_EV_RESTART)
 				restarted = 1;
-			// SH_EV_GAMEOVER: the GameOver task (sub_06037612) is not ported
-			// yet; its BGM 0x17 arrived as the event before it.
+			else if (e->type == SH_EV_GAMEOVER)
+				OverStart();           // its BGM 0x17 arrived as the event before it
 		}
 		for (i = 0; i < game.nevents; ++i)
 			if (game.events[i].type == SH_EV_DELFX) {
@@ -2006,15 +2294,15 @@ void LP_SceneClassic(void)
 #ifdef LP_MODE_stage
 		HudBar();
 		ScoreFxFrame();
+		OverMask(BAR_X, BAR_Y, 145, 4);      // the bar lies under NBG3's plate
 #ifdef LP_DEBUG_CLEAR
 		if (clear.active) {
 			// the clear's frame counter as a bar (t / 4 px) at the top left
 			uint8_t *dbg = LP_Fb();
 			int k;
 
-			PalSet(SH_PAL_TINT_BASE + SH_PAL_TINT_N - 1, 0x7FFF);
 			for (k = 0; k < (int) (clear.t / 4) && k < LP_FB_W; ++k)
-				dbg[2 * LP_FB_W + k] = dbg[3 * LP_FB_W + k] = SH_PAL_TINT_BASE + SH_PAL_TINT_N - 1;
+				dbg[2 * LP_FB_W + k] = dbg[3 * LP_FB_W + k] = PAL_WHITE;
 			LP_FbTouch(0, 2, LP_FB_W, 2);
 		}
 #endif
@@ -2025,6 +2313,7 @@ void LP_SceneClassic(void)
 		ClearDraw();
 #endif
 		Cursor();
+		OverDraw();                          // the letters: priority 7, above everything
 #ifdef LP_DEBUG_FRAME
 		// Two rows of 8 bits at the top left (build with
 		// CFLAGS_EXTRA=-DLP_DEBUG_FRAME): ms per loop iteration and ms of
