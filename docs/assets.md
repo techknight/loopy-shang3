@@ -28,7 +28,16 @@ below.
 
 1. **Width** (`HFIT=crop`): 320 -> 256 px. Art keeps its pixel size; the HUD
    and background margins are re-laid out. Per-screen decisions are logged
-   here as they are made. Height: the original runs 320 x 240 (TVMD
+   here as they are made:
+   - **The Classic board** (2026-09-08): the original's origin is x = 0x26
+     and the widest layouts use all 32 half-columns = 256 px, so the board
+     is shown with its origin at x = 6 (the 320 px screen cropped 32 px
+     from the left) and the rightmost tiles' 3D right-edge pieces of such
+     layouts fall off the right edge by up to 6 px. The HUD boxes the
+     original keeps in the side margins (HELP/BACK at the bottom corners,
+     P1/TOP at the top) are re-laid out over the top and bottom rows
+     (docs/gfx_engine.md's game catalogue) -- to be placed when the HUD
+     lands. Height: the original runs 320 x 240 (TVMD
    0x8010, docs/disasm.md); the Loopy has a 240-line mode (VDP MODE bit
    1), so the port keeps all 240 lines rather than cropping to 224 --
    to be confirmed on hardware (M8).

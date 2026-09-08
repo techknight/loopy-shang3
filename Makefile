@@ -123,6 +123,7 @@ endif
 # SCENE= boots straight into a scene instead of the title; FROM= is a
 # scene-specific starting point. Scenes are added as they are ported:
 #   gallery   page through the extracted art (M1)
+#   classic   the free-mode Classic board (M3); FROM= RNG draws before the deal
 SCENE ?=
 FROM ?= 0
 ifneq ($(SCENE),)

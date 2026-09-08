@@ -25,6 +25,7 @@
 
 int LP_SoundUp(void);
 void LP_SceneGallery(void);
+void LP_SceneClassic(void);
 
 // Palette: 0 black; 1..15 a grey ramp for the top band; 16.. a few solid
 // colours for the boxes.
@@ -81,6 +82,9 @@ int main(void)
 
 #ifdef LP_SCENE_gallery
 	LP_SceneGallery();
+#endif
+#ifdef LP_SCENE_classic
+	LP_SceneClassic();
 #endif
 
 	for (i = 1; i < 16; ++i)
