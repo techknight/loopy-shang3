@@ -28,7 +28,10 @@ below.
 
 1. **Width** (`HFIT=crop`): 320 -> 256 px. Art keeps its pixel size; the HUD
    and background margins are re-laid out. Per-screen decisions are logged
-   here as they are made.
+   here as they are made. Height: the original runs 320 x 240 (TVMD
+   0x8010, docs/disasm.md); the Loopy has a 240-line mode (VDP MODE bit
+   1), so the port keeps all 240 lines rather than cropping to 224 --
+   to be confirmed on hardware (M8).
 2. **Players** (`PLAYERS=hotseat`): one controller port. The disassembly
    (docs/rules.md, 2026-09-08) shows every two-player mode is
    simultaneous: both player blocks are polled in the same frame, two

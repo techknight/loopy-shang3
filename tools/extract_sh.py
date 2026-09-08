@@ -30,6 +30,7 @@ REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from saturn_disc import Disc, DiscError, KNOWN  # noqa: E402
 import sh_gfx  # noqa: E402
+import sh_layouts  # noqa: E402
 import sh_lz  # noqa: E402
 
 GEN = os.path.join(REPO, 'src', 'sh_gen')
@@ -110,6 +111,40 @@ def main(argv):
         if not (check or write_golden or report) or report:
             packed = sh_lz.compress(body)
             blobs.append((f'sh_blob_{name[3:].lower()}', len(body), packed, f'{name[3:].lower()}.lz'))
+
+    # --- layouts (docs/layouts.md): the program's own tables, verbatim ---------------
+    prog = disc.program()
+    lay = [STAMP, '#ifndef SH_LAYOUTS_H', '#define SH_LAYOUTS_H', '', '#include <stdint.h>', '',
+           '// The four layout tables as A00.BIN holds them (tools/sh_layouts.py has the',
+           '// formats). The core decodes them exactly as the deal routines do.',
+           f'#define SH_CLASSIC_LAYOUTS {sh_layouts.CLASSIC_COUNT}',
+           f'#define SH_GREATWALL_LAYOUTS {sh_layouts.GREATWALL_COUNT}',
+           f'#define SH_BEIJING_LAYOUTS {sh_layouts.BEIJING_COUNT}',
+           f'#define SH_QINGDAO_LAYOUTS {sh_layouts.QINGDAO_COUNT}', '']
+    def words(base, count, per):
+        v = [prog.u32(base + i * 4) for i in range(count * per)]
+        return v
+    tabs = [('sh_layout_classic', f'[SH_CLASSIC_LAYOUTS][{sh_layouts.LAYERS * sh_layouts.ROWS}]',
+             words(sh_layouts.CLASSIC, sh_layouts.CLASSIC_COUNT, 75), 'uint32_t'),
+            ('sh_layout_qingdao', f'[SH_QINGDAO_LAYOUTS][{sh_layouts.LAYERS * sh_layouts.ROWS}]',
+             words(sh_layouts.QINGDAO, sh_layouts.QINGDAO_COUNT, 75), 'uint32_t'),
+            ('sh_layout_greatwall', '[SH_GREATWALL_LAYOUTS][8]',
+             words(sh_layouts.GREATWALL, sh_layouts.GREATWALL_COUNT, 8), 'uint32_t'),
+            ('sh_layout_beijing', '[SH_BEIJING_LAYOUTS][128]',
+             list(prog.read(sh_layouts.BEIJING, sh_layouts.BEIJING_COUNT * 128)), 'uint8_t')]
+    for name, dims, vals, ctype in tabs:
+        golden[f'layout.{name}'] = hashlib.sha1(bytes(b for v in vals for b in (v.to_bytes(4, "big") if ctype == "uint32_t" else bytes([v])))).hexdigest()
+        lay.append(f'static const {ctype} {name}{dims} = {{')
+        per_line = 8 if ctype == 'uint32_t' else 16
+        line = []
+        for i, v in enumerate(vals):
+            line.append(f'0x{v:08X}' if ctype == 'uint32_t' else f'0x{v:02X}')
+            if len(line) == per_line or i == len(vals) - 1:
+                lay.append('	' + ', '.join(line) + ',')
+                line = []
+        lay.append('};')
+        lay.append('')
+    lay.append('#endif')
 
     # --- golden ---------------------------------------------------------------------
     if write_golden:
@@ -192,6 +227,8 @@ def main(argv):
     h.append('#endif')
     with open(os.path.join(GEN, 'sh_assets.h'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write('\n'.join(h) + '\n')
+    with open(os.path.join(GEN, 'sh_layouts.h'), 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write('\n'.join(lay) + '\n')
     total = sum(len(p) for _, _, p, _ in blobs)
     print(f'extract_sh: {len(blobs)} blobs, {total} bytes packed, into {os.path.relpath(GEN, REPO)}')
     return 0

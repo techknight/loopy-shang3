@@ -14,10 +14,11 @@ trace reached but no document cites is the work queue.
   Initial stack pointer 0x06100000 (top of high work RAM).
 - Not SGL, not SBL: a Sunsoft in-house engine that writes VDP1, VDP2, SMPC,
   SCU and the CD block directly. VDP2 registers are staged in a shadow
-  table at 0x060A27C8 and published from there (`docs/present.md`). TVMD:
-  the survey read 0x8000 (224 lines) at 0x0609652E, the present reader
-  0x8010 (240 lines) in the shadow -- to settle by reading the shadow
-  under BizHawk.
+  table at 0x060A27C8 and published from there (`docs/present.md`). TVMD =
+  **0x8010: 320 x 240**, non-interlaced (the shadow read under BizHawk,
+  bizhawk/vdp2_watch.lua 2026-09-08, on the title and the demo; the
+  survey's 0x8000 at 0x0609652E is an init value). So the original draws
+  240 lines; the Loopy's 240-line mode matters for HFIT (docs/assets.md).
 - IP header peripherals `JAMT`: pad, analog, **mouse**, multitap.
 
 ## Boot (0x06010000)
