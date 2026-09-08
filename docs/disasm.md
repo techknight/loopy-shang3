@@ -78,15 +78,17 @@ every third picture stage (entries 3, 6, 9, ...):
 +0x18  char *filename
 ```
 
-A descriptor is 64 bytes: `{u32 defs, u32 count << 16, u32 src_vaddr,
-u32 src_size, 0, 0, u32 cram_vaddr, u32 cram_size, 0...}`; each
-definition record is 16 bytes `{u16 w, u16 h, s16 x, s16 y, u16 mode,
-u16, u16, u16}` (stage 0: 40x68 at -20,-68 mode 1; 320x240 at
--160,-120 mode 0). So the "unknown 2,720-byte prefix" of the stage
-files is a 40x68 sprite (the map screen's thumbnail, inferred) and the
-photograph is defined as one 320x240 sprite; the file's tail is a CRAM
-image (two 16-colour palettes at +32, the 256-colour palette at
-+2,048). `docs/gfx_engine.md` reads the definers and the loader.
+A descriptor is 32 bytes, chained until a zero count: `{u32 defs, u32
+count << 16, u32 src_vaddr, u32 src_size, u32 pn_vaddr, u32 pn_size, u32
+cram_vaddr, u32 cram_size}`; a definition record is 16 bytes `{u16 w, u16
+h, s16 hot_x, s16 hot_y, u16 bank, u16 0, u32 offset}`. Stage 0: descA
+defines one 40x136 4-bit sprite (the file's 2,720-byte prefix, 40*136/2),
+descB is the 320x240 photograph, which the game shows as a **VDP2 RBG0
+bitmap** at VRAM 0x25E20000, its 256 colours from the file's tail (a CRAM
+image: two 16-colour palettes at +32, the 256-colour one at +2,048). The
+"virtual addresses" are per-file base constants; every file is read whole
+into 0x00200000 and consumers relocate. `docs/gfx_engine.md` has the
+definers, the loader, the draw queue and the full descriptor catalogue.
 
 ## Conventions
 
