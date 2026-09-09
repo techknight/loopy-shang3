@@ -67,21 +67,41 @@ static int Dec(uint8_t *fb, int x, int y, int v)
 	return x;
 }
 
+static int cur_x, cur_y, cur_state, cur_enabled, cur_active, cur_picking, cur_dx;
+
+void LP_InputDebugCursor(int x, int y, int state, int enabled, int active, int picking, int dx)
+{
+	cur_x = x;
+	cur_y = y;
+	cur_state = state;
+	cur_enabled = enabled;
+	cur_active = active;
+	cur_picking = picking;
+	cur_dx = dx;
+}
+
 void LP_InputDebugDraw(void)
 {
 	lp_input_debug_t d;
 	uint8_t *fb = LP_Fb();
 	int x;
 
-	// centred: the block is 29 glyphs (232 px) by 4 rows, on a black box
+	// centred: the block is 29 glyphs (232 px) by 5 rows, on a black box
 	// clear of the TV's overscan
-	const int X0 = (LP_FB_W - 232) / 2, Y0 = (LP_FB_H - 32) / 2;
+	const int X0 = (LP_FB_W - 232) / 2, Y0 = (LP_FB_H - 40) / 2;
 	int r;
 
 	LP_InputDebug(&d);
 	LP_PalSet(DBG_ENTRY, 0x7FFF);
-	for (r = Y0 - 4; r < Y0 + 36; ++r)
+	for (r = Y0 - 4; r < Y0 + 44; ++r)
 		memset(fb + r * LP_FB_W + X0 - 4, 0, 240);
+	x = Text(fb, X0, Y0 + 32, "CX "); x = Dec(fb, x, Y0 + 32, cur_x);
+	x = Text(fb, x, Y0 + 32, " CY "); x = Dec(fb, x, Y0 + 32, cur_y);
+	x = Text(fb, x, Y0 + 32, " S"); x = Dec(fb, x, Y0 + 32, cur_state);
+	x = Text(fb, x, Y0 + 32, " E"); x = Dec(fb, x, Y0 + 32, cur_enabled);
+	x = Text(fb, x, Y0 + 32, " A"); x = Dec(fb, x, Y0 + 32, cur_active);
+	x = Text(fb, x, Y0 + 32, " P"); x = Dec(fb, x, Y0 + 32, cur_picking);
+	x = Text(fb, x, Y0 + 32, " DX"); x = Dec(fb, x, Y0 + 32, cur_dx);
 	x = Text(fb, X0, Y0 + 0, "G0 "); x = Hex(fb, x, Y0 + 0, d.gamepad[0], 4);
 	x = Text(fb, x, Y0 + 0, " G1 "); x = Hex(fb, x, Y0 + 0, d.gamepad[1], 4);
 	x = Text(fb, x, Y0 + 0, " G2 "); x = Hex(fb, x, Y0 + 0, d.gamepad[2], 4);
@@ -100,7 +120,7 @@ void LP_InputDebugDraw(void)
 	x = Text(fb, x, Y0 + 24, " R"); x = Hex(fb, x, Y0 + 24, (uint16_t) LP_PadHold(LP_HOLD_RIGHT), 4);
 	x = Text(fb, x, Y0 + 24, " A"); x = Hex(fb, x, Y0 + 24, (uint16_t) LP_PadHold(LP_HOLD_A), 4);
 	(void) x;
-	LP_FbTouch(0, Y0 + 0, LP_FB_W, 32);
+	LP_FbTouch(0, Y0 - 4, LP_FB_W, 48);
 }
 
 #endif

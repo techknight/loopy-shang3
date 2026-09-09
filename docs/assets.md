@@ -219,6 +219,10 @@ below.
   demo cycles Classic, Great Wall, Beijing and Qingdao with its count;
   the port's shows Classic again for Qingdao's turn.
 - **Golden Tile in the select** (M5, docs/select.md): needs two pads.
+- **The hardware input report** (2026-09-10): the d-pad and the mouse
+  not moving the hand was the cursor-style re-init at the game's start
+  (docs/cursor.md cmd 5), reproduced in LoopyMSE with the input
+  diagnostic and fixed; a hardware run is still to confirm it.
 - **The bonus title's rainbow** (M7, docs/bonus.md): extract the gouraud
   tables the BonusBoard quads and the face-up card use (VDP1 VRAM, loaded
   with CG_BNS?) and bake them into the sprites at extraction, so the

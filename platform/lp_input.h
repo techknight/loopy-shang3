@@ -27,6 +27,8 @@ typedef struct {
 } lp_input_debug_t;
 void LP_InputDebug(lp_input_debug_t *d);
 void LP_InputDebugDraw(void);
+// The game cursor's state for the same overlay (the scene sets it each frame).
+void LP_InputDebugCursor(int x, int y, int state, int enabled, int active, int picking, int dx);
 #endif
 
 // Buttons currently down.

@@ -761,6 +761,38 @@ int main(int argc, char **argv)
 		printf("gwdeal: %u of %u cells differ (advance %u, rng index now %u)\n", bad, (unsigned) sizeof want, adv, r.i);
 		return bad != 0;
 	}
+	// curtest GAME: the scene's start / register / go sequence of a game (0
+	// Classic, 2 Beijing) and the cursor's place, state and input enable
+	// every 50 frames: does the hand slide home and take the pad?
+	if (argc >= 3 && strcmp(argv[1], "curtest") == 0) {
+		static sh_classic_t g;
+		sh_rng_t r;
+		sh_cursor_in_t in;
+		int game = atoi(argv[2]), t;
+
+		sh_rng_seed(&r, 0);
+		if (game == 2)
+			sh_beijing_start(&g, sh_layout_beijing[0], &r, 2, 0);
+		else
+			sh_classic_start(&g, sh_layout_classic[0], &r, 2, 0);
+		sh_cursor_style(&g.cursor, 0);
+		memset(&in, 0x80, sizeof in);
+		in.mouse_dx = in.mouse_dy = 0;
+		for (t = 0; t < 600; ++t) {
+			if (t == 140) {
+				if (game == 2) sh_beijing_register(&g); else sh_classic_register(&g);
+			}
+			if (t == 190) {
+				if (game == 2) sh_beijing_go(&g); else sh_classic_go(&g);
+			}
+			in.left = (int16_t) (t >= 500 ? t - 500 : -0x8000);
+			if (game == 2) sh_beijing_frame(&g, &in, (uint32_t) t); else sh_classic_frame(&g, &in, (uint32_t) t);
+			if (t % 50 == 0 || t == 599)
+				printf("t%d state=%u go=%u cur=%d,%d cstate=%u sliding=%u enabled=%u\n", t, g.state, g.go,
+				       g.cursor.x >> 16, g.cursor.y >> 16, (unsigned) g.cursor.state, g.cursor.in.sliding, g.cursor.in.enabled);
+		}
+		return 0;
+	}
 	// bjdeal STAGE RNGDUMP GRIDDUMP: Beijing's deal from the RNG dumped
 	// before it (bizhawk/bj_probe.lua), built up, against the probe's
 	// grid dump (10 x 17 cells of 5 bytes; the face at +2) once the spiral

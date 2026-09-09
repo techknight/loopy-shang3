@@ -239,7 +239,7 @@ mode does not read +0x10 in the sites read here; it is the cursor's own
 | 2 | short *x, short *y | read the slide target +0x5C/+0x60 |
 | 3 | x, y | slide to (x, y) |
 | 4 | flag | `0x060A0D8E[p] = 0x060A0D90[p] = input+0x15 = flag` (input enable) |
-| 5 | style | `+0x50 = 1`, `0x060A0D9F = 0x0609E5A1 = style` |
+| 5 | style | `+0x50 = 1`, `0x060A0D9F = 0x0609E5A1 = style` (the port keeps a cursor still sliding in (state 0) out of the re-init: its slide's end is what enables the input, and an idle re-init before it left the pad and mouse dead -- the 2026-09-10 hardware report) |
 | 6 | n | `+0x64 = n` slide duration (signed) |
 | 7 | | slide off-screen to (-0x30, 0xB0) p1 / (0x170, 0xB0) p2, `+0x51 = 0`, input disabled |
 | 8 | | slide to (0x78, 0x82) / (0xC8, 0x82) if the port is connected |

@@ -325,8 +325,13 @@ void sh_cursor_enable(sh_cursor_t *c, int flag)
 
 void sh_cursor_style(sh_cursor_t *c, int style)
 {
-	c->reinit = 1;
+	// cmd 5: the style, and the idle re-init on the next frame. A cursor
+	// still sliding in (state 0) keeps its state: its slide's end runs the
+	// idle init itself and enables the input (0x0604FAE8); a re-init here
+	// would leave it idle with the input never enabled.
 	c->style = (uint8_t) style;
+	if (c->state != 0)
+		c->reinit = 1;
 }
 
 void sh_cursor_duration(sh_cursor_t *c, int n)

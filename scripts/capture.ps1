@@ -187,22 +187,28 @@ function Send-Key([int]$code, [int]$holdMs) {
     Start-Sleep -Milliseconds 250
 }
 
+$script:comboHeld = @()
 if ($Keys -ne "") {
     foreach ($k in $Keys.Split(',')) {
         $name = $k.Trim().ToUpper()
         $hold = 200
         if ($name -match '^(.*):(\d+)$') { $name = $Matches[1]; $hold = [int]$Matches[2] }
         # "A+B:ms": A pressed, 300 ms later B too, both held ms, released
-        # together (a drag with a button held: Beijing's slides).
-        if ($name -match '^([A-Z]+)\+([A-Z]+)$' -and $vk.ContainsKey($Matches[1]) -and $vk.ContainsKey($Matches[2])) {
-            $a = $vk[$Matches[1]]; $b = $vk[$Matches[2]]
+        # together (a drag with a button held: Beijing's slides). "A+B+:ms"
+        # keeps both down through the shots (released after the last).
+        if ($name -match '^([A-Z]+)\+([A-Z]+)(\+?)$' -and $vk.ContainsKey($Matches[1]) -and $vk.ContainsKey($Matches[2])) {
+            $a = $vk[$Matches[1]]; $b = $vk[$Matches[2]]; $keep = $Matches[3] -eq '+'
             Key-Down $a
             Start-Sleep -Milliseconds 300
             Key-Down $b
             Start-Sleep -Milliseconds $hold
-            Key-Up $b
-            Key-Up $a
-            Start-Sleep -Milliseconds 250
+            if ($keep) {
+                $script:comboHeld += @($b, $a)
+            } else {
+                Key-Up $b
+                Key-Up $a
+                Start-Sleep -Milliseconds 250
+            }
             continue
         }
         if ($vk.ContainsKey($name)) {
@@ -306,6 +312,7 @@ for ($s = 1; $s -le $Shots; $s++) {
     if ($s -lt $Shots) { Start-Sleep -Milliseconds $ShotIntervalMs }
 }
 
+foreach ($code in $script:comboHeld) { Key-Up $code }
 if ($holdCode -ne 0) {
     Key-Up $holdCode
 }

@@ -3318,6 +3318,8 @@ int LP_SceneClassic(void)
 			DemoMessDraw();
 		OverDraw();                          // the letters: priority 7, above everything
 #ifdef LP_DEBUG_INPUT
+		LP_InputDebugCursor(game.cursor.x >> 16, game.cursor.y >> 16, (int) game.cursor.state, game.cursor.in.enabled,
+		                    game.cursor.in.active, game.cursor.in.picking, game.cursor.in.dx >> 16);
 		LP_InputDebugDraw();
 #endif
 #ifdef LP_DEBUG_FRAME
