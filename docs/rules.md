@@ -229,13 +229,14 @@ only direct pairs remain, no sliding match).
   (`sub_06048E8E`: in each direction, walk over occupied cells until an
   empty cell -> allowed; a wall, a dying tile or the other player's
   selection -> not). Holding the button >= 10 frames and moving the cursor
-  > 2 px in an allowed direction turns the pick into a **slide**
-  (`sub_06048A44`): the tile and every tile ahead of it move as a block,
-  up to 6 cells (+0x1F), 12 sub-steps per cell (`sub_06048F94`); hitting a
-  wall fires the Hit mark task (`sub_0603E924`) + SFX 0x3C. Releasing
-  without a slide selects (0x80/0xC0). A second pick on a free same-kind
-  tile removes the pair: score += points*10, timer += time*10, undo push
-  `sub_060481C8`.
+  >= 2 px in an allowed direction turns the pick into a **slide**
+  (`sub_06048A44`): the tile and every tile ahead of it move as a block
+  at the travel's speed (+0x1F, at most 6 sub-steps a frame), 12
+  sub-steps per cell (`sub_06048F94`), the cursor carried along by the
+  task entry; hitting a wall fires the Hit mark task (`sub_0603E924`) +
+  SFX 0x3C. Releasing without a slide selects (0x80/0xC0). A second pick
+  on a free same-kind tile removes the pair: score += points*10, timer +=
+  time*10, undo push `sub_060481C8`. (docs/beijing.md 4-5, verified.)
 - **Collision matching** (`sub_06049632` after a slide stops): every moved
   tile checks its four orthogonal neighbours for the same kind (not
   dying, not the other player's selection), chaining up to 3 more

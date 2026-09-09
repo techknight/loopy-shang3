@@ -813,6 +813,7 @@ int main(int argc, char **argv)
 		// the player block and the block's cells printed every frame
 		if (argc >= 9 && strcmp(argv[5], "slide") == 0) {
 			int dir = atoi(argv[6]), push = atoi(argv[7]), hold = atoi(argv[8]), t, c = -1;
+			int delay = argc >= 10 ? atoi(argv[9]) : 1;      // frames of the button alone before the push
 			unsigned row, col;
 
 			for (t = 0; t < 2000 && g.state != SH_CL_PLAY; ++t)
@@ -840,13 +841,13 @@ int main(int argc, char **argv)
 				memset(&in, 0x80, sizeof in);
 				in.mouse_dx = in.mouse_dy = 0;
 				in.pick = (int16_t) p;
-				if (t >= 1 && t < hold) {          // the pad held that way: PlCur's velocity 2 px a frame (push > 1: L held, 4 px)
+				if (t >= delay && t < hold) {      // the pad held that way: PlCur's velocity 2 px a frame (push > 1: L held, 4 px)
 					*(dir == 0 ? &in.up : dir == 1 ? &in.right : dir == 2 ? &in.down : &in.left) = (int16_t) (t - 1);
 					if (push > 1)
 						in.l = (int16_t) (t - 1);
 				}
 				sh_beijing_frame(&g, &in, n + (unsigned) t + 1000);
-				printf("t%d pick=%d picking=%u picked=%d dir=%u req=%u phase=%u speed=%u col=%u row=%u sel=%u |", t, p, g.cursor.in.picking,
+				printf("t%d cur=%d,%d pick=%d picking=%u picked=%d dir=%u req=%u phase=%u speed=%u col=%u row=%u sel=%u |", t, g.cursor.in.x >> 16, g.cursor.in.y >> 16, p, g.cursor.in.picking,
 				       g.bj.picked, g.bj.dir, g.bj.req, g.bj.phase, g.bj.speed, g.bj.col, g.bj.row, g.bj.sel);
 				for (q = c - 2 * sh_bj_dir[dir].step; q != c + 6 * sh_bj_dir[dir].step; q += sh_bj_dir[dir].step)
 					if (q >= 0 && q < BJ_GRID)

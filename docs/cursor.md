@@ -235,7 +235,7 @@ mode does not read +0x10 in the sites read here; it is the cursor's own
 | cmd | args | effect |
 |---|---|---|
 | 0 | | slide home: target (0x78, 0x6C) p1 / (0xC8, 0x6C) p2, only if the port is connected (`(1<<p) & 0x060A0D94`); clears 0x060A0D8E/0x060A0D90[p], sets `input+0x16` and +0x66..+0x73 from the current position and +0x64 |
-| 1 | x, y | teleport: +0x24/+0x28 = x,y << 16 |
+| 1 | x, y | teleport: +0x24/+0x28 = x,y << 16, then both copied into `input+0x00/+0x04` at once (`sub_06052444`, 8 bytes: the mode reads the new place the same frame -- Beijing's slides carry the cursor this way, docs/beijing.md 5) |
 | 2 | short *x, short *y | read the slide target +0x5C/+0x60 |
 | 3 | x, y | slide to (x, y) |
 | 4 | flag | `0x060A0D8E[p] = 0x060A0D90[p] = input+0x15 = flag` (input enable) |

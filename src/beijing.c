@@ -1315,6 +1315,8 @@ static void Slide(sh_classic_t *g)
 		sub = g->bj_sub[p];
 		if (g->bj.speed + sub > 12)
 			g->bj.speed = (uint8_t) (12 - sub);
+		g->bj.off_x += ((sh_bj_dir[d].dx * 16 * (int) g->bj.speed) << 16) / 12;
+		g->bj.off_y += ((sh_bj_dir[d].dy * 20 * (int) g->bj.speed) << 16) / 12;
 		g->bj.moved = 1;
 		if (sub == 0) {
 			// the block marked from the picked tile to the first empty
@@ -1392,6 +1394,8 @@ static void Slide(sh_classic_t *g)
 		sub = 12;
 	if (sub - g->bj.speed < 0)
 		g->bj.speed = (uint8_t) sub;
+	g->bj.off_x -= ((sh_bj_dir[d].dx * 16 * (int) g->bj.speed) << 16) / 12;
+	g->bj.off_y -= ((sh_bj_dir[d].dy * 20 * (int) g->bj.speed) << 16) / 12;
 	g->bj.moved = 1;
 	if (sub == 12) {
 		// aligned: the whole block, its front reservation included, one
@@ -1484,6 +1488,9 @@ static void Pad(sh_classic_t *g, const sh_cursor_in_t *in)
 	if (g->undo_req)
 		return;
 	if (g->bj.req == 0) {
+		// the carried place = the cursor's pixel and a half
+		g->bj.off_x = (int32_t) ((ci->x & (int32_t) 0xFFFF0000) + 0x8000);
+		g->bj.off_y = (int32_t) ((ci->y & (int32_t) 0xFFFF0000) + 0x8000);
 		if (g->bj.phase == 0) {
 			int held = in->pick;
 
@@ -1827,6 +1834,13 @@ void sh_beijing_debug_stuck(sh_classic_t *g)
 void sh_beijing_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_frame)
 {
 	g->nevents = 0;
+	// The task entry 0x06044E68, before the body: a block that moved last
+	// frame carries the cursor along (sub_0604FFEC(player, 1, x, y): the
+	// teleport to the carried place's pixel).
+	if (g->bj.moved && g->go) {
+		sh_cursor_teleport(&g->cursor, g->bj.off_x >> 16, g->bj.off_y >> 16);
+		g->bj.moved = 0;
+	}
 	switch (g->state) {
 	case SH_CL_BUILDUP:
 		if (!g->registered)

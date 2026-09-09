@@ -304,8 +304,13 @@ void sh_cursor_slide_home(sh_cursor_t *c)
 
 void sh_cursor_teleport(sh_cursor_t *c, int x, int y)
 {
+	// cmd 1 (0x060501B2..0x060501F8): +0x24/+0x28 = x, y, then the pair
+	// copied into the input struct at once (sub_06052444, 8 bytes), so
+	// the mode task reads the new place the same frame
 	c->x = FIX(x);
 	c->y = FIX(y);
+	c->in.x = c->x;
+	c->in.y = c->y;
 }
 
 void sh_cursor_slide_to(sh_cursor_t *c, int x, int y)

@@ -130,6 +130,7 @@ typedef struct {
 		uint8_t moved;     // +0x22
 		uint8_t removing;  // the port: the build-up's second state (the pre-adjacent removals)
 		int32_t drag_x, drag_y;   // +0x08/+0x0C: the cursor's travel while held, 16.16
+		int32_t off_x, off_y;     // +0x10/+0x14: the cursor's place carried by the slide, 16.16
 	} bj;
 	uint8_t bj_border;
 	uint8_t registered;    // the Classic task exists (sub_0603EBC4 ran: dealt, building)

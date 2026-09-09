@@ -57,13 +57,17 @@ for frame = 1, 20000 do
 	if bj ~= 0 then
 		local st = sat.read8(bj + 0x52)
 		local cx, cy = math.floor(sat.read32(0x0609E4A4) / 65536), math.floor(sat.read32(0x0609E4A8) / 65536)
-		if st == 2 and sat.read8(bj + 0x6635) == 0 and not play0 then play0 = frame end
+		if st == 2 and sat.read8(bj + 0x6635) == 0 and not play0 then play0 = frame; sat.log(string.format("f%d play", frame)) end
+		if not press0 and frame % 60 == 0 then
+			sat.log(string.format("f%d st=%02X 6635=%02X cur=%d,%d play0=%s", frame, st, sat.read8(bj + 0x6635), cx, cy, tostring(play0)))
+		end
+		if play0 and not press0 and frame - play0 > 3000 then break end
 		if play0 and not press0 then
 			-- steer the cursor onto the tile, then press
 			if frame - play0 > 90 then
 				if cx > TX + 1 then press["Left"] = true elseif cx < TX - 1 then press["Right"] = true end
-				if cy > TY + 1 then press["Down"] = true elseif cy < TY - 1 then press["Up"] = true end
-				if math.abs(cx - TX) <= 1 and math.abs(cy - TY) <= 1 then press0 = frame end
+				if cy > TY + 1 then press["Up"] = true elseif cy < TY - 1 then press["Down"] = true end
+				if math.abs(cx - TX) <= 2 and math.abs(cy - TY) <= 2 then press0 = frame end
 			end
 		end
 		if press0 then

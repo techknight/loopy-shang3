@@ -106,6 +106,16 @@ ContinueBoard)), the time-up test. States 3..9 as Great Wall's 2..10
 (docs/greatwall.md 4); a Continue with a slide in progress sends it
 home (phase 2, speed 6).
 
+**The task entry** (0x06044E68, before the body every frame): a player
+whose block moved last frame (+0x22) has the cursor teleported to the
+carried place +0x10 / +0x14 (`sub_0604FFEC(player, 1, x, y)`, the
+integer parts; the command copies the place into the input struct at
+once, docs/cursor.md), and +0x22 cleared. The carried place is the
+cursor's pixel and a half whenever no direction is asked, and the
+slide moves it 16 / 12 (20 / 12) of a pixel a sub-step, exact in
+16.16 -- so the hand rides the pushed tile and the next frame's hit
+test finds the tile's new cell.
+
 **The pad** (`sub_0604850E`): nothing with an undo pending. With no
 direction asked (+0x1D == 0) and phase 0: the pick button's press frame
 with no slide in progress -> the pick; otherwise, while the cursor is
@@ -180,6 +190,17 @@ a wall, the Hit mark and SFX 0x3C. Hints lit ask a re-light.
 
 The drawer offsets a sliding tile 16 / 12 px a sub-step sideways, 20 /
 12 up or down (0x06046260, the divide of 20 * sub by 12).
+
+Verified frame by frame: `bizhawk/bj_probe2.lua` steers the original's
+cursor onto the tile at row 1 column 2 of the dumped deal, holds A,
+pushes Right for forty frames and releases, dumping the grid, the
+player block and the cursor every frame; `shhost bjdeal ... slide 1 1 60
+20` drives the port's core the same way and `tools/gw_compare.py ...
+bjs_grid 2 bj` finds 0 of 120 frames differing: the block's marking,
+the five-frame crossings at speed 2 (the cursor at +2.67 px a frame:
+66, 69, 71, 74, 77, 79, 82 ...), the four cells gathered on the way, the
+release, the collision test's empty result and the return at speed 6
+(8 px a frame) to the home cell.
 
 ## 6. The collision `sub_06049632` -> `sub_06049764`
 
@@ -280,5 +301,5 @@ NBG2; the body recolours it with the status.
 
 ## Open
 
-- The slide, collision and return timings against the original frame
-  by frame (a probe driving a slide, as bizhawk/gw_probe2.lua).
+- A slide that ends in a collision match (the probe's push found no
+  pair): the chain scoring and the settle against the original.
