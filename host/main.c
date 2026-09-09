@@ -839,6 +839,68 @@ int main(int argc, char **argv)
 			}
 		}
 		printf("bjdeal: built in %u frames, %u tiles left, %u of %u cells differ (%u tiles)\n", n, g.board.left, bad, 10 * 17, tiles);
+		// bjdeal ... find: play reached, every slidable tile pushed each way
+		// it can go until it stops, released: the pushes that end in a
+		// collision match (for a probe of one)
+		if (argc >= 6 && strcmp(argv[5], "find") == 0) {
+			static sh_classic_t h;
+			int t;
+			unsigned row, col, dir;
+
+			for (t = 0; t < 2000 && g.state != SH_CL_PLAY; ++t)
+				sh_beijing_frame(&g, &in, n + (unsigned) t);
+			for (t = 0; t < 60; ++t)
+				sh_beijing_frame(&g, &in, n + (unsigned) t + 800);
+			for (row = 0; row < BJ_ROWS; ++row)
+				for (col = 0; col < BJ_COLS; ++col)
+					for (dir = 0; dir < 4; ++dir) {
+						int c = BJ_CELL(row, col), last = -1, still = 0, dying = 0, moved = 0;
+						unsigned kk;
+
+						if (!(sh_beijing_slidable(&g, c) & (1u << dir)))
+							continue;
+						h = g;
+						h.rng = &r;
+						sh_cursor_teleport(&h.cursor, h.board.origin_x + BJ_COL(c) * 16, h.board.origin_y + BJ_ROW(c) * 20);
+						for (t = 0; t < 2; ++t) {
+							memset(&in, 0x80, sizeof in);
+							in.mouse_dx = in.mouse_dy = 0;
+							sh_beijing_frame(&h, &in, 5000 + (unsigned) t);
+						}
+						for (t = 0; t < 400; ++t) {
+							int here;
+
+							memset(&in, 0x80, sizeof in);
+							in.mouse_dx = in.mouse_dy = 0;
+							in.pick = (int16_t) t;
+							if (t >= 1)
+								*(dir == 0 ? &in.up : dir == 1 ? &in.right : dir == 2 ? &in.down : &in.left) = (int16_t) (t - 1);
+							sh_beijing_frame(&h, &in, 5100 + (unsigned) t);
+							here = h.bj.col + h.bj.row * 17;
+							if (h.bj.dir && here != last) {
+								last = here;
+								still = 0;
+								++moved;
+							} else if (++still > 20 && t > 30) {
+								break;
+							}
+						}
+						for (t = 0; t < 4; ++t) {
+							memset(&in, 0x80, sizeof in);
+							in.mouse_dx = in.mouse_dy = 0;
+							in.pick = (int16_t) (-1 - t);
+							sh_beijing_frame(&h, &in, 5600 + (unsigned) t);
+						}
+						for (kk = 0; kk < BJ_GRID; ++kk)
+							if (h.board.cell[kk].face && (h.board.cell[kk].state & 0x38) == SH_ST_DYING)
+								++dying;
+						if (dying)
+							printf("tile row %u col %u (screen %d,%d) face %u dir %u: %d cells, %d dying, score %ld\n", row, col,
+							       g.board.origin_x + (int) col * 16, g.board.origin_y + (int) row * 20, g.board.cell[c].face, dir, moved - 1, dying,
+							       h.score ? (long) h.score->value : 0L);
+					}
+			return 0;
+		}
 		// bjdeal ... slide DIR PUSH HOLD: play reached, the first slidable
 		// tile picked, the cursor pushed DIR (0 up 1 right 2 down 3 left) at
 		// PUSH px a frame for HOLD frames of the button held, then released;
@@ -846,6 +908,7 @@ int main(int argc, char **argv)
 		if (argc >= 9 && strcmp(argv[5], "slide") == 0) {
 			int dir = atoi(argv[6]), push = atoi(argv[7]), hold = atoi(argv[8]), t, c = -1;
 			int delay = argc >= 10 ? atoi(argv[9]) : 1;      // frames of the button alone before the push
+			int want = argc >= 12 ? BJ_CELL(atoi(argv[10]), atoi(argv[11])) : -1;   // ROW COL: this tile, not the first slidable
 			unsigned row, col;
 
 			for (t = 0; t < 2000 && g.state != SH_CL_PLAY; ++t)
@@ -855,7 +918,7 @@ int main(int argc, char **argv)
 				sh_beijing_frame(&g, &in, n + (unsigned) t + 800);
 			for (row = 0; row < BJ_ROWS && c < 0; ++row)
 				for (col = 0; col < BJ_COLS; ++col)
-					if (sh_beijing_slidable(&g, BJ_CELL(row, col)) & (1u << dir)) {
+					if ((want < 0 || want == (int) BJ_CELL(row, col)) && (sh_beijing_slidable(&g, BJ_CELL(row, col)) & (1u << dir))) {
 						c = BJ_CELL(row, col);
 						break;
 					}

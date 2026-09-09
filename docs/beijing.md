@@ -200,7 +200,12 @@ bjs_grid 2 bj` finds 0 of 120 frames differing: the block's marking,
 the five-frame crossings at speed 2 (the cursor at +2.67 px a frame:
 66, 69, 71, 74, 77, 79, 82 ...), the four cells gathered on the way, the
 release, the collision test's empty result and the return at speed 6
-(8 px a frame) to the home cell.
+(8 px a frame) to the home cell. `bizhawk/bj_probe3.lua` pushes the
+tile at row 0 column 9 two cells down into its kind (`shhost bjdeal ...
+find` lists the pushes that end in a match; `... slide 2 1 60 20 0 9`
+replays this one): the chain's marking on the release, the settle, the
+four tiles dying and their removal eleven frames later agree in every
+cell of 120 frames as well.
 
 ## 6. The collision `sub_06049632` -> `sub_06049764`
 
@@ -301,5 +306,5 @@ NBG2; the body recolours it with the status.
 
 ## Open
 
-- A slide that ends in a collision match (the probe's push found no
-  pair): the chain scoring and the settle against the original.
+- The collision scores and the ScoreEffect multipliers against the
+  original's HUD (the probes dump the grid, not the score task).

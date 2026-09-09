@@ -1315,8 +1315,8 @@ static void Slide(sh_classic_t *g)
 		sub = g->bj_sub[p];
 		if (g->bj.speed + sub > 12)
 			g->bj.speed = (uint8_t) (12 - sub);
-		g->bj.off_x += ((sh_bj_dir[d].dx * 16 * (int) g->bj.speed) << 16) / 12;
-		g->bj.off_y += ((sh_bj_dir[d].dy * 20 * (int) g->bj.speed) << 16) / 12;
+		g->bj.off_x += (sh_bj_dir[d].dx * 16 * (int) g->bj.speed * 0x10000) / 12;
+		g->bj.off_y += (sh_bj_dir[d].dy * 20 * (int) g->bj.speed * 0x10000) / 12;
 		g->bj.moved = 1;
 		if (sub == 0) {
 			// the block marked from the picked tile to the first empty
@@ -1394,8 +1394,8 @@ static void Slide(sh_classic_t *g)
 		sub = 12;
 	if (sub - g->bj.speed < 0)
 		g->bj.speed = (uint8_t) sub;
-	g->bj.off_x -= ((sh_bj_dir[d].dx * 16 * (int) g->bj.speed) << 16) / 12;
-	g->bj.off_y -= ((sh_bj_dir[d].dy * 20 * (int) g->bj.speed) << 16) / 12;
+	g->bj.off_x -= (sh_bj_dir[d].dx * 16 * (int) g->bj.speed * 0x10000) / 12;
+	g->bj.off_y -= (sh_bj_dir[d].dy * 20 * (int) g->bj.speed * 0x10000) / 12;
 	g->bj.moved = 1;
 	if (sub == 12) {
 		// aligned: the whole block, its front reservation included, one
