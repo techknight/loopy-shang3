@@ -295,8 +295,10 @@ NBG2; the body recolours it with the status.
   the drawer's order, recomposes the cells whose state, sub-step or
   face changed each frame (one rectangle past four), and draws the
   cell frame in the HUD cells by `bj_border`.
-- The ScoreEffect shows the value and its multipliers (docs/hud_score.md).
-  The Hit mark on a wall is not drawn; its SFX 0x3C sounds.
+- The ScoreEffect shows the value and its multipliers (docs/hud_score.md);
+  the Hit mark on a wall is the scene's HitFx (docs/greatwall.md 5) at
+  the original's point: half a cell past the reservation on the way
+  out, half a cell behind the picked tile on the way home.
 - The Saturn's X / Y / Z shortcuts to the boxes (the pad handler's
   released-button branch) have no Loopy buttons.
 - The stage game only: the free mode's Beijing (`sub_06045742`, the

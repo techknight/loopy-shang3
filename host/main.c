@@ -986,18 +986,23 @@ int main(int argc, char **argv)
 		sh_rng_t r;
 		sh_cursor_in_t in;
 		uint8_t d[2 + 56 * 4];
-		FILE *f = fopen(argv[3], "rb");
+		FILE *f;
 		unsigned k, n;
 
-		if (!f || fread(d, 1, sizeof d, f) != sizeof d) {
-			printf("cannot read %s\n", argv[3]);
-			return 1;
+		if (strcmp(argv[3], "seed") == 0) {
+			sh_rng_seed(&r, 0);              // the port's own boot (SCENE=classic FROM=0)
+		} else {
+			f = fopen(argv[3], "rb");
+			if (!f || fread(d, 1, sizeof d, f) != sizeof d) {
+				printf("cannot read %s\n", argv[3]);
+				return 1;
+			}
+			fclose(f);
+			r.i = (uint16_t) ((d[0] << 8) | d[1]);
+			for (k = 0; k < 56; ++k)
+				r.x[k] = ((uint32_t) d[2 + 4 * k] << 24) | ((uint32_t) d[3 + 4 * k] << 16) |
+				         ((uint32_t) d[4 + 4 * k] << 8) | d[5 + 4 * k];
 		}
-		fclose(f);
-		r.i = (uint16_t) ((d[0] << 8) | d[1]);
-		for (k = 0; k < 56; ++k)
-			r.x[k] = ((uint32_t) d[2 + 4 * k] << 24) | ((uint32_t) d[3 + 4 * k] << 16) |
-			         ((uint32_t) d[4 + 4 * k] << 8) | d[5 + 4 * k];
 		for (k = 1; k < 148; ++k) {
 			fi[k].points = (uint8_t) ((((k - 1) / 4) & 1) ? 3 : 1);
 			fi[k].time = 12;
@@ -1022,9 +1027,11 @@ int main(int argc, char **argv)
 						continue;
 					if (!sh_greatwall_is_free(&g, (unsigned) a) || !sh_greatwall_is_free(&g, (unsigned) b))
 						continue;
-					printf("faces %u %u: cells %d %d (row %d col %d -> click %d,%d; row %d col %d -> click %d,%d)\n",
+					printf("faces %u %u: cells %d %d (row %d col %d -> click %d,%d; row %d col %d -> click %d,%d)%s\n",
 					       i + 1, j + 1, a, b, GW_ROW(a), GW_COL(a), 40 + 8 * GW_COL(a) + 4, 43 + 20 * GW_ROW(a),
-					       GW_ROW(b), GW_COL(b), 40 + 8 * GW_COL(b) + 4, 43 + 20 * GW_ROW(b));
+					       GW_ROW(b), GW_COL(b), 40 + 8 * GW_COL(b) + 4, 43 + 20 * GW_ROW(b),
+					       (GW_ROW(a) > 0 && (g.board.cell[a - GW_STRIDE].face || g.board.cell[a - GW_STRIDE - 1].face || g.board.cell[a - GW_STRIDE + 1].face)) ||
+					       (GW_ROW(b) > 0 && (g.board.cell[b - GW_STRIDE].face || g.board.cell[b - GW_STRIDE - 1].face || g.board.cell[b - GW_STRIDE + 1].face)) ? " (tiles above)" : "");
 				}
 			return 0;
 		}

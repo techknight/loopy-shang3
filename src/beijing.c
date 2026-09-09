@@ -52,6 +52,22 @@ static unsigned Draw(sh_rng_t *rng, unsigned n)
 	return (sh_rng_next(rng) * n) >> 16;
 }
 
+// sub_0603E924(x, y, dir & 1) and SFX 0x3C: the Hit mark where a block
+// meets a wall.
+static void HitMark(sh_classic_t *g, int x, int y, int flag)
+{
+	if (g->nevents < SH_EVENTS_MAX) {
+		sh_event_t *e = &g->events[g->nevents++];
+
+		e->type = SH_EV_HITMARK;
+		e->arg = (uint8_t) flag;
+		e->cell = (int16_t) x;
+		e->a = (uint8_t) y;
+		e->b = 0;
+	}
+	Event(g, SH_EV_SE, 0x3C, -1);
+}
+
 // The record's home cell (+10 / +11 = column, row), the ScoreEffect's
 // multipliers (+13 / +14), kept in the record's spare bytes.
 #define HOME(t) ((t)->unused[0])
@@ -1362,7 +1378,9 @@ static void Slide(sh_classic_t *g)
 				do {
 					w += step;
 					if (IsWall(g, w)) {
-						Event(g, SH_EV_SE, 0x3C, w);
+						// at the reservation's cell, half a cell on
+						HitMark(g, b->origin_x + BJ_COL(q) * 16 + sh_bj_dir[d].dx * 16 / 2,
+						        b->origin_y + BJ_ROW(q) * 20 - 2 + sh_bj_dir[d].dy * 20 / 2, g->bj.dir & 1);
 						break;
 					}
 				} while (b->cell[w].face);
@@ -1431,15 +1449,18 @@ static void Slide(sh_classic_t *g)
 			int q = p, away = 0;
 
 			if (b->cell[p - step].face) {
+				int hx = b->origin_x + g->bj.col * 16 - sh_bj_dir[d].dx * 16 / 2;
+				int hy = b->origin_y + g->bj.row * 20 - 2 - sh_bj_dir[d].dy * 20 / 2;
+
 				if (g->bj.phase == 2) {
-					Event(g, SH_EV_SE, 0x3C, p);
+					HitMark(g, hx, hy, g->bj.dir & 1);
 				} else {
 					int w = p;
 
 					do {
 						w -= step;
 						if (IsWall(g, w)) {
-							Event(g, SH_EV_SE, 0x3C, w);
+							HitMark(g, hx, hy, g->bj.dir & 1);
 							break;
 						}
 					} while (b->cell[w].face);

@@ -79,12 +79,9 @@ below.
      item has no effect (a mono synth).
    - **Great Wall** (2026-09-10, docs/greatwall.md): the wall's bounce
      on a landing shifts the whole display for a frame or two (the
-     original offsets the tiles alone); the landing puff
-     (`sub_0603E924`) is not drawn.
-   - **Beijing** (2026-09-10, docs/beijing.md): the Hit mark on a wall
-     (the same `sub_0603E924`) is not drawn, its SFX sounds; the
-     Saturn's X / Y / Z shortcuts to the hint, undo and reset boxes have
-     no Loopy buttons.
+     original offsets the tiles alone).
+   - **Beijing** (2026-09-10, docs/beijing.md): the Saturn's X / Y / Z
+     shortcuts to the hint, undo and reset boxes have no Loopy buttons.
    - **The select screen** (2026-09-09, docs/select.md): the picture is
      cropped to columns 32..287 (its dragon borders lose 32 px each);
      the password panel (208 px from x 104) is drawn 24 px further left

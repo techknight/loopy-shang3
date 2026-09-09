@@ -47,7 +47,8 @@ enum {
 	SH_EV_GAMEOVER = 11,   // give up / quit: sub_06033148 (BGM 0x17 comes as its own event)
 	SH_EV_STAGE_BGM = 12,  // sub_06033D20(stage): the stage's song again
 	SH_EV_RESTART = 13,    // the board rebuilt from scratch (same or new deal): every tile changed
-	SH_EV_SCOREFX10 = 14   // Beijing's ScoreEffect(player, arg * 10, a, b, cell): the value in tens
+	SH_EV_SCOREFX10 = 14,  // Beijing's ScoreEffect(player, arg * 10, a, b, cell): the value in tens
+	SH_EV_HITMARK = 15     // the Hit mark sub_0603E924(x, y, flag): cell = x, a = y, arg = flag (1: the particles fly sideways)
 };
 
 // A HUD box on screen (the cursor-over tests of docs/hints_undo.md 4 are

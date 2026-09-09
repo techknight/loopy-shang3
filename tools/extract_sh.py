@@ -232,6 +232,18 @@ def main(argv):
         delfx_first.append(first)
         delfx_blobs.append(blob)
         delfx_defs.append(defs)
+    # the Hit mark task (0x0603E9D8, docs/greatwall.md 5): three {id, frames}
+    # sequences over the 32k_256 chain's 8x8 cells 1..22, packed apart
+    hit_seq = []
+    for addr in sh_sprites.HITMARK_SEQ:
+        seq, o = [], addr
+        while True:
+            seq.append((store.prog.u16(o), store.prog.u16(o + 2)))
+            o += 4
+            if seq[-1][1] == 0:
+                break
+        hit_seq.append(seq)
+    hit_blob, hit_defs = pack_sprites(game_sprites[1:23], lut0)
     # the Message task's sprites (docs/hud_boxes.md 1): CG_GAME sprite ids
     # 0x42..0x4A (shuffle done, race, time up, no moves, blank, cleared, dead
     # board, P1 / P2 wins), packed apart
@@ -268,6 +280,7 @@ def main(argv):
     shadow_blob, shadow_defs = pack_sprites([game_sprites[i] for i in shadow_ids], lut0)
     golden['game.shadow'] = sha(shadow_blob)
     golden['game.delfx'] = sha(b''.join(delfx_blobs) + b''.join(struct.pack('>HH', i, f) for sq in delfx_seq for i, f in sq))
+    golden['game.hit'] = sha(hit_blob + b''.join(struct.pack('>HH', i, f) for sq in hit_seq for i, f in sq))
     golden['game.spr'] = sha(spr_blob)
     golden['game.def'] = sha(defs_bytes(spr_defs))
     # tile sheets as the definer trims them (16x20 cells, 4-row bottom edges)
@@ -339,6 +352,7 @@ def main(argv):
         for st, b in enumerate(delfx_blobs):
             gblobs.append((f'sh_blob_delfx{st}', len(b), sh_lz.compress(b), f'delfx{st}.lz'))
         gblobs.append(('sh_blob_shadow', len(shadow_blob), sh_lz.compress(shadow_blob), 'shadow.lz'))
+        gblobs.append(('sh_blob_hit', len(hit_blob), sh_lz.compress(hit_blob), 'hit.lz'))
         for k, b in enumerate(garc_blobs):
             gblobs.append((f'sh_blob_garc{k:02d}', len(b), sh_lz.compress(b), f'garc{k:02d}.lz'))
         for k, b in enumerate(garc_hi_blobs):
@@ -598,6 +612,19 @@ def main(argv):
     for seq in delfx_seq:
         g.append('	{ ' + ', '.join(f'{{ 0x{i:02X}, {f} }}' for i, f in seq) +
                  (', { 0, 0 }' * (max(len(q) for q in delfx_seq) - len(seq))) + ' },')
+    g += ['};', '',
+          '// The Hit mark (task 0x0603E9D8: a landing in Great Wall, a wall hit in',
+          '// Beijing): the 32k_256 chain\'s 8x8 cells 1..22 packed apart',
+          '// (sh_hit_def[id - 1]) and its three {id, frames} sequences, the',
+          '// frames == 0 entry the terminator.',
+          f'#define SH_HIT_RAW {len(hit_blob)}',
+          f'#define SH_HIT_SEQ_MAX {max(len(q) for q in hit_seq)}',
+          f'static const lp_lz_t sh_hit_lz = {lz("sh_blob_hit")};',
+          c_defs('sh_hit_def', hit_defs),
+          'static const uint8_t sh_hit_seq[3][SH_HIT_SEQ_MAX][2] = {']
+    for seq in hit_seq:
+        g.append('	{ ' + ', '.join(f'{{ 0x{i:02X}, {f} }}' for i, f in seq) +
+                 (', { 0, 0 }' * (max(len(q) for q in hit_seq) - len(seq))) + ' },')
     g += ['};', '',
           c_defs('sh_game_def', spr_defs),
           '// The tile sheets as the definers trim them (0x06025AF8: 16x20 cells, 4-row',

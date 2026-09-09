@@ -183,8 +183,15 @@ tile in the middle of a fall (0x28 with a sub-step) is drawn one step
 later, from the cell to its right. Per tile: the face (the back for
 every tile while face down), the selection's gouraud tint as Classic,
 or the sequence's frame; then bevel 0x9A / 0x9B (8x24 at (-12, -16))
-and 0x98 / 0x99 (24x8 at (-12, -16)). A landing spot gets
-`sub_0603E924(x, y + 6, 1)` (a puff; not ported).
+and 0x98 / 0x99 (24x8 at (-12, -16)). A landing spot gets the Hit mark
+`sub_0603E924(x, y + 6, 1)` (task 0x0603E9D8, 0x60 bytes: three
+sequence players over the game sheet's 8x8 cells 1..8, 10..15 and
+17..22 (0x060722BC / E0 / FC, 1-2 frames an entry); each frame t =
+0..14 the three particle pairs sit h - m * (t - 14)^2 / 196 px from
+the point (h = 11, 16, 21; m = 12, 18, 24; never below 0), one each
+side -- left and right with the flag, else above and below -- in
+bucket 5; the task dies after the 15th frame). Ported as the scene's
+HitFx (the event SH_EV_HITMARK carries the point and the flag).
 
 ## 6. The port
 
@@ -195,7 +202,7 @@ and 0x98 / 0x99 (24x8 at (-12, -16)). A landing spot gets
   and recomposes moving tiles every frame.
 - The bounce shifts the whole display (`LP_FbDisplayShift`) rather
   than recomposing the wall: the HUD moves with it for a frame or two
-  (docs/assets.md 1). The landing puff is not drawn.
+  (docs/assets.md 1).
 - The stage game only: the free mode's Great Wall is reached through
   the WinBox menu in the original (not ported).
 - The select screen allows Great Wall; the attract shows it when the

@@ -149,6 +149,7 @@ FREE_TABLE_N = 21
 TINT_TABLE = 0x060671BE           # sub_06033B60's picture tint: 6 x {r, g, b} s16
 GOURAUD_TABLES = 0x060671DC       # ColorGour's five descriptors: 4 vertices x {r, g, b} s16 each
 DELFX_SEQ = [0x06072138, 0x0607215C, 0x06072190]   # PaiDelEffect's {id, frames} sequence per tile style
+HITMARK_SEQ = [0x060722BC, 0x060722E0, 0x060722FC]   # the Hit mark's three {id, frames} sequences (32k_256 chain cells 1..22)
 RANK_DEFAULTS = 0x06072928        # the default ranking tables, 3 modes x 5 x 12 bytes (0x06032816 copies them)
 STAGE_WORDS = 0x060672CC          # StageBoard's glyph table, 5 u16 per stage
 STAGE_SONGS = 0x060671AC          # sub_06033D20's scene -> song table, 17 bytes

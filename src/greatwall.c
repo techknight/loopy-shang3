@@ -242,9 +242,20 @@ static int CollapseCell(sh_classic_t *g, unsigned c, int col, int row)
 			return 1;
 		}
 	}
-	// landed (or resting): a fall that ends counts a landing
-	if ((p->state & 0x38) == GW_ST_FALL)
+	// landed (or resting): a fall that ends counts a landing; the drawer
+	// puts the Hit mark at the tile's draw point 6 px down
+	if ((p->state & 0x38) == GW_ST_FALL) {
 		g->gw_landings++;
+		if (g->nevents < SH_EVENTS_MAX) {
+			sh_event_t *e = &g->events[g->nevents++];
+
+			e->type = SH_EV_HITMARK;
+			e->arg = 1;
+			e->cell = (int16_t) (g->board.origin_x + col * 8);
+			e->a = (uint8_t) (g->board.origin_y + row * 20 + 6);
+			e->b = 0;
+		}
+	}
 	if (((row ^ col) & 1) == 0) {
 		p->state = 0;                // on the brick pattern
 		return 0;

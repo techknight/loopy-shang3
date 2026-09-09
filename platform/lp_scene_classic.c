@@ -61,6 +61,7 @@ static uint8_t tiles[65536];                       // the tile style's sheet
 static uint8_t cursor_cells[58752];                // the cursor frames
 static uint8_t frame_cells[25984];                 // the NBG2 8x8 cells
 static uint8_t delfx_pix[SH_DELFX_RAW_MAX];        // the style's removal-burst frames
+static uint8_t hit_pix[SH_HIT_RAW];                // the Hit mark's particles
 static uint8_t shadow_pix[SH_SHADOW_RAW];          // the shadow pieces
 static uint8_t msg_pix[SH_MSG_RAW];                // the Message task's sprites
 static uint8_t mask_colour;    // the entry nearest CRAM 0x21F: the track, the boards' backdrop
@@ -1031,6 +1032,97 @@ static void DelFxFrame(void)
 		}
 		LP_FbTouch(sx, sy, d->w, d->h);
 		if (e->counter < 0)
+			e->active = 0;
+	}
+}
+
+// --- the Hit mark (task 0x0603E9D8, docs/greatwall.md 5) ---------------------------
+//
+// Three particle pairs from the hit point: pair k rises along a parabola
+// to 11 / 16 / 21 px over 15 frames (h - m * (t - 14)^2 / 196, never
+// below 0, m = 12 / 18 / 24), one each side of the point -- sideways
+// with the flag, else up and down -- each showing its sequence's cell
+// (8x8 cells 1..8, 10..15, 17..22 of the game sheet, 1-2 frames an
+// entry); killed after the 15th frame (bucket 5).
+typedef struct {
+	uint8_t active;
+	uint8_t flag;
+	int16_t t;
+	int16_t x, y;
+	int16_t counter[3], index[3];
+} lp_hitfx_t;
+#define HITFX_MAX 8
+static lp_hitfx_t hitfx[HITFX_MAX];
+
+static void HitFxStart(int x, int y, int flag)
+{
+	int i, k;
+
+	for (i = 0; i < HITFX_MAX; ++i)
+		if (!hitfx[i].active) {
+			hitfx[i].active = 1;
+			hitfx[i].flag = (uint8_t) flag;
+			hitfx[i].t = 0;
+			hitfx[i].x = (int16_t) x;
+			hitfx[i].y = (int16_t) y;
+			for (k = 0; k < 3; ++k) {
+				hitfx[i].counter[k] = 0x7FFF;
+				hitfx[i].index[k] = 0;
+			}
+			return;
+		}
+}
+
+static void HitFxBlit(const sh_def_t *d, int sx, int sy)
+{
+	int x0 = sx < 0 ? -sx : 0, y0 = sy < 0 ? -sy : 0;
+	int x1 = sx + d->w > LP_FB_W ? LP_FB_W - sx : d->w;
+	int y1 = sy + d->h > LP_FB_H ? LP_FB_H - sy : d->h;
+	int r, c;
+	uint8_t *fb = LP_Fb();
+
+	for (r = y0; r < y1; ++r) {
+		const uint8_t *src = hit_pix + d->off + r * d->w + x0;
+		uint8_t *dst = fb + (sy + r) * LP_FB_W + sx + x0;
+
+		for (c = x0; c < x1; ++c, ++src, ++dst)
+			if (*src)
+				*dst = *src;
+	}
+	LP_FbTouch(sx, sy, d->w, d->h);
+}
+
+static void HitFxFrame(void)
+{
+	static const int height[3] = { 11, 16, 21 }, slope[3] = { 12, 18, 24 };
+	int i, k;
+
+	for (i = 0; i < HITFX_MAX; ++i) {
+		lp_hitfx_t *e = &hitfx[i];
+		int dt = e->t - 14, sq = dt * dt;
+
+		if (!e->active)
+			continue;
+		for (k = 0; k < 3; ++k) {
+			int off = height[k] - slope[k] * sq / 196, entry, id;
+			const sh_def_t *d;
+
+			if (off < 0)
+				off = 0;
+			if (e->counter[k] < 0)
+				continue;
+			entry = SeqStep(&e->counter[k], &e->index[k], sh_hit_seq[k]);
+			id = sh_hit_seq[k][entry][0];
+			d = &sh_hit_def[id - 1];
+			if (e->flag) {
+				HitFxBlit(d, e->x + off - CROP_X + d->hx, e->y + d->hy);
+				HitFxBlit(d, e->x - off - CROP_X + d->hx, e->y + d->hy);
+			} else {
+				HitFxBlit(d, e->x - CROP_X + d->hx, e->y + off + d->hy);
+				HitFxBlit(d, e->x - CROP_X + d->hx, e->y - off + d->hy);
+			}
+		}
+		if (++e->t > 14)
 			e->active = 0;
 	}
 }
@@ -2861,6 +2953,8 @@ int LP_SceneClassic(void)
 	LP_LzUnpack(cursor_cells, &sh_game_bg_lz);
 	LP_LzUnpack(frame_cells, &sh_game_cells_lz);
 	LP_LzUnpack(delfx_pix, &sh_delfx_lz[style]);
+	LP_LzUnpack(hit_pix, &sh_hit_lz);
+	memset(hitfx, 0, sizeof hitfx);
 	LP_LzUnpack(shadow_pix, &sh_shadow_lz);
 	LP_LzUnpack(msg_pix, &sh_msg_lz);
 	memset(delfx, 0, sizeof delfx);
@@ -3155,6 +3249,8 @@ int LP_SceneClassic(void)
 
 				CellPos((unsigned) game.events[i].cell, &x, &y);
 				DelFxStart(x + CROP_X, y);
+			} else if (game.events[i].type == SH_EV_HITMARK) {
+				HitFxStart(game.events[i].cell, game.events[i].a, game.events[i].arg);
 			}
 		for (i = 0; i < game.nevents; ++i)
 			if (game.events[i].type == SH_EV_REVEAL) {
@@ -3294,6 +3390,7 @@ int LP_SceneClassic(void)
 #endif
 		// The burst (bucket 2) lies under the cursor (NBG0 above the sprites).
 		DelFxFrame();
+		HitFxFrame();
 		if (STAGE_MODE) {
 		HudBar();
 		ScoreFxFrame();
