@@ -22,6 +22,10 @@ import sys
 def main(argv):
     sim_path, dump_dir, prefix = argv[1], argv[2], argv[3]
     offset = int(argv[4]) if len(argv) > 4 else 0
+    # Beijing's dumps (bj_probe.lua): 170 cells of 5 bytes, the state at +0
+    # and the face at +2; the simulation's cell i is the dump's cell i
+    beijing = len(argv) > 5 and argv[5] == 'bj'
+    cells, size, face_at, pad = (170, 5, 2, 0) if beijing else (9 * 35, 4, 1, 3)
     sim = {}
     for line in open(sim_path, encoding='utf-8'):
         parts = line.split()
@@ -39,8 +43,8 @@ def main(argv):
         d = open(path, 'rb').read()
         # the dump starts at cell (0, 0) (+0x67); the simulation prints
         # from the three padding cells before it
-        orig = [(d[4 * i], d[4 * i + 1]) for i in range(9 * 35)]
-        diffs = [(i + 3, sim[n][i + 3], orig[i]) for i in range(9 * 35 - 3) if sim[n][i + 3] != orig[i]]
+        orig = [(d[size * i], d[size * i + face_at]) for i in range(cells)]
+        diffs = [(i + pad, sim[n][i + pad], orig[i]) for i in range(cells - pad) if sim[n][i + pad] != orig[i]]
         frames += 1
         if diffs:
             bad_frames += 1
@@ -49,7 +53,7 @@ def main(argv):
             if bad_frames <= 6:
                 print(f'F{n}: {len(diffs)} cells differ; first few:')
                 for i, p, o in diffs[:8]:
-                    row, col = (i - 3) // 35, (i - 3) % 35
+                    row, col = ((i // 17) - 1, (i % 17) - 1) if beijing else ((i - 3) // 35, (i - 3) % 35)
                     print(f'  cell {i} (row {row} col {col}): port state {p[0]:02X} face {p[1]:02X}, original state {o[0]:02X} face {o[1]:02X}')
     print(f'{frames} frames compared, {bad_frames} differ' + (f', the first at F{first_bad}' if first_bad is not None else ''))
     return 1 if bad_frames else 0

@@ -13,6 +13,7 @@
 #include "rng.h"
 #include "save.h"
 #include "greatwall.h"
+#include "beijing.h"
 #include "board.h"
 #include "classic.h"
 
@@ -758,6 +759,66 @@ int main(int argc, char **argv)
 				++bad;
 			}
 		printf("gwdeal: %u of %u cells differ (advance %u, rng index now %u)\n", bad, (unsigned) sizeof want, adv, r.i);
+		return bad != 0;
+	}
+	// bjdeal STAGE RNGDUMP GRIDDUMP: Beijing's deal from the RNG dumped
+	// before it (bizhawk/bj_probe.lua), built up, against the probe's
+	// grid dump (10 x 17 cells of 5 bytes; the face at +2) once the spiral
+	// is done: the tiles' faces cell by cell.
+	if (argc >= 5 && strcmp(argv[1], "bjdeal") == 0) {
+		static sh_classic_t g;
+		sh_rng_t r;
+		sh_cursor_in_t in;
+		uint8_t d[2 + 56 * 4], grid[10 * 17 * 5];
+		FILE *f = fopen(argv[3], "rb");
+		unsigned k, n, bad = 0, tiles = 0;
+
+		if (!f || fread(d, 1, sizeof d, f) != sizeof d) {
+			printf("cannot read %s\n", argv[3]);
+			return 1;
+		}
+		fclose(f);
+		f = fopen(argv[4], "rb");
+		if (!f || fread(grid, 1, sizeof grid, f) != sizeof grid) {
+			printf("cannot read %s\n", argv[4]);
+			return 1;
+		}
+		fclose(f);
+		r.i = (uint16_t) ((d[0] << 8) | d[1]);
+		for (k = 0; k < 56; ++k)
+			r.x[k] = ((uint32_t) d[2 + 4 * k] << 24) | ((uint32_t) d[3 + 4 * k] << 16) |
+			         ((uint32_t) d[4 + 4 * k] << 8) | d[5 + 4 * k];
+		sh_beijing_start(&g, sh_layout_beijing[atoi(argv[2])], &r, 2, 0);
+		sh_beijing_register(&g);
+		memset(&in, 0x80, sizeof in);
+		in.mouse_dx = in.mouse_dy = 0;
+		for (n = 0; n < 400 && g.state == SH_CL_BUILDUP && !g.bj.removing; ++n)
+			sh_beijing_frame(&g, &in, n);
+		for (k = 0; k < 10 * 17; ++k) {
+			uint8_t want = grid[k * 5 + 2], have = g.board.cell[k].face;
+
+			if (want && want != BJ_WALL)
+				++tiles;
+			if (want != have) {
+				if (bad < 10)
+					printf("cell %u (row %d col %d): port face %u, original %u\n", k, BJ_ROW(k), BJ_COL(k), have, want);
+				++bad;
+			}
+		}
+		printf("bjdeal: built in %u frames, %u tiles left, %u of %u cells differ (%u tiles)\n", n, g.board.left, bad, 10 * 17, tiles);
+		// bjdeal ... FRAMES: then the pre-adjacent removals, the grid (state,
+		// face per cell) printed every frame from the build-up's end
+		if (argc >= 6) {
+			int frames = atoi(argv[5]), t;
+
+			for (t = 0; t < frames; ++t) {
+				sh_beijing_frame(&g, &in, n + (unsigned) t);
+				printf("F%d", t + 1);
+				for (k = 0; k < 10 * 17; ++k)
+					printf(" %02X%02X", g.board.cell[k].state, g.board.cell[k].face);
+				printf("\n");
+			}
+		}
 		return bad != 0;
 	}
 	// gwpairs STAGE RNGDUMP: the dealt wall built up, then its free pairs

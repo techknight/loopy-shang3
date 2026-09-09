@@ -126,9 +126,8 @@ picture's colours halved under them), unlike the boards' blank cell
 ## 5. The port
 
 - One controller port: 2 PLAYERS is greyed and denied, Golden Tile
-  greyed and denied (docs/assets.md 2). Classic and Great Wall are
-  ported (docs/greatwall.md); Beijing is denied at the first pick (SFX 0x2E) -- the debt
-  register.
+  greyed and denied (docs/assets.md 2). Classic, Great Wall and Beijing
+  are ported (docs/greatwall.md, docs/beijing.md).
 - The static parts (plates, panels, texts, the lit picture once
   confirmed) are composed into a layer the framebuffer restores from;
   the blinking parts draw each frame. The four rules texts are separate

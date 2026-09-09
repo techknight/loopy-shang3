@@ -51,6 +51,7 @@ int LP_SoundUp(void);
 #include "bonus.h"
 #include "sh_bonus.h"
 #include "greatwall.h"
+#include "beijing.h"
 
 static sh_classic_t game;
 
@@ -297,7 +298,12 @@ static void LayerPalette(void)
 // HFIT=crop (docs/assets.md 1): the 320-wide screen shown from x = 34.
 // The board's faces span 264 px on 32-column layouts (cells at
 // originX + col*8, faces 8 left of that), so those lose 4 px a side.
-#define CROP_X 34
+// The original's 320 columns shown from crop_x: 34 for Classic and Great
+// Wall; Beijing's board runs 27..283 (its faces) and 291 (its bevels),
+// so its scene shows from 27 to keep every face whole and loses the
+// last column's bevels and the cell frame's right edge (docs/assets.md 1).
+static int crop_x = 34;
+#define CROP_X crop_x
 
 // The clip rectangle every board-image draw honours: the whole screen for
 // a full composition, the changed rectangle for an update.
@@ -532,6 +538,19 @@ static void GwCellPos(unsigned c, int *x, int *y)
 		*x += (s & 3) * 2;
 }
 
+// Beijing (docs/beijing.md): a tile at (row, col) draws at (originX +
+// col * 16, originY + row * 20), a sliding one 16/12 or 20/12 px a
+// sub-step along its way.
+static void BjCellPos(unsigned c, int *x, int *y)
+{
+	const sh_board_t *b = &game.board;
+	int dx, dy;
+
+	sh_beijing_offset(b->cell[c].state, game.bj_sub[c], &dx, &dy);
+	*x = b->origin_x + BJ_COL(c) * 16 + dx - CROP_X;
+	*y = b->origin_y + BJ_ROW(c) * 20 + dy;
+}
+
 static void CellPos(unsigned c, int *x, int *y)
 {
 	const sh_board_t *b = &game.board;
@@ -539,6 +558,10 @@ static void CellPos(unsigned c, int *x, int *y)
 
 	if (game.mode == 1) {
 		GwCellPos(c, x, y);
+		return;
+	}
+	if (game.mode == 2) {
+		BjCellPos(c, x, y);
 		return;
 	}
 	layer = (int) ((c - SH_GRID_ORIGIN) / SH_GRID_LAYER);
@@ -646,6 +669,159 @@ static void GwTile(unsigned c)
 	BlitDef(tiles, &sh_tile_def_b[edge_b], x, y);
 }
 
+// Beijing's slot marker (sub_06045EDC's last sprite, sheet A's 24x24
+// piece 182 under the player's gouraud): at an empty cell a slide
+// reserved, and at a sliding tile's own cell when the cell behind it
+// is not sliding the same way.
+static void BjSlot(unsigned c, unsigned bits)
+{
+	const sh_board_t *b = &game.board;
+	int x = b->origin_x + BJ_COL(c) * 16 - CROP_X, y = b->origin_y + BJ_ROW(c) * 20;
+
+	BlitDefTinted(tiles, &sh_tile_def_a[182], x, y, bits == 0xC0 ? 1 : 0);
+}
+
+// Beijing's cell (sub_06045EDC): the face at its slide offset (the back
+// for a wall or face down; the selection's or hint's tint; a removal
+// sequence's frame), then -- unless the cells to its right, below and
+// below-right all hold resting tiles -- the right and bottom edge pieces
+// (175 / 166, the walls' and face-down 178 / 169) and the shadow pieces
+// 0x85 / 0x82; the slot marker last.
+static void BjTile(unsigned c)
+{
+	const sh_board_t *b = &game.board;
+	const sh_cell_t *k = &b->cell[c];
+	int x, y, marker = 0;
+
+	if (k->face == 0) {
+		// an empty cell reserved by a slide, unless a neighbour slides into it
+		if (k->state == 0)
+			return;
+		if (!(b->cell[c + BJ_STRIDE].face && (b->cell[c + BJ_STRIDE].state & 0x38) == BJ_ST_UP) &&
+		    !(b->cell[c - BJ_STRIDE].face && (b->cell[c - BJ_STRIDE].state & 0x38) == BJ_ST_DOWN) &&
+		    !(b->cell[c + 1].face && (b->cell[c + 1].state & 0x38) == BJ_ST_LEFT) &&
+		    !(b->cell[c - 1].face && (b->cell[c - 1].state & 0x38) == BJ_ST_RIGHT))
+			BjSlot(c, k->state & 0xC0);
+		return;
+	}
+	{
+		int wall = k->face == BJ_WALL;
+		const sh_tile_t *t = wall ? 0 : &b->tile[k->face - 1];
+		int cell = (game.face_down || wall) ? sh_tile_face[style][147].cell : sh_tile_face[style][k->face].cell;
+		unsigned edge_r = (wall || game.face_down) ? 178 : 175;
+		unsigned edge_b = (wall || game.face_down) ? 169 : 166;
+		unsigned around = 0;
+		int drawn = 0;
+
+		BjCellPos(c, &x, &y);
+		if (x + 20 <= clip_x0 || x - 8 >= clip_x1 || y + 16 <= clip_y0 || y - 12 >= clip_y1)
+			return;
+		if (t && t->playing && !game.face_down) {
+			int si = sh_tile_face[style][k->face].seq;
+
+			BlitDef(tiles, &sh_tile_def_a[sh_tile_seq[style][si][t->seq_index][0]], x, y);
+			drawn = 1;
+		}
+		if (!drawn) {
+			int table = -1;
+
+			if ((k->state & 0xC0) == SH_ST_SEL_P1)
+				table = 0;
+			else if ((k->state & 0xC0) == SH_ST_SEL_P2)
+				table = 1;
+			else if ((k->state & 0xC0) == SH_ST_HINT)
+				table = k->state == SH_ST_HINT ? 2 : 3;
+			if (table >= 0 && !game.face_down)
+				BlitDefTinted(tiles, &sh_tile_def_a[cell], x, y, table);
+			else
+				BlitDef(tiles, &sh_tile_def_a[cell], x, y);
+		}
+		switch (k->state & 0x38) {
+		case BJ_ST_UP:
+			marker = b->cell[c + BJ_STRIDE].face == 0 || (b->cell[c + BJ_STRIDE].state & 0x38) != BJ_ST_UP;
+			break;
+		case BJ_ST_DOWN:
+			marker = b->cell[c - BJ_STRIDE].face == 0 || (b->cell[c - BJ_STRIDE].state & 0x38) != BJ_ST_DOWN;
+			break;
+		case BJ_ST_LEFT:
+			marker = b->cell[c + 1].face == 0 || (b->cell[c + 1].state & 0x38) != BJ_ST_LEFT;
+			break;
+		case BJ_ST_RIGHT:
+			marker = b->cell[c - 1].face == 0 || (b->cell[c - 1].state & 0x38) != BJ_ST_RIGHT;
+			break;
+		default:
+			break;
+		}
+		if (!(k->state & 0x20)) {
+			if (b->cell[c + 1].face && !(b->cell[c + 1].state & 0x20))
+				around |= 1;
+			if (b->cell[c + BJ_STRIDE].face && !(b->cell[c + BJ_STRIDE].state & 0x20))
+				around |= 2;
+			if (b->cell[c + BJ_STRIDE + 1].face && !(b->cell[c + BJ_STRIDE + 1].state & 0x20))
+				around |= 4;
+		}
+		if (around != 7) {
+			BlitDef(tiles, &sh_tile_def_a[edge_r], x, y);
+			BlitDef(tiles, &sh_tile_def_a[edge_b], x, y);
+			BlitShadow(ShadowDef(0x85), x, y);
+			BlitShadow(ShadowDef(0x82), x, y);
+		}
+	}
+	if (marker)
+		BjSlot(c, k->state & 0xC0);
+}
+
+// sub_06045D4A's order: the anti-diagonals row + col from 22 down to 0,
+// rows downward within one; a tile sliding right is drawn from the
+// cell above-right of it (before that cell's own), one sliding left
+// from the cell below-left (after it).
+static void BjBoard(void)
+{
+	const sh_board_t *b = &game.board;
+	int d, row;
+
+	for (d = 22; d >= 0; --d)
+		for (row = 0; row < BJ_ROWS && d - row >= 0; ++row) {
+			int col = d - row;
+			unsigned c, a;
+
+			if (col >= BJ_COLS)
+				continue;
+			c = (unsigned) BJ_CELL(row, col);
+			a = c + BJ_STRIDE - 1;                              // below-left
+			if (b->cell[a].face && (b->cell[a].state & 0x38) == BJ_ST_RIGHT)
+				BjTile(a);
+			if ((b->cell[c].face || b->cell[c].state) &&
+			    (row == 0 || (b->cell[c].state & 0x38) != BJ_ST_RIGHT) &&
+			    (row == 7 || (b->cell[c].state & 0x38) != BJ_ST_LEFT))
+				BjTile(c);
+			a = c - BJ_STRIDE + 1;                              // above-right
+			if (b->cell[a].face && (b->cell[a].state & 0x38) == BJ_ST_LEFT)
+				BjTile(a);
+		}
+}
+
+// BeijingFrame's cell frame (sub_0603948A): definitions 2..9 (10..17
+// lit) as the corners and edges of a 33 x 21 cell rectangle from cell
+// (3, 4).
+static void BjFrame(void)
+{
+	int base = game.bj_border ? 10 : 2, i;
+
+	CellRect(base, 3, 4);
+	for (i = 1; i < 32; ++i)
+		CellRect(base + 1, 3 + i, 4);
+	CellRect(base + 2, 35, 4);
+	for (i = 1; i < 20; ++i) {
+		CellRect(base + 3, 3, 4 + i);
+		CellRect(base + 4, 35, 4 + i);
+	}
+	CellRect(base + 5, 3, 24);
+	for (i = 1; i < 32; ++i)
+		CellRect(base + 6, 3 + i, 24);
+	CellRect(base + 7, 35, 24);
+}
+
 // sub_0604288C's order: along the anti-diagonals col + 2 * row, so a
 // lower row's bevels cover the row above and a right neighbour's the
 // tile to its left; a tile in the middle of a fall is drawn one step
@@ -685,6 +861,10 @@ static void Board(void)
 
 	if (game.mode == 1) {
 		GwBoard();
+		return;
+	}
+	if (game.mode == 2) {
+		BjBoard();
 		return;
 	}
 	for (layer = 0; layer < SH_LAYERS; ++layer) {
@@ -756,6 +936,12 @@ static void ComposeTile(unsigned c)
 		// the face and bevels (-12..+12, -16..+8) plus a fall's 15 px or a
 		// slide's 6 px since the last frame, 8 px of margin
 		ComposeRect(px - 12 - 6 - 8, py - 16 - 8, 24 + 12 + 16, 24 + 15 + 16);
+		return;
+	}
+	if (game.mode == 2) {
+		// the face, edges and slot (-8..+16, -12..+16) plus a slide's 10 px
+		// since the last frame either way, 8 px of margin
+		ComposeRect(px - 8 - 10 - 8, py - 12 - 10 - 8, 24 + 20 + 16, 28 + 20 + 16);
 		return;
 	}
 	ComposeRect(px - 8 - 8, py - 12 - 8, 16 + 4 + 16, 20 + 4 + 16);
@@ -929,6 +1115,8 @@ static void HudCells(void)
 	// The bonus game shows the score row and the timer's cells without
 	// the boxes; the totals bring the boxes back (BonusEnd_reg's NBG2
 	// ramp; docs/bonus.md, seen in bizhawk/bonus_probe3.lua's shots).
+	if (game.mode == 2)
+		BjFrame();
 	CellRect(0x1E, 8, 25);                  // the TIME panel (Timer_reg)
 	CellRect(0x1F, 11, 27);                 // the idle lamp (TimerLamp entry 0x1F)
 	if (!bonus_pal_on || bonus_totals_on)
@@ -1580,14 +1768,12 @@ static void HudBar(void)
 
 // ScoreEffect (task 0x06038200): the value sprite rising a quarter pixel
 // a frame for 60 frames from the tile's draw point.
-static void ScoreFxStart(int points, int x, int y)
+static void ScoreFxStartValue(int v, int x, int y)
 {
 	int i;
 
 	for (i = 0; i < SCOREFX_MAX; ++i)
 		if (!scorefx[i].active) {
-			int v = points * 100;
-
 			scorefx[i].active = 1;
 			// definition points/10 + 0x2E (10..90) or points/100 + 0x37
 			// (100..900), less 0x2E for this table
@@ -1597,6 +1783,11 @@ static void ScoreFxStart(int points, int x, int y)
 			scorefx[i].y = y << 16;
 			return;
 		}
+}
+
+static void ScoreFxStart(int points, int x, int y)
+{
+	ScoreFxStartValue(points * 100, x, y);
 }
 
 static void ScoreFxFrame(void)
@@ -2574,10 +2765,13 @@ int LP_SceneClassic(void)
 	unsigned i;
 	uint8_t prev_left, prev_sel, prev_hint = 0, prev_help = 0, prev_back = 0, hint_served = 0, restarted = 0;
 	int16_t prev_cell[SH_TILES];
+	static uint16_t prev_bj[BJ_GRID];       // Beijing: each cell's state, sub-step and face last frame
+	uint8_t prev_border = 0;
 
 	// 0x0609E5A0 = option 0x060A0D9E; the demo cycles the sets with its
 	// count (sub_06032494: (count / 4) % 3)
 	style = lp_game.demo ? (lp_game.demo_count / 4) % 3 : lp_game.option[LP_OPT_TILESET];
+	crop_x = lp_game.mode == 2 ? 27 : 34;
 	memset(&demo, 0, sizeof demo);
 	if (lp_game.demo)
 		LP_LzUnpack(demo_msg, &sh_garc_lz[0x21]);
@@ -2667,6 +2861,9 @@ int LP_SceneClassic(void)
 	if (lp_game.mode == 1)
 		sh_greatwall_start(&game, sh_layout_greatwall[stage], &lp_game.rng,
 		                   lp_game.option[LP_OPT_SHUFFLE], !STAGE_MODE);
+	else if (lp_game.mode == 2)
+		sh_beijing_start(&game, sh_layout_beijing[stage], &lp_game.rng,
+		                 lp_game.option[LP_OPT_SHUFFLE], !STAGE_MODE);
 	else
 		sh_classic_start(&game, sh_layout_classic[stage], &lp_game.rng,
 		                 lp_game.option[LP_OPT_SHUFFLE], !STAGE_MODE);
@@ -2765,6 +2962,8 @@ int LP_SceneClassic(void)
 				stage_board_on = 0;              // GameMain +0x64: the board kills itself
 				if (game.mode == 1)
 					sh_greatwall_register(&game);
+				else if (game.mode == 2)
+					sh_beijing_register(&game);
 				else
 					sh_classic_register(&game);
 				demo.msg_on = 1;                 // GameMain +0x6C (sub_06032A40)
@@ -2772,6 +2971,8 @@ int LP_SceneClassic(void)
 			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64) + 0x32) {
 				if (game.mode == 1)
 					sh_greatwall_go(&game);
+				else if (game.mode == 2)
+					sh_beijing_go(&game);
 				else
 					sh_classic_go(&game);
 			}
@@ -2811,12 +3012,16 @@ int LP_SceneClassic(void)
 		if (in.l == 0 && game.state == SH_CL_PLAY) {
 			if (game.mode == 1)
 				sh_greatwall_debug_clear(&game);
+			else if (game.mode == 2)
+				sh_beijing_debug_clear(&game);
 			else
 				sh_classic_debug_clear(&game);
 		}
 		if (in.r == 60 && game.state == SH_CL_PLAY) {
 			if (game.mode == 1)
 				sh_greatwall_debug_stuck(&game);
+			else if (game.mode == 2)
+				sh_beijing_debug_stuck(&game);
 			else
 				sh_classic_debug_stuck(&game);
 		}
@@ -2827,6 +3032,8 @@ int LP_SceneClassic(void)
 #endif
 		if (game.mode == 1)
 			sh_greatwall_frame(&game, &in, frame++);
+		else if (game.mode == 2)
+			sh_beijing_frame(&game, &in, frame++);
 		else
 			sh_classic_frame(&game, &in, frame++);
 		if (lp_game.demo)
@@ -2858,6 +3065,13 @@ int LP_SceneClassic(void)
 
 				CellPos((unsigned) game.events[i].cell, &x, &y);
 				ScoreFxStart(game.events[i].arg, x + CROP_X, y);
+			} else if (game.events[i].type == SH_EV_SCOREFX10) {
+				// Beijing's ScoreEffect(player, tens * 10, a, b): the value
+				// (the multipliers a, b are not shown: docs/assets.md 1)
+				int x, y;
+
+				CellPos((unsigned) game.events[i].cell, &x, &y);
+				ScoreFxStartValue(game.events[i].arg * 10, x + CROP_X, y);
 			}
 		}
 		// The boards' tasks (Eve pool order: after the mode, which polls
@@ -2871,6 +3085,8 @@ int LP_SceneClassic(void)
 			if (result) {
 				if (game.mode == 1)
 					sh_greatwall_board_result(&game, result);
+				else if (game.mode == 2)
+					sh_beijing_board_result(&game, result);
 				else
 					sh_classic_board_result(&game, result);
 			}
@@ -2979,6 +3195,44 @@ int LP_SceneClassic(void)
 			// cheaper as one pass
 			if (playing > 4)
 				ComposeAll();
+		}
+		if (game.mode == 2) {
+			// the slides: every cell whose state, sub-step or face changed
+			// (a block of tiles and the slots at its ends), as one
+			// rectangle past a few
+			int n = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+
+			for (i = 0; i < BJ_GRID; ++i) {
+				uint16_t now = (uint16_t) ((game.board.cell[i].state << 8) | game.bj_sub[i]) ^ (uint16_t) (game.board.cell[i].face << 4);
+				int px, py;
+
+				if (now == prev_bj[i])
+					continue;
+				prev_bj[i] = now;
+				if (BJ_ROW(i) < 0 || BJ_ROW(i) >= BJ_ROWS || BJ_COL(i) < 0 || BJ_COL(i) >= BJ_COLS)
+					continue;
+				BjCellPos(i, &px, &py);
+				if (n == 0) {
+					x0 = px;
+					y0 = py;
+					x1 = px;
+					y1 = py;
+				} else {
+					if (px < x0) x0 = px;
+					if (py < y0) y0 = py;
+					if (px > x1) x1 = px;
+					if (py > y1) y1 = py;
+				}
+				++n;
+				if (n <= 4)
+					ComposeTile(i);
+			}
+			if (n > 4)
+				ComposeRect(x0 - 8 - 10 - 8, y0 - 12 - 10 - 8, x1 - x0 + 24 + 20 + 16, y1 - y0 + 28 + 20 + 16);
+			if (game.bj_border != prev_border) {
+				prev_border = game.bj_border;
+				ComposeAll();
+			}
 		}
 		// Hints lit or cleared, or the boxes' counts changed: the whole
 		// board (many tiles change tint) or the box rows.

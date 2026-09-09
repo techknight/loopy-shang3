@@ -46,7 +46,8 @@ enum {
 	SH_EV_TRYAGAIN = 10,   // Continue after a no-moves stop: open TryAgainBoard (state 6)
 	SH_EV_GAMEOVER = 11,   // give up / quit: sub_06033148 (BGM 0x17 comes as its own event)
 	SH_EV_STAGE_BGM = 12,  // sub_06033D20(stage): the stage's song again
-	SH_EV_RESTART = 13     // the board rebuilt from scratch (same or new deal): every tile changed
+	SH_EV_RESTART = 13,    // the board rebuilt from scratch (same or new deal): every tile changed
+	SH_EV_SCOREFX10 = 14   // Beijing's ScoreEffect(player, arg * 10, a, b, cell): the value in tens
 };
 
 // A HUD box on screen (the cursor-over tests of docs/hints_undo.md 4 are
@@ -58,6 +59,7 @@ typedef struct {
 	uint8_t type;
 	uint8_t arg;
 	int16_t cell;
+	uint8_t a, b;     // SH_EV_SCOREFX10: the ScoreEffect's two multiplier digits
 } sh_event_t;
 
 typedef struct {
@@ -102,7 +104,7 @@ typedef struct {
 	sh_rng_t *rng;
 	uint8_t shuffle_option;
 	uint8_t anim_on;       // 0x0609E59F: the special tiles' removal sequences and sounds
-	uint8_t mode;          // 0x0609E5A8: 0 Classic, 1 Great Wall (src/greatwall.c over this record)
+	uint8_t mode;          // 0x0609E5A8: 0 Classic, 1 Great Wall (src/greatwall.c), 2 Beijing (src/beijing.c) over this record
 	// Great Wall (docs/greatwall.md): +0x63A3 a removal in progress,
 	// +0x63A5 something moved in the last collapse pass, +0x63A6 the pass's
 	// result, +0x63B0 landings this frame, +0x63A8 / +0x63AC the board's
@@ -110,6 +112,26 @@ typedef struct {
 	uint8_t gw_pending, gw_falling, gw_moving, gw_landings;
 	int32_t gw_bounce_v, gw_bounce;
 	uint16_t gw_build_count;
+	// Beijing (docs/beijing.md): the cells' sub-steps (+1 of the 5-byte
+	// cell), the hint table +0x63A4 (per tile, its kind's four tiles: 0x10
+	// a direct pair, bits 0..3 the other tile slides that way to meet it),
+	// the player block +0x65E4, the frame's colour (sub_0603948A: 0 plain,
+	// 1 lit = only direct pairs remain)
+	uint8_t bj_sub[170];
+	uint8_t bj_hint[SH_TILES][4];
+	struct {
+		int16_t picked;    // +0x18: the cell picked, -1 none
+		uint8_t dir;       // +0x1A: the slide in progress, 1 up 2 right 3 down 4 left, 0 none
+		uint8_t req;       // +0x1D: the direction asked this frame
+		uint8_t phase;     // +0x1E: 1 released mid-slide, 2 returning, 3 matched
+		uint8_t speed;     // +0x1F: sub-steps a frame, 1..6
+		uint8_t col, row;  // +0x1B/+0x1C: the picked tile's cell
+		uint8_t sel;       // +0x21: the selected face, 0 none
+		uint8_t moved;     // +0x22
+		uint8_t removing;  // the port: the build-up's second state (the pre-adjacent removals)
+		int32_t drag_x, drag_y;   // +0x08/+0x0C: the cursor's travel while held, 16.16
+	} bj;
+	uint8_t bj_border;
 	uint8_t registered;    // the Classic task exists (sub_0603EBC4 ran: dealt, building)
 	uint8_t go;            // GameMain +0x6F: 1 set by sub_06032D34, 2 once the mode saw it
 	int status;            // the last sub_06040786 result

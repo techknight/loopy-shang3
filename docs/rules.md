@@ -204,11 +204,12 @@ never match; a hidden floor row 8 of walls supports the bottom row.
 
 ## Beijing (mode 2)
 
-Single layer, 8 x 16 whole-tile cells (16 x 20 px), no stagger; walls
-(face 0xFF in the layout, 0x93 in play) are immovable. BeijingFrame
-(0x0603947A) only counts frames; `sub_0603948A(-1/0/1)` recolours the
-VDP2 border around the board (tile 2 normal, 10 lit = "a sliding match
-exists").
+The full reading, verified and ported, is docs/beijing.md; this is the
+first pass. Single layer, 8 x 16 whole-tile cells (16 x 20 px), no
+stagger; walls (face 0xFF in the layout, 0x93 in play) are immovable.
+BeijingFrame (0x0603947A) only counts frames; `sub_0603948A(-1/0/1)`
+recolours the VDP2 border around the board (tile 2 normal, 10 lit =
+only direct pairs remain, no sliding match).
 
 - Deal `sub_06046724`: **no reverse removal**. `sub_060396F0` builds the
   144-face list (same swaps), then Beijing adds `30*0x060A0D95 + 75`
@@ -240,7 +241,7 @@ exists").
   dying, not the other player's selection), chaining up to 3 more
   (`sub_06046E40`); all chained tiles die (0x88 | player<<6). Score for the
   k-th chained tile = chain * k * ((points+1)>>1) * 300, timer += time *
-  chain * k * 10 (per the analysis of `sub_06049764`; inferred formula).
+  chain * k * 10 (`sub_06049764`, docs/beijing.md 6).
 - Win / no moves (`sub_060471E0` -> `sub_0604723A`): a same-kind pair with
   a straight or one-turn empty corridor between them (`sub_06047412`,
   `sub_06047764`) -> playable (border lit); else a free same-kind pair ->

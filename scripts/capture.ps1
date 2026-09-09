@@ -192,6 +192,19 @@ if ($Keys -ne "") {
         $name = $k.Trim().ToUpper()
         $hold = 200
         if ($name -match '^(.*):(\d+)$') { $name = $Matches[1]; $hold = [int]$Matches[2] }
+        # "A+B:ms": A pressed, 300 ms later B too, both held ms, released
+        # together (a drag with a button held: Beijing's slides).
+        if ($name -match '^([A-Z]+)\+([A-Z]+)$' -and $vk.ContainsKey($Matches[1]) -and $vk.ContainsKey($Matches[2])) {
+            $a = $vk[$Matches[1]]; $b = $vk[$Matches[2]]
+            Key-Down $a
+            Start-Sleep -Milliseconds 300
+            Key-Down $b
+            Start-Sleep -Milliseconds $hold
+            Key-Up $b
+            Key-Up $a
+            Start-Sleep -Milliseconds 250
+            continue
+        }
         if ($vk.ContainsKey($name)) {
             Send-Key $vk[$name] $hold
         } else {

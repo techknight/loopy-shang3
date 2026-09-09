@@ -81,6 +81,11 @@ below.
      on a landing shifts the whole display for a frame or two (the
      original offsets the tiles alone); the landing puff
      (`sub_0603E924`) is not drawn.
+   - **Beijing** (2026-09-10, docs/beijing.md): the Hit mark on a wall
+     (the same `sub_0603E924`) is not drawn, its SFX sounds; the
+     ScoreEffect of a collision shows its value without the two
+     multiplier digits; the Saturn's X / Y / Z shortcuts to the hint,
+     undo and reset boxes have no Loopy buttons.
    - **The select screen** (2026-09-09, docs/select.md): the picture is
      cropped to columns 32..287 (its dragon borders lose 32 px each);
      the password panel (208 px from x 104) is drawn 24 px further left
@@ -211,13 +216,12 @@ below.
 
 ## Debt register
 
-- **The attract's other games** (M5, docs/demo.md): the original's
+- **The attract's fourth game** (M5, docs/demo.md): the original's
   demo cycles Classic, Great Wall, Beijing and Qingdao with its count;
-  the port's shows Classic and Great Wall (the count's 0 and 1) and
-  Classic again for the other two.
-- **Beijing and Golden Tile in the select** (M5, docs/select.md):
-  Beijing is denied at the first pick (SFX 0x2E) until its mode
-  exists; Golden Tile needs two pads.
+  the port's shows Classic again for Qingdao's turn.
+- **Golden Tile in the select** (M5, docs/select.md): needs two pads.
+- **Beijing's ScoreEffect multipliers** (M7, docs/beijing.md 9): the
+  digits task 0x06038200 draws from its +0x44 / +0x46.
 - **The bonus title's rainbow** (M7, docs/bonus.md): extract the gouraud
   tables the BonusBoard quads and the face-up card use (VDP1 VRAM, loaded
   with CG_BNS?) and bake them into the sprites at extraction, so the
