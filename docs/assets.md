@@ -242,12 +242,11 @@ below.
   original's; only the display lags. The fix is the VDP's bitmap scroll
   (BM_SCROLLX with a ring of columns) and a second layer for the frame,
   which the compositor does not offer yet.
-- **The other modes' map** (M5): which of CG_MAP's four palettes and
-  three frames Great Wall loads is unverified (Classic seen; Beijing
-  seen 2026-09-10 in bizhawk/bj_probe.lua's map shots: the purple
-  frame and the same map colours as the port's);
-  the map's Message strip and the stage select need the free mode's
-  re-entry (docs/map.md).
+- **The map's Message strip and stage select** (M5): need the free
+  mode's re-entry (docs/map.md). The modes' map frames and palettes
+  are seen (2026-09-10: Classic; Great Wall's blue and Beijing's purple
+  frames in bizhawk/gw_probe.lua's and bj_probe.lua's map shots match
+  the port's).
 - **After the game over** (M4): the sequence (docs/game_over.md) ends
   at frame 330 where `sub_06033270` would load the ranking's name entry
   (CG_RANK) or the title; the port stays on the frame.
