@@ -51,6 +51,10 @@ for frame = 1, 14000 do
 	sched(map_presses, m0)
 	sched(game_presses, g0)
 	joypad.set(press, 1)
+	-- the map (scene 6): its screens for the mode's palette and frame
+	if scene == 6 and m0 and (frame - m0) % 40 == 0 and frame - m0 <= 240 then
+		client.screenshot(string.format("%sbjmap_%04d.png", sat.outdir, frame - m0))
+	end
 	if scene == 2 and g0 then
 		local gm = sat.read32(0x0609E530)
 		local bj = gm ~= 0 and sat.read32(gm + 0x18) or 0

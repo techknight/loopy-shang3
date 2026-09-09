@@ -243,7 +243,9 @@ below.
   (BM_SCROLLX with a ring of columns) and a second layer for the frame,
   which the compositor does not offer yet.
 - **The other modes' map** (M5): which of CG_MAP's four palettes and
-  three frames Greatwall and Beijing load is unverified (Classic seen);
+  three frames Great Wall loads is unverified (Classic seen; Beijing
+  seen 2026-09-10 in bizhawk/bj_probe.lua's map shots: the purple
+  frame and the same map colours as the port's);
   the map's Message strip and the stage select need the free mode's
   re-entry (docs/map.md).
 - **After the game over** (M4): the sequence (docs/game_over.md) ends
