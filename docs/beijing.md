@@ -269,9 +269,8 @@ NBG2; the body recolours it with the status.
   the drawer's order, recomposes the cells whose state, sub-step or
   face changed each frame (one rectangle past four), and draws the
   cell frame in the HUD cells by `bj_border`.
-- The ScoreEffect shows the value; its two multipliers are not drawn
-  (docs/assets.md 1). The Hit mark on a wall is not drawn; its SFX
-  0x3C sounds.
+- The ScoreEffect shows the value and its multipliers (docs/hud_score.md).
+  The Hit mark on a wall is not drawn; its SFX 0x3C sounds.
 - The Saturn's X / Y / Z shortcuts to the boxes (the pad handler's
   released-button branch) have no Loopy buttons.
 - The stage game only: the free mode's Beijing (`sub_06045742`, the
@@ -283,4 +282,3 @@ NBG2; the body recolours it with the status.
 
 - The slide, collision and return timings against the original frame
   by frame (a probe driving a slide, as bizhawk/gw_probe2.lua).
-- The ScoreEffect's multiplier digits (task 0x06038200's +0x44 / +0x46).

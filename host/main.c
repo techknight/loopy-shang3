@@ -790,6 +790,7 @@ int main(int argc, char **argv)
 			         ((uint32_t) d[4 + 4 * k] << 8) | d[5 + 4 * k];
 		sh_beijing_start(&g, sh_layout_beijing[atoi(argv[2])], &r, 2, 0);
 		sh_beijing_register(&g);
+		sh_beijing_go(&g);                   // GameMain's go: the cursor enabled at the build-up's end
 		memset(&in, 0x80, sizeof in);
 		in.mouse_dx = in.mouse_dy = 0;
 		for (n = 0; n < 400 && g.state == SH_CL_BUILDUP && !g.bj.removing; ++n)
@@ -806,6 +807,62 @@ int main(int argc, char **argv)
 			}
 		}
 		printf("bjdeal: built in %u frames, %u tiles left, %u of %u cells differ (%u tiles)\n", n, g.board.left, bad, 10 * 17, tiles);
+		// bjdeal ... slide DIR PUSH HOLD: play reached, the first slidable
+		// tile picked, the cursor pushed DIR (0 up 1 right 2 down 3 left) at
+		// PUSH px a frame for HOLD frames of the button held, then released;
+		// the player block and the block's cells printed every frame
+		if (argc >= 9 && strcmp(argv[5], "slide") == 0) {
+			int dir = atoi(argv[6]), push = atoi(argv[7]), hold = atoi(argv[8]), t, c = -1;
+			unsigned row, col;
+
+			for (t = 0; t < 2000 && g.state != SH_CL_PLAY; ++t)
+				sh_beijing_frame(&g, &in, n + (unsigned) t);
+			printf("play at frame %u, %u tiles\n", n + (unsigned) t, g.board.left);
+			for (t = 0; t < 60; ++t)              // the cursor's slide home ends
+				sh_beijing_frame(&g, &in, n + (unsigned) t + 800);
+			for (row = 0; row < BJ_ROWS && c < 0; ++row)
+				for (col = 0; col < BJ_COLS; ++col)
+					if (sh_beijing_slidable(&g, BJ_CELL(row, col)) & (1u << dir)) {
+						c = BJ_CELL(row, col);
+						break;
+					}
+			if (c < 0) {
+				printf("no tile slides that way\n");
+				return 1;
+			}
+			printf("tile at cell %d (row %d col %d) face %u\n", c, BJ_ROW(c), BJ_COL(c), g.board.cell[c].face);
+			sh_cursor_teleport(&g.cursor, g.board.origin_x + BJ_COL(c) * 16, g.board.origin_y + BJ_ROW(c) * 20);
+			for (t = 0; t < 2; ++t)               // the cursor lands (its input struct follows a frame later)
+				sh_beijing_frame(&g, &in, n + (unsigned) t + 900);
+			for (t = 0; t < hold + 60; ++t) {
+				int p = t < hold ? t : -(t - hold + 1), q;
+
+				memset(&in, 0x80, sizeof in);
+				in.mouse_dx = in.mouse_dy = 0;
+				in.pick = (int16_t) p;
+				if (t >= 1 && t < hold) {          // the pad held that way: PlCur's velocity 2 px a frame (push > 1: L held, 4 px)
+					*(dir == 0 ? &in.up : dir == 1 ? &in.right : dir == 2 ? &in.down : &in.left) = (int16_t) (t - 1);
+					if (push > 1)
+						in.l = (int16_t) (t - 1);
+				}
+				sh_beijing_frame(&g, &in, n + (unsigned) t + 1000);
+				printf("t%d pick=%d picking=%u picked=%d dir=%u req=%u phase=%u speed=%u col=%u row=%u sel=%u |", t, p, g.cursor.in.picking,
+				       g.bj.picked, g.bj.dir, g.bj.req, g.bj.phase, g.bj.speed, g.bj.col, g.bj.row, g.bj.sel);
+				for (q = c - 2 * sh_bj_dir[dir].step; q != c + 6 * sh_bj_dir[dir].step; q += sh_bj_dir[dir].step)
+					if (q >= 0 && q < BJ_GRID)
+						printf(" %02X/%u/%u", g.board.cell[q].state, g.board.cell[q].face, g.bj_sub[q]);
+				printf(" ev");
+				for (q = 0; q < (int) g.nevents; ++q)
+					printf(" %u:%u", g.events[q].type, g.events[q].arg);
+				printf("\n");
+				// the whole grid too, for tools/gw_compare.py ... bj against bj_probe2.lua's dumps
+				printf("F%d", t);
+				for (k = 0; k < 10 * 17; ++k)
+					printf(" %02X%02X", g.board.cell[k].state, g.board.cell[k].face);
+				printf("\n");
+			}
+			return 0;
+		}
 		// bjdeal ... FRAMES: then the pre-adjacent removals, the grid (state,
 		// face per cell) printed every frame from the build-up's end
 		if (argc >= 6) {

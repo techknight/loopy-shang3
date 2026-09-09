@@ -99,7 +99,7 @@ int main(void)
 #ifdef LP_SCENE_classic
 		next = LP_NEXT_CLASSIC;
 #endif
-		lp_game.mode = 0;
+		lp_game.mode = LP_GAME;
 		lp_game.stage = LP_STAGE;
 #ifdef LP_MODE_stage
 		lp_game.free_mode = 0;

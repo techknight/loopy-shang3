@@ -85,6 +85,7 @@ typedef struct {
 	uint8_t def;        // sh_scorefx_def index
 	int16_t frames;
 	int32_t x, y;       // 16.16
+	uint8_t mul1, mul2; // the multiplier sprites' definitions (x2..x9: 18..25), 0 none
 } lp_scorefx_t;
 #define SCOREFX_MAX 8
 static lp_scorefx_t scorefx[SCOREFX_MAX];
@@ -1768,12 +1769,15 @@ static void HudBar(void)
 
 // ScoreEffect (task 0x06038200): the value sprite rising a quarter pixel
 // a frame for 60 frames from the tile's draw point.
-static void ScoreFxStartValue(int v, int x, int y)
+static void ScoreFxStartValue(int v, int x, int y, int a, int b)
 {
 	int i;
 
 	for (i = 0; i < SCOREFX_MAX; ++i)
 		if (!scorefx[i].active) {
+			// the multipliers (mul1, mul2 >= 2): sprites 0x5E.. = "x2".."x9"
+			scorefx[i].mul1 = (uint8_t) (a >= 2 && a <= 9 ? 18 + a - 2 : 0);
+			scorefx[i].mul2 = (uint8_t) (b >= 2 && b <= 9 ? 18 + b - 2 : 0);
 			scorefx[i].active = 1;
 			// definition points/10 + 0x2E (10..90) or points/100 + 0x37
 			// (100..900), less 0x2E for this table
@@ -1787,7 +1791,25 @@ static void ScoreFxStartValue(int v, int x, int y)
 
 static void ScoreFxStart(int points, int x, int y)
 {
-	ScoreFxStartValue(points * 100, x, y);
+	ScoreFxStartValue(points * 100, x, y, 0, 0);
+}
+
+static void ScoreFxBlit(const sh_def_t *d, int sx, int sy)
+{
+	uint8_t *fb = LP_Fb();
+	int r, c;
+
+	for (r = 0; r < d->h; ++r) {
+		if (sy + r < 0 || sy + r >= LP_FB_H)
+			continue;
+		for (c = 0; c < d->w; ++c) {
+			uint8_t v = scorefx_pix[d->off + r * d->w + c];
+
+			if (v && sx + c >= 0 && sx + c < LP_FB_W)
+				fb[(sy + r) * LP_FB_W + sx + c] = v;
+		}
+	}
+	LP_FbTouch(sx, sy, d->w, d->h);
 }
 
 static void ScoreFxFrame(void)
@@ -1797,27 +1819,27 @@ static void ScoreFxFrame(void)
 	for (i = 0; i < SCOREFX_MAX; ++i) {
 		lp_scorefx_t *e = &scorefx[i];
 		const sh_def_t *d;
-		int sx, sy, r, c;
-		uint8_t *fb = LP_Fb();
+		int sx, sy;
 
 		if (!e->active)
 			continue;
 		e->frames++;
 		e->y -= 0x4000;
 		d = &sh_scorefx_def[e->def];
-		sx = (e->x >> 16) - CROP_X + d->hx;
-		sy = (e->y >> 16) + d->hy;
-		for (r = 0; r < d->h; ++r) {
-			if (sy + r < 0 || sy + r >= LP_FB_H)
-				continue;
-			for (c = 0; c < d->w; ++c) {
-				uint8_t v = scorefx_pix[d->off + r * d->w + c];
-
-				if (v && sx + c >= 0 && sx + c < LP_FB_W)
-					fb[(sy + r) * LP_FB_W + sx + c] = v;
-			}
+		sx = (e->x >> 16) - CROP_X;
+		sy = (e->y >> 16);
+		ScoreFxBlit(d, sx + d->hx, sy + d->hy);
+		// the multipliers 9 px on (12 past a hundreds value), then 9 more
+		if (e->mul1) {
+			sx += e->def >= 9 ? 12 : 9;
+			d = &sh_scorefx_def[e->mul1];
+			ScoreFxBlit(d, sx + d->hx, sy + d->hy);
 		}
-		LP_FbTouch(sx, sy, d->w, d->h);
+		if (e->mul2) {
+			sx += 9;
+			d = &sh_scorefx_def[e->mul2];
+			ScoreFxBlit(d, sx + d->hx, sy + d->hy);
+		}
 		if (e->frames == 60)
 			e->active = 0;
 	}
@@ -3067,11 +3089,11 @@ int LP_SceneClassic(void)
 				ScoreFxStart(game.events[i].arg, x + CROP_X, y);
 			} else if (game.events[i].type == SH_EV_SCOREFX10) {
 				// Beijing's ScoreEffect(player, tens * 10, a, b): the value
-				// (the multipliers a, b are not shown: docs/assets.md 1)
+				// and its multipliers (docs/hud_score.md)
 				int x, y;
 
 				CellPos((unsigned) game.events[i].cell, &x, &y);
-				ScoreFxStartValue(game.events[i].arg * 10, x + CROP_X, y);
+				ScoreFxStartValue(game.events[i].arg * 10, x + CROP_X, y, game.events[i].a, game.events[i].b);
 			}
 		}
 		// The boards' tasks (Eve pool order: after the mode, which polls

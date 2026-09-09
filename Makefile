@@ -107,7 +107,9 @@ endif
 # sets that boot's mode. FROM= advances the RNG before the deal either way.
 MODE ?= free
 STAGE ?= 0
-CFLAGS += -DLP_MODE_$(MODE) -DLP_STAGE=$(STAGE)
+# GAME=0|1|2: which game (Classic, Great Wall, Beijing) that boot plays.
+GAME ?= 0
+CFLAGS += -DLP_MODE_$(MODE) -DLP_STAGE=$(STAGE) -DLP_GAME=$(GAME)
 
 # VRES=240|224: visible lines. The original is 320x240 and the Loopy's VDP
 # has a 240-line mode (MODE bit 1), so 240 is the default; 224 restores the
@@ -154,7 +156,7 @@ endif
 # a sentinel every object depends on; its mtime bumps only when the set
 # changes. (Pattern from LoopyDOOM.)
 .DEFAULT_GOAL := all
-FLAGSIG := HFIT=$(HFIT) VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
+FLAGSIG := HFIT=$(HFIT) VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) GAME=$(GAME) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
 .PHONY: force
 force:
 $(OBJDIR)/.flags: force

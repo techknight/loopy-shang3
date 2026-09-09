@@ -1003,6 +1003,11 @@ static unsigned Slidable(const sh_classic_t *g, int c)
 	return mask;
 }
 
+unsigned sh_beijing_slidable(const sh_classic_t *g, int c)
+{
+	return Slidable(g, c);
+}
+
 static void Drop(sh_classic_t *g)
 {
 	g->cursor.in.picking = 0;

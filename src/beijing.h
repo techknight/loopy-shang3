@@ -56,6 +56,8 @@ void sh_beijing_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 void sh_beijing_debug_clear(sh_classic_t *g);
 void sh_beijing_debug_stuck(sh_classic_t *g);
 static inline void sh_beijing_faces(sh_classic_t *g, const sh_face_info_t *faces) { g->faces = faces; }
+// sub_06048E8E for one cell: the directions it can slide in, bit 1 << dir.
+unsigned sh_beijing_slidable(const sh_classic_t *g, int c);
 
 // The direction table 0x06068DB0: {cell step, dx, dy, state bits} for
 // up, right, down, left (the player block's codes 1..4 less one).
