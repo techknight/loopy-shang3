@@ -180,8 +180,8 @@ below.
     title's BONUS / STAGE quads and a face-up card's white body carry VDP1
     gouraud tables (the rainbow; the claiming player's tint), and the
     title's corner has four 8x8 glow sprites blended through colour-calc
-    groups 5..7. The port draws the sprites' own colours flat and omits
-    the glow (the tables live in VDP1 VRAM and are not extracted). The
+    groups 5..7. The port bakes the tables' shading into the sprites at
+    extraction (2026-09-13, docs/bonus.md) and omits the glow. The
     instruction plate's and the totals' backdrops (the monitor layer's
     blank cell and its char 3, 30 and 34 cells wide) are the boards'
     half-blend panel.
