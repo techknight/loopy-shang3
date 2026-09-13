@@ -222,11 +222,27 @@ static void Bar(int x, int y, int w, int h, int bucket)
 
 // --- WinBox, the trails (task 0x0603A210) --------------------------------------------
 
+// The afterimage trails and the 12-frame opening wait cost a column's
+// recompose a frame on the console; they are compiled out unless
+// LP_WINBOX_TRAILS is defined (a 2026-09-13 hardware report: the menu
+// opens and closes at once; docs/assets.md 13).
+#ifdef LP_WINBOX_TRAILS
+#define WB_OPENING 0            // the counter at a column's first frame (0..12 while the trail plays)
+#define WB_CLOSING 9            // the counter as a column starts closing (9..-1)
+#else
+#define WB_OPENING 12
+#define WB_CLOSING -1
+#endif
+
 static void TrailStart(const rect_t *a, const rect_t *b, uint16_t ca, uint16_t cb, int dir, int frames)
 {
 	trail_t *t = NULL;
 	int i;
 
+#ifndef LP_WINBOX_TRAILS
+	(void) a; (void) b; (void) ca; (void) cb; (void) dir; (void) frames;
+	return;
+#endif
 	for (i = 0; i < TRAILS; ++i)
 		if (!wb.trail[i].active) {
 			t = &wb.trail[i];
@@ -407,7 +423,7 @@ static void Cancel(ctx_t *c)
 	LP_SfxPlaySe(0xF);
 	SlotHere(c);
 	col->open = 0;
-	col->counter = 9;
+	col->counter = WB_CLOSING;
 	b.x = (int16_t) c->x;
 	b.y = (int16_t) c->y;
 	b.w = (int16_t) c->w;
@@ -1206,7 +1222,7 @@ void LP_WinBoxFrame(const sh_cursor_in_t *in)
 					rect_t b;
 					slot_t *s = &wb.slot[col][c->open - 1];
 
-					c->counter = 0;
+					c->counter = WB_OPENING;
 					c->colour = colour_p[wb.player & 1];
 					b.x = (int16_t) x;
 					b.y = (int16_t) y;
@@ -1263,7 +1279,7 @@ void LP_WinBoxFrame(const sh_cursor_in_t *in)
 			b.w = (int16_t) w;
 			b.h = (int16_t) h;
 			TrailStart(&c->a, &b, c->colour, 0xB908, 1, 8);
-			c->counter = 9;
+			c->counter = WB_CLOSING;
 			if (col == 0)
 				Save();
 		}

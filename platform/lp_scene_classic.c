@@ -209,8 +209,14 @@ static void ShadowLutBuild(void)
 	for (i = 1; i < 256; ++i) {
 		int r = ((cur_pal[i] >> 10) & 31) / 2, g = ((cur_pal[i] >> 5) & 31) / 2, b = (cur_pal[i] & 31) / 2;
 		unsigned best = 0, bestd = ~0u;
+		// the candidates: a photograph entry's shadow stays among the
+		// photograph's colours (the nearest half over the whole palette
+		// was a HUD black on the console, 2026-09-13); the rest may use
+		// any entry
+		unsigned j0 = i >= SH_PAL_PHOTO_BASE ? SH_PAL_PHOTO_BASE : 1;
+		unsigned j1 = i >= SH_PAL_PHOTO_BASE ? 256 : SH_PAL_PHOTO_BASE;
 
-		for (j = 1; j < 256; ++j) {
+		for (j = j0; j < j1; ++j) {
 			int dr = ((cur_pal[j] >> 10) & 31) - r, dg = ((cur_pal[j] >> 5) & 31) - g, db = (cur_pal[j] & 31) - b;
 			unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
 
@@ -3129,6 +3135,7 @@ int LP_SceneClassic(void)
 	unsigned i;
 	uint8_t prev_left, prev_sel, prev_hint = 0, prev_help = 0, prev_back = 0, hint_served = 0, restarted = 0;
 	int16_t prev_cell[SH_TILES];
+	static int16_t prev_seq[SH_TILES];      // a playing tile's sequence entry last frame, -1 none
 	static uint16_t prev_bj[BJ_GRID];       // Beijing: each cell's state, sub-step and face last frame
 	uint8_t prev_border = 0;
 
@@ -3259,9 +3266,12 @@ int LP_SceneClassic(void)
 	// count's (count % 4) % 3 (docs/config.md, docs/demo.md)
 	sh_cursor_style(&game.cursor, lp_game.demo ? (lp_game.demo_count % 4) % 3
 	                              : lp_game.option[LP_OPT_CURSOR] < 3 ? lp_game.option[LP_OPT_CURSOR] : 0);
-	// The box clamp keeps the hand on the visible 256 columns rather than
-	// the original's 320 (docs/assets.md 1).
-	sh_cursor_screen(&game.cursor, CROP_X, CROP_X + LP_FB_W - 1);
+	// The box clamp: the left edge is the window's (the columns under the
+	// crop are not there to pick), the right the original's 319 -- the
+	// hand may hang off the window's right edge (the draw clips) so the
+	// last column's tiles stay in reach (docs/assets.md 1; a 2026-09-13
+	// hardware report).
+	sh_cursor_screen(&game.cursor, CROP_X, 319);
 	if (STAGE_MODE) {
 	sh_classic_hud(&game, &timer, &score, &top);
 	// every mode: the special kinds' removal sequences and sounds (the
@@ -3288,8 +3298,10 @@ int LP_SceneClassic(void)
 	ComposeAll();
 	prev_left = game.board.left;
 	prev_sel = game.board.player[0].selected;
-	for (i = 0; i < SH_TILES; ++i)
+	for (i = 0; i < SH_TILES; ++i) {
 		prev_cell[i] = game.board.tile[i].cell;
+		prev_seq[i] = -1;
+	}
 
 	for (;;) {
 		uint8_t sel;
@@ -3602,6 +3614,7 @@ int LP_SceneClassic(void)
 					++playing;
 			for (i = 0; i < SH_TILES; ++i) {
 				int16_t c = game.board.tile[i].cell;
+				int16_t seq_now = game.board.tile[i].playing ? game.board.tile[i].seq_index : -1;
 
 				if (c != prev_cell[i]) {
 					if (prev_cell[i] >= 0)
@@ -3610,10 +3623,14 @@ int LP_SceneClassic(void)
 						ComposeTile((unsigned) c);
 					prev_cell[i] = c;
 				} else if (c >= 0 && game.board.tile[i].playing && playing <= 4) {
-					ComposeTile((unsigned) c);      // the sequence's frame changes
+					// the sequence's frame changed (its entries last several
+					// frames: only those recompose)
+					if (game.board.tile[i].seq_index != prev_seq[i])
+						ComposeTile((unsigned) c);
 				} else if (c >= 0 && game.mode == 1 && (game.board.cell[c].state & 0x38) >= GW_ST_FALL) {
 					ComposeTile((unsigned) c);      // a fall or slide's sub-step
 				}
+				prev_seq[i] = seq_now;
 			}
 			// a pair at a time in play; the debug clear sets forty going,
 			// cheaper as one pass

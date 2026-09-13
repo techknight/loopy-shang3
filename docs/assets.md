@@ -141,6 +141,9 @@ below.
    nearest half its colour (a LUT rebuilt when the palette changes), so
    a shadow is as dark as the nearest existing colour allows -- exact
    over the tinted photograph's green ramp, approximate on tile faces.
+   A photograph entry's shadow is chosen among the photograph's own
+   entries (2026-09-13: the nearest over the whole palette landed on a
+   HUD black on the console and read as solid black).
 
 8. **The stage clear's fades** (`docs/stage_clear.md`): the original
    ramps the HUD's colour-calculation ratio to fully transparent over 50
@@ -199,6 +202,12 @@ below.
    menu -- boxes, cursor slots and fences -- 10 px further right
    (`LP_WINBOX_DX`); the rules panel then ends at x 281, still inside the
    window. Its hover bar is a flat grey (the gouraud table is untraced).
+   The WinBox afterimage trails and the columns' 12-frame opening wait are
+   compiled out by default (`LP_WINBOX_TRAILS` restores them): each trail
+   frame recomposed a column of the board image, too slow on the console
+   (2026-09-13); the menu opens and closes at once, the cursor slides as
+   before. The hand's box may hang off the window's right edge (the
+   original's clamp at 319), so the last column's tiles stay in reach.
 
 ## Additions (not in the original)
 
