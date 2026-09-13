@@ -899,8 +899,14 @@ static void Board(void)
 }
 
 // Everything within the clip, in layer order.
+#ifdef LP_DEBUG_INPUT
+static unsigned dbg_composes;
+#endif
 static void ComposeClip(void)
 {
+#ifdef LP_DEBUG_INPUT
+	++dbg_composes;
+#endif
 	Photo();
 	TilesLeft();
 	HudCells();
@@ -3237,6 +3243,12 @@ int LP_SceneClassic(void)
 		game.boxes_on = 0;
 	if (!STAGE_MODE)
 		LP_WinBoxInit(&game, CROP_X);     // sub_0603A470: the free mode's menu
+#ifdef LP_DEBUG_MENU
+	// CFLAGS_EXTRA=-DLP_DEBUG_MENU=ab: Start reopens column 1's list a - 1
+	// and column 2's list b - 1 at once (0 = closed), for captures
+	if (!STAGE_MODE)
+		LP_WinBoxDebugPath(LP_DEBUG_MENU / 10 - 1, LP_DEBUG_MENU % 10 - 1);
+#endif
 	// the cursor style 0x0609E5A1 = option 0x060A0D9F; the demo's is its
 	// count's (count % 4) % 3 (docs/config.md, docs/demo.md)
 	sh_cursor_style(&game.cursor, lp_game.demo ? (lp_game.demo_count % 4) % 3
@@ -3718,10 +3730,10 @@ int LP_SceneClassic(void)
 			DemoMessDraw();
 		OverDraw();                          // the letters: priority 7, above everything
 #ifdef LP_DEBUG_INPUT
-		// S = the mode's state, E = the menu busy, A = the mode's menu
-		// poll, P = the pick flag, DX = the frame counter (a hang shows)
+		// S = the mode's state, E = the menu busy, A = the board image's
+		// compositions, P = the pick flag, DX = the frame counter
 		LP_InputDebugCursor(game.cursor.x >> 16, game.cursor.y >> 16, (int) game.state, LP_WinBoxBusy(),
-		                    game.menu_open, game.cursor.in.picking, (int) (frame & 0xFF));
+		                    (int) (dbg_composes & 0xFF), game.cursor.in.picking, (int) (frame & 0xFF));
 		LP_InputDebugDraw();
 #endif
 #ifdef LP_DEBUG_FRAME

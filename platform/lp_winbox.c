@@ -1149,6 +1149,12 @@ void LP_WinBoxInit(sh_classic_t *game, int crop_x)
 		lp_game.bgm_choice = -1;
 }
 
+void LP_WinBoxDebugPath(int k1, int k2)
+{
+	wb.col[1].open = (uint8_t) (k1 >= 0 ? k1 + 1 : 0);
+	wb.col[2].open = (uint8_t) (k2 >= 0 ? k2 + 1 : 0);
+}
+
 void LP_WinBoxOpen(int player)
 {
 	wb.request = (int8_t) player;

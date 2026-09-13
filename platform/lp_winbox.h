@@ -58,6 +58,11 @@ void LP_WinBoxFrame(const sh_cursor_in_t *in);
 int LP_WinBoxDirty(int *x, int *y, int *w, int *h);
 void LP_WinBoxCompose(uint8_t *image, int clip_x0, int clip_y0, int clip_x1, int clip_y1);
 
+// A test hook: the columns' remembered lists preset so the next open
+// request reopens the path column 0 -> list k1 of column 1 -> list k2 of
+// column 2 (-1 = closed), as a Start-close leaves them.
+void LP_WinBoxDebugPath(int k1, int k2);
+
 // The column-0 box sits at x 24..103 of the original's 320: 10 px of it
 // would fall in the crop, so the whole menu (its boxes, slots and fences)
 // sits 10 px further right.
