@@ -227,10 +227,10 @@ below.
   not moving the hand was the cursor-style re-init at the game's start
   (docs/cursor.md cmd 5), reproduced in LoopyMSE with the input
   diagnostic and fixed; a hardware run is still to confirm it.
-- **The bonus title's rainbow** (M7, docs/bonus.md): extract the gouraud
-  tables the BonusBoard quads and the face-up card use (VDP1 VRAM, loaded
-  with CG_BNS?) and bake them into the sprites at extraction, so the
-  title reads as the original's gradient instead of grey.
+- **The bonus title's rainbow** (M7, resolved 2026-09-13): the
+  BonusBoard quads' table 4 and the claimed card's table 0 are the
+  scene's ColorGour descriptors 0x060671DC, baked into the sprites by
+  tools/sh_bonus.py (docs/bonus.md).
 - **The free mode's menu** (M4, ported 2026-09-13: docs/hud_boxes.md 8
   "The port"): WinBox(2), its trails, the shuffle and scatter flights
   (PaiMove) and the free body's wait states run in all three modes. Left

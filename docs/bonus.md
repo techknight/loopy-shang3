@@ -191,16 +191,18 @@ colour offsets to -31 over 0x28 frames, the music fade) and the map
 - Deviations (`docs/assets.md` 1, 8, 11): the crop clips the rightmost
   cards' shadows and one column of the leftmost card, MISS moves from
   x = 12 to 2; the colour-calc ramps are dissolves; the gouraud (the
-  title's rainbow, the face-up card's player tint) is flat; the title's
-  glow sprites are not drawn. The totals' char 3 panel is the half blend
+  title's rainbow through table 4, the face-up card's P1 tint through
+  table 0: the registration's +0x3C) is baked into the sprites by
+  tools/sh_bonus.py, its shaded colours quantised into the tile region's
+  spare slots (2026-09-13); the title's glow sprites are not drawn. The totals' char 3 panel is the half blend
   with black measured on the select screen (docs/select.md), the
   instruction board's blank cells the boards' dark-blue blend.
 
 ## Open
 
-- The gouraud tables (the title's rainbow and the white card's tint by
-  player) are VDP1 VRAM tables whose colours are not extracted; the
-  port draws the sprites' own colours.
+- The gouraud tables are the game scene's ColorGour descriptors
+  0x060671DC (docs/gfx_engine.md), baked in since 2026-09-13; VDP1's
+  per-row interpolation is assumed linear down both edges and across.
 - `sub_06032D34`'s SFCCMD write for NBG2 at "go" and which layer the
   score row's cells live on (they stay visible while NBG2 is faded) were
   not traced; the port follows the probe's shots.

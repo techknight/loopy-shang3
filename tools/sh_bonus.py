@@ -31,6 +31,8 @@ SPR32 = 0x4AE0
 PALETTES = 0x19760
 REWARDS = 0x06068DDC        # u16 per card kind 0..5: the reward definition
 FONT = 0x06068DE8           # s16 per ASCII code: the totals' glyph definition
+GOURAUD = 0x060671DC        # the game scene's five gouraud tables (sh_sprites.GOURAUD_TABLES)
+TILE_SLOTS = 78             # the tile region the bonus colours live in (sh_pal.game_layout's tile slots)
 
 
 def _c_array(ctype, name, dims, values, fmt, per_line=12):
@@ -76,6 +78,52 @@ def extract(store):
                     px.append(index_of(bank, v) if v else 0)
             defs.append((w, h, hx, hy, len(blob)))
             blob += px[:w * h]
+    # The gouraud shading baked in (docs/bonus.md 4, docs/assets.md 11):
+    # BonusBoard draws 32k 1 (BONUS) and 2 (STAGE) with CMDPMOD gouraud
+    # through table 4 (its registration's +0x3C; the ColorGour descriptors
+    # 0x060671DC, four {r, g, b} keys at the corners A B C D), and the
+    # claimed card's white body 32k 5 through table 0 (P1). VDP1 adds
+    # (key - 16) per channel, interpolated down the edges A->D and B->C and
+    # across each row; the shaded colours are quantised into what the tile
+    # region has left (SH_PAL_TILE_N slots, docs/gfx.md).
+    def keys(table):
+        return [[prog.s16(GOURAUD + 24 * table + 6 * v + 2 * j) for j in range(3)] for v in range(4)]
+
+    def bake(index, table):
+        w, h, hx, hy, off = defs[index]
+        a, b, c, d = keys(table)
+        shaded = {}
+        for y in range(h):
+            fy = y / (h - 1) if h > 1 else 0
+            left = [a[j] + (d[j] - a[j]) * fy for j in range(3)]
+            right = [b[j] + (c[j] - b[j]) * fy for j in range(3)]
+            for x in range(w):
+                v = blob[off + y * w + x]
+                if not v:
+                    continue
+                fx = x / (w - 1) if w > 1 else 0
+                src = colours[v - 1]
+                col = tuple(max(0, min(31, src[j] + int(round(left[j] + (right[j] - left[j]) * fx)) - 16)) for j in range(3))
+                shaded[(x, y)] = col
+        return shaded
+
+    baked = {}
+    for index, table in ((N16 + 1, 4), (N16 + 2, 4), (N16 + 5, 0)):
+        baked[index] = bake(index, table)
+    hist = {}
+    for shaded in baked.values():
+        for col in shaded.values():
+            hist[col] = hist.get(col, 0) + 1
+    budget = TILE_SLOTS - len(colours)
+    new = [c for c in sh_pal.quantise(hist, budget, colours) if c not in cmap]
+    for c in new:
+        cmap[c] = len(colours) + 1
+        colours.append(c)
+    entries = list(colours)
+    for index, shaded in baked.items():
+        w, h, hx, hy, off = defs[index]
+        for (x, y), col in shaded.items():
+            blob[off + y * w + x] = sh_pal.nearest(col, entries) + 1
     rewards = [prog.u16(REWARDS + 2 * i) for i in range(6)]
     font = [prog.s16(FONT + 2 * c) for c in range(64)]     # 0x80 bytes: 0x06068E68 is the card state table
     return {'defs': defs, 'n16': N16, 'blob': bytes(blob), 'colours': colours,
