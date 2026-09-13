@@ -128,5 +128,6 @@ title row would run to x 296: STAGE n stays where it is, PASSWORD and
 the code go on a second row 20 px lower at the left (docs/assets.md 10).
 The map's window is copied from the unpacked 640x208 map each frame
 (LP_FbCopy2D), the frame's ring over it, the sprites over that. The
-select mode is coded but unreachable until the free mode's re-entry is
-ported.
+select mode is coded; its strip shows on the map after a cleared stage
+(2026-09-13; the title sets the re-entry flag 0x0609E59D), the select
+itself is not yet exercised.

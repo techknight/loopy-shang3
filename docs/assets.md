@@ -251,9 +251,10 @@ below.
   original's; only the display lags. The fix is the VDP's bitmap scroll
   (BM_SCROLLX with a ring of columns) and a second layer for the frame,
   which the compositor does not offer yet.
-- **The map's Message strip and stage select** (M5): need the free
-  mode's re-entry (docs/map.md). The free mode itself now takes its mode
-  and stage from 0x060A0E66 / 0x060A0E62 as `sub_06032494` does. The modes' map frames and palettes
+- **The map's Message strip and stage select** (M5, reachable
+  2026-09-13): TitleMain sets the re-entry flag 0x0609E59D, so the strip
+  shows on the map once a stage is reached (seen in LoopyMSE after a
+  cleared stage 1); the select itself is coded, not yet exercised. The modes' map frames and palettes
   are seen (2026-09-10: Classic; Great Wall's blue and Beijing's purple
   frames in bizhawk/gw_probe.lua's and bj_probe.lua's map shots match
   the port's).
