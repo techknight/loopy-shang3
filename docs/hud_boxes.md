@@ -430,6 +430,42 @@ Start, 0x13 scroll step, 7 auto-repeat step, 0x2E refused, 6/none on hover.
 | 7 | 0x0603DF10 mode | 0x06068C84: title 16-col 0x30 (64x16) at (192, 48); title plate 3, row plates 4..7 at (192, 64 + 16i); bbox (152, 40, 79, 79) | names 16-col 0x31, 0x32, 0x33 at (192, 64/80/96), 0x34 (Qingdao, 72x16) at (192, 112) grey unless `sub_06023AA4(2)`; marker 0x2A at (160, 64 + 16 * mode). Rows 0..3. Press does nothing when row == mode; row 3 without two pads: 0x2E. Click: `0x0609E5A8 = row; u8 0x060A0E66 = row; u16 0x0609E5B8 = 0; u16 0x0609E5BC = 0; sub_0603348E(0)` (reload the game scene); cursor(p, 4, 0); `sub_06022B00()` |
 | 8 | 0x0603E284 rules | 0x06068CC6: 256-col def 0x12 (224x88) at (160, 120); bbox (48, 76, 223, 87) | no items (a press clears input+0x14). Draw `sub_0603E7A0(rec, 162, 84, 0x35 + 2*mode, 4, -1, 2)` = title def 0x35/0x37/0x39/0x3B (128/96/80/96 x16) at y 84 and the rules text block 0x36/0x38/0x3A/0x3C (216x72 / 200x72 / 184x72 / 200x72) at y 100; then the plate |
 
+### The port (2026-09-13: platform/lp_winbox.c, src/classic.c, src/paimove.c)
+
+WinBox(2) and WinBox are `platform/lp_winbox.c`; the free-mode body's states 4..8
+(the wait, the menu poll, the shuffle and scatter flights) are `sh_free_state` /
+`sh_free_tail` in `src/classic.c`, shared by the three modes' frames, with PaiMove in
+`src/paimove.c`. What the port does differently:
+
+- **The menu sits 10 px right** of the original (`LP_WINBOX_DX`): column 0's box at
+  x 24..103 would lose 10 px to the crop (docs/assets.md 13). Slots, fences and hit
+  tests shift with it.
+- **Composed, not resubmitted**: the handlers' draw requests are collected per frame
+  and compared with the last frame's; the menu is painted into the board image only
+  when they differ (`LP_WinBoxDirty` / `LP_WinBoxCompose`), buckets 4, 3, 1 back to
+  front and LIFO within a bucket, so a frame with the hand merely moving costs
+  nothing. The trails and the hover bar recompose their rectangle.
+- **The bar** (`sub_0603E6EC`) is a flat rectangle of the fixed entry nearest 0xC210:
+  its gouraud table is untraced (Open below).
+- **The 16-colour words** are packed nibbles drawn through per-bank LUTs
+  (`sh_gorg_bank_lut`: a word's own bank, 7 lit, 8 grey), the 256-colour plates the
+  nearest fixed entries (docs/gfx.md); both straight from ROM.
+- **The scrolling lists** clip their rows to the five-row window (y + 56 .. + 136);
+  the original's clipping of the sixth row while scrolling was not traced. The BGM
+  and picture lamps light like the stage list's arrows (up while scrolled, down
+  until the end), an assumption.
+- **Reopening**: a Start-close leaves every column's `open` byte as it was (the
+  listing at 0x0603A9C8 writes only the counter), so the next request reopens the
+  same nested path with its remembered slots; only a cancel clears a column.
+- **The flights** (docs/game.md "PaiMove") redraw every tile a frame: their logic
+  runs at 60 Hz by the millisecond clock and a frame is drawn when it has caught up
+  (`lp_scene_classic.c`), so a 40-frame flight lasts 0.67 s and shows what the
+  console can draw of it.
+- **Players**: one pad (docs/assets.md 2): row 0 is marked and inert, row 1 grey.
+- The help list's "Shuffle tiles" is the scatter (`sub_0604158C`: eight random
+  re-placements) and "Show what's left" the shuffle (`sub_060412F4`: the kind
+  piles, flown back on a button) -- the words were read off the port's screen.
+
 ## Open
 
 - Message: the wording of ids 0, 2, 3, 5, 6 (script font; only 7/8 and 1 were read); the stage

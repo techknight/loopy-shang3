@@ -50,6 +50,11 @@ void sh_greatwall_go(sh_classic_t *g);
 void sh_greatwall_board_result(sh_classic_t *g, int result);
 void sh_greatwall_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_frame);
 void sh_greatwall_debug_clear(sh_classic_t *g);
+
+// The free-mode menu's restarts, 0x06044B80 (the same deal, sub_06043294)
+// and 0x06044B18 (a new deal, sub_06042FC4): the deal and state 0; the
+// shared part (the tint, the cursor, the flags) is sh_free_state's.
+void sh_greatwall_restart(sh_classic_t *g, int same);
 static inline void sh_greatwall_faces(sh_classic_t *g, const sh_face_info_t *faces) { g->faces = faces; }
 // sub_060432B6's test for one cell.
 int sh_greatwall_is_free(const sh_classic_t *g, unsigned c);

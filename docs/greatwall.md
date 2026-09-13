@@ -214,4 +214,3 @@ stage 0 is the Great Wall by day turned to night.
 
 ## Open
 
-- The free mode's scatter and shuffle (states 8 / 9, PaiMove flights).

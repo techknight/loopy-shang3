@@ -1115,6 +1115,14 @@ void sh_greatwall_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game
 			Event(g, SH_EV_PAUSE, 0, -1);
 			break;
 		}
+		// the free body (sub_0604240E): Start with nothing falling or dying
+		// and tiles on the wall opens WinBox(2), its state 5
+		if (g->free_mode && in->start == 0 && !g->gw_pending && !g->gw_falling && g->board.left != 0) {
+			g->state = SH_CL_MENU;
+			g->menu_open = 1;
+			Event(g, SH_EV_MENU, 0, -1);
+			break;
+		}
 		if (!g->undo_req) {
 			if (in->pick == 0)
 				Pick(g);
@@ -1143,7 +1151,8 @@ void sh_greatwall_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game
 				if (g->timer)
 					sh_timer_op(g->timer, 5, 0);
 				Event(g, SH_EV_MESSAGE, 3, -1);
-				Event(g, SH_EV_BGM, 0x17, -1);
+				if (!g->free_mode)
+					Event(g, SH_EV_BGM, 0x17, -1);
 				g->cursor.in.picking = 0;
 			}
 			if (g->state == SH_CL_PLAY && g->timer && sh_timer_op(g->timer, 0, 0) == 0) {
@@ -1178,21 +1187,43 @@ void sh_greatwall_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game
 	case SH_CL_CLEARED:
 		if (--g->countdown < 0 && !ClearOne(g)) {
 			Event(g, SH_EV_REVEAL, 0x32, -1);
-			if (g->free_mode)
+			if (g->free_mode) {
 				Event(g, SH_EV_MESSAGE, 6, -1);
-			g->state = SH_CL_DONE;
+				g->state = SH_CL_WAIT;       // the free body waits for Start
+			} else
+				g->state = SH_CL_DONE;
 		}
 		break;
 	case SH_CL_NOMOVES:
 		if (--g->countdown <= 0) {
+			if (g->free_mode) {
+				g->state = SH_CL_WAIT;
+				break;
+			}
 			Event(g, SH_EV_BGM, 0x1A, -1);
 			Event(g, SH_EV_CONTINUE, 0, -1);
 			g->state = SH_CL_CONTINUE;
 		}
 		break;
 	default:
+		sh_free_state(g, in);            // the menu wait and the flights
 		break;
 	}
+	sh_free_tail(g);
 	Shadow(g);
 	sh_cursor_frame(&g->cursor, in, game_frame);
+}
+
+void sh_greatwall_restart(sh_classic_t *g, int same)
+{
+	if (same)
+		SameDeal(g);
+	else
+		Deal(g);
+	g->state = SH_CL_BUILDUP;
+	g->gw_pending = 0;
+	g->gw_falling = 0;
+	g->gw_landings = 0;
+	g->gw_bounce = 0;
+	g->gw_bounce_v = 0;
 }

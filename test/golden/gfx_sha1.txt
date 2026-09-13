@@ -78,6 +78,11 @@ e792e2a0cf726682dbc3a8d285434339ca49bdb1  game.edges
 dfb3721dd32a7425bd38de61d0520c196d84baaf  game.garc_def
 452961033fc1e416416623240173e88a9bf16a75  game.garc_hi
 ebcd371f2bffd25bc564d44a8d8145145bc1c89e  game.gkeep
+c23ff8c244d6e6ffa1885c4acf965c6d119a442f  game.gorg16
+94ce1dd587aad0d08502fc49055be84d6a4dd7a5  game.gorg16_def
+a8b86fb778b431495a4931b38f1e51a1fe61f97e  game.gorg32
+7039bdcdbe4c79738ecdfc9d0286a3d0bc111c64  game.gorg32_def
+1ea32f5653c4fd0936dba698a31d68c7dc5cdea1  game.gorg_bank
 98b48fb0c3e5bd736334762188f622e2abb6fb7b  game.hit
 6ff79297192dea582dda2bdd864174bc1e22fc89  game.msg
 dfd27ff3d5a8113b7f63c90af332ecb5a5f43bcd  game.pal
@@ -115,6 +120,7 @@ c678116022e698ecc1c5737eb3c9bd2dcafa27a2  game.tiles.paia3
 99310edb35e9588c580a0f694267b756190dca14  game.tiles.paib1
 533a667d816ecd8a6faa30e0aaa6d1645b91c04c  game.tiles.paib2
 68b16c19d3aefe4d68ac49016d9bb0b758442811  game.tiles.paib3
+654f63f08722146d615dc38321c061d78fbb7971  game.winbox_lists
 57fdd5e3fe03853a588bd0cd581ba7fcdb50bcb3  layout.sh_layout_beijing
 cf0efbf1767d155fb3554a404c24b7f6c4fb528e  layout.sh_layout_classic
 01c063faabfa27a3a4ece8892b5bfa806e67c2c2  layout.sh_layout_greatwall

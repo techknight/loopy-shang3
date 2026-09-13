@@ -301,8 +301,11 @@ NBG2; the body recolours it with the status.
   out, half a cell behind the picked tile on the way home.
 - The Saturn's X / Y / Z shortcuts to the boxes (the pad handler's
   released-button branch) have no Loopy buttons.
-- The stage game only: the free mode's Beijing (`sub_06045742`, the
-  WinBox items, the scatter and shuffle) is not reached.
+- The free mode's Beijing body (`sub_06045742`) is not traced on its own:
+  the port runs the shared free-mode states (docs/rules.md "Free mode")
+  over the stage body, with the shuffle's frame-down (`sub_0603948A(-1)`),
+  the scatter's snapshot and its auto-removal scan (sub_06049D98) --
+  seen in the code, not yet under BizHawk.
 - The select screen allows Beijing; the attract shows it when the
   demo count % 4 == 2.
 

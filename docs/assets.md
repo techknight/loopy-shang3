@@ -193,6 +193,13 @@ below.
     backup-RAM message scene before the title (MessMain, scene 8) is not
     shown: the Loopy has one save device.
 
+13. **The free-mode menu's place** (2026-09-13, docs/hud_boxes.md 8): the
+   original's WinBox(2) opens its first column at x 24..103 of the 320-wide
+   screen, 10 px of which the crop (1) removes. The port draws the whole
+   menu -- boxes, cursor slots and fences -- 10 px further right
+   (`LP_WINBOX_DX`); the rules panel then ends at x 281, still inside the
+   window. Its hover bar is a flat grey (the gouraud table is untraced).
+
 ## Additions (not in the original)
 
 - **A mouse click as Start on the title** (2026-09-10, docs/title.md):
@@ -224,11 +231,13 @@ below.
   tables the BonusBoard quads and the face-up card use (VDP1 VRAM, loaded
   with CG_BNS?) and bake them into the sprites at extraction, so the
   title reads as the original's gradient instead of grey.
-- **The free mode's stuck board** (M4): the port's core routes both
-  modes through ContinueBoard / TryAgainBoard (docs/rules.md), but the
-  free-mode body `sub_0603F470` has no such states -- its no-moves stop
-  shows message 6 and waits for Start (the WinBox(2) menu, unported).
-  The free-mode build therefore shows the stage game's boards there.
+- **The free mode's menu** (M4, ported 2026-09-13: docs/hud_boxes.md 8
+  "The port"): WinBox(2), its trails, the shuffle and scatter flights
+  (PaiMove) and the free body's wait states run in all three modes. Left
+  open: the hover bar's gouraud table (a flat grey here), the scrolling
+  lists' sixth-row clipping and lamp rule (assumed), the player-count
+  list (one pad), and the flights' frame rate on the console (the logic
+  keeps time; the draw shows what it can).
 - **TryAgain's cursor target** (M3): the (0, 0) restore after a TryAgain
   restart is read from the code (the registration parks nothing and the
   Eve work is zeroed), not seen under BizHawk: reaching a no-moves stop
@@ -243,7 +252,8 @@ below.
   (BM_SCROLLX with a ring of columns) and a second layer for the frame,
   which the compositor does not offer yet.
 - **The map's Message strip and stage select** (M5): need the free
-  mode's re-entry (docs/map.md). The modes' map frames and palettes
+  mode's re-entry (docs/map.md). The free mode itself now takes its mode
+  and stage from 0x060A0E66 / 0x060A0E62 as `sub_06032494` does. The modes' map frames and palettes
   are seen (2026-09-10: Classic; Great Wall's blue and Beijing's purple
   frames in bizhawk/gw_probe.lua's and bj_probe.lua's map shots match
   the port's).

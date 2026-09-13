@@ -16,6 +16,7 @@
 #include "cursor.h"
 #include "timer.h"
 #include "score.h"
+#include "paimove.h"
 
 // States (+0x52).
 enum {
@@ -27,7 +28,13 @@ enum {
 	SH_CL_CONTINUE = 5,  // ContinueBoard is up (sub_060330F0): sub_06037038 polled
 	SH_CL_TRYAGAIN = 6,  // TryAgainBoard is up (0x06033116): sub_06037328 polled
 	SH_CL_PAUSED = 7,    // PauseBoard is up (sub_06033098): nothing runs until its result
-	SH_CL_DONE = 8       // the game over (sub_06033148) or a scene change: the port's end
+	SH_CL_DONE = 8,      // the game over (sub_06033148) or a scene change: the port's end
+	// The free-mode body's own states (sub_0603F470, docs/rules.md "Free mode"):
+	SH_CL_WAIT = 9,      // its state 4: a cleared or dead board waits for Start (or the menu's undo)
+	SH_CL_MENU = 10,     // its state 5: WinBox(2) is up (sub_0603E8A4(0) != 0) -- the platform runs it
+	SH_CL_SHUFFLE_OUT = 11,  // its state 6: the tiles flew to their kind piles; a button flies them back
+	SH_CL_SHUFFLE_BACK = 12, // its state 7: flying back to the board
+	SH_CL_SCATTER = 13   // its state 8: eight random re-placements, each a flight
 };
 
 // Events a frame can raise, for the platform (sounds are the original's
@@ -48,7 +55,19 @@ enum {
 	SH_EV_STAGE_BGM = 12,  // sub_06033D20(stage): the stage's song again
 	SH_EV_RESTART = 13,    // the board rebuilt from scratch (same or new deal): every tile changed
 	SH_EV_SCOREFX10 = 14,  // Beijing's ScoreEffect(player, arg * 10, a, b, cell): the value in tens
-	SH_EV_HITMARK = 15     // the Hit mark sub_0603E924(x, y, flag): cell = x, a = y, arg = flag (1: the particles fly sideways)
+	SH_EV_HITMARK = 15,    // the Hit mark sub_0603E924(x, y, flag): cell = x, a = y, arg = flag (1: the particles fly sideways)
+	SH_EV_MENU = 16,       // the free mode: Start pressed, open WinBox(2) (sub_0603E8A4(2, p)); arg = the player
+	SH_EV_TINT = 17        // sub_06033B60(1, arg): the picture's tint back on over arg frames (a restart after a clear)
+};
+
+// The menu's delayed effects (WaitEveExec from the WinBox(2) handlers):
+// the core counts the frames down and runs the routine.
+enum {
+	SH_ACT_NONE = 0,
+	SH_ACT_SCATTER,        // sub_06039F3A after 24 frames
+	SH_ACT_SHUFFLE,        // sub_06039FA8 after 16 frames
+	SH_ACT_RESTART_SAME,   // 0x060419C0 after 0x1C frames (sub_0603A022(-1): the same deal)
+	SH_ACT_RESTART_NEW     // 0x06041942 after 0x20 frames (sub_0603A022(n): stage n's new deal)
 };
 
 // A HUD box on screen (the cursor-over tests of docs/hints_undo.md 4 are
@@ -134,6 +153,16 @@ typedef struct {
 		int32_t off_x, off_y;     // +0x10/+0x14: the cursor's place carried by the slide, 16.16
 	} bj;
 	uint8_t bj_border;
+	// The free mode's menu and flights (docs/hud_boxes.md 8, docs/game.md
+	// "PaiMove"): +0x44 the flight, +0x59 inverted, the state-5 poll, the
+	// WaitEveExec'd effect, state 8's pass count (+0x50)
+	sh_flight_t flight;
+	uint8_t board_hidden;  // !+0x59: the drawer skips the board (a flight shows the tiles)
+	uint8_t menu_open;     // sub_0603E8A4(0): WinBox(2) is busy; the platform clears it when the menu is gone
+	uint8_t pending;       // SH_ACT_*: a menu effect waiting its frames
+	int16_t pending_frames;
+	uint8_t scatter_pass;
+	uint8_t kind_count[SH_KINDS + 1];   // +0x9A38 during a shuffle: tiles piled per kind (the wall face's 36th)
 	uint8_t registered;    // the Classic task exists (sub_0603EBC4 ran: dealt, building)
 	uint8_t go;            // GameMain +0x6F: 1 set by sub_06032D34, 2 once the mode saw it
 	int status;            // the last sub_06040786 result
@@ -182,6 +211,31 @@ void sh_classic_go(sh_classic_t *g);
 // 0 means "still open" and is ignored.
 void sh_classic_board_result(sh_classic_t *g, int result);
 static inline void sh_classic_unpause(sh_classic_t *g, int result) { sh_classic_board_result(g, result); }
+
+// The free mode's menu (WinBox(2), docs/hud_boxes.md 8), as the handlers
+// reach the mode task:
+//   sh_classic_menu_hint    sub_06039EBA -> 0x0604191E: +0x53 = 1 (light the hints)
+//   sh_classic_menu_undo    sub_06039F08 -> 0x06041934: +0x56 = 1 (one undo)
+//   sh_classic_menu_action  WaitEveExec(frames, f): the scatter, the shuffle
+//                           or a restart runs `frames` frames later (an
+//                           SH_ACT_RESTART_NEW with a stage change takes
+//                           the new layout; NULL keeps the current one)
+//   sh_classic_menu_closed  sub_0603E8A4(0) == 0: the menu is gone (state 5
+//                           re-tests the board on its next frame)
+void sh_classic_menu_hint(sh_classic_t *g);
+void sh_classic_menu_undo(sh_classic_t *g);
+void sh_classic_menu_action(sh_classic_t *g, int action, int frames, const void *layout);
+void sh_classic_menu_closed(sh_classic_t *g);
+
+// The free-mode body's shared states (WAIT .. SCATTER: the menu wait, the
+// flights) and its tail (the WaitEveExec'd effect, the PaiMove body), for
+// the three modes' frames: a frame hands sh_free_state the states its own
+// switch does not know (1 = handled) and runs sh_free_tail before its
+// cursor. The mode-specific parts (the cells' coordinates, the walls, the
+// restarts, Beijing's scatter snapshot and auto-removals) dispatch on
+// g->mode inside.
+int sh_free_state(sh_classic_t *g, const sh_cursor_in_t *in);
+void sh_free_tail(sh_classic_t *g);
 
 // Test hook: every tile gone at once (the next frame's status test sees
 // the clear).

@@ -54,6 +54,16 @@ void sh_beijing_go(sh_classic_t *g);
 void sh_beijing_board_result(sh_classic_t *g, int result);
 void sh_beijing_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_frame);
 void sh_beijing_debug_clear(sh_classic_t *g);
+
+// The free-mode menu's restarts, 0x0604A1FC (the same deal, sub_060468D2)
+// and 0x0604A170 (a new deal, sub_06046724), with the plain frame and the
+// scores reset; the scatter's snapshot (sub_060481C8) and its end
+// (0x0604A0xx): the auto-removal scan from the top -- 1 when a chain was
+// removed and the removal state runs, 0 when play resumes at once (the
+// snapshot dropped).
+void sh_beijing_restart(sh_classic_t *g, int same);
+void sh_beijing_snapshot(sh_classic_t *g);
+int sh_beijing_scatter_end(sh_classic_t *g);
 void sh_beijing_debug_stuck(sh_classic_t *g);
 static inline void sh_beijing_faces(sh_classic_t *g, const sh_face_info_t *faces) { g->faces = faces; }
 // sub_06048E8E for one cell: the directions it can slide in, bit 1 << dir.

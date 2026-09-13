@@ -92,7 +92,7 @@ SECTIONS {
   /* The scenes' statics overlay one region: only one scene runs at a
      time (platform/lp_game.h; LP_SceneWipe zeroes the region on entry). */
   OVERLAY ALIGN(4) : NOCROSSREFS {
-    .scene_classic { obj/platform/lp_scene_classic.o(.bss .bss.* COMMON) }
+    .scene_classic { obj/platform/lp_scene_classic.o(.bss .bss.* COMMON) obj/platform/lp_winbox.o(.bss .bss.* COMMON) }
     .scene_map     { obj/platform/lp_scene_map.o(.bss .bss.* COMMON) }
     .scene_gallery { obj/platform/lp_scene_gallery.o(.bss .bss.* COMMON) }
     .scene_title   { obj/platform/lp_scene_title.o(.bss .bss.* COMMON) }

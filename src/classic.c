@@ -8,6 +8,8 @@
 #include <string.h>
 
 #include "classic.h"
+#include "greatwall.h"
+#include "beijing.h"
 
 static void Event(sh_classic_t *g, int type, int arg, int cell)
 {
@@ -462,6 +464,235 @@ static void SameDeal(sh_classic_t *g)
 	g->placed = 0;
 }
 
+// --- the free-mode menu's effects (docs/hud_boxes.md 8, docs/rules.md) ----------
+
+// A cell's flight coordinates as the list builders write them: Classic
+// (0x06041392..) x = origin x + col * 8, y = origin y + row * 10, z =
+// layer * 4; Great Wall (0x060444F4..) col * 8, row * 20, z 0; Beijing
+// (sub_06049A70) col * 16, row * 20, z 0.
+static void CellXYZ(const sh_classic_t *g, unsigned c, int16_t *x, int16_t *y, int16_t *z)
+{
+	const sh_board_t *b = &g->board;
+
+	if (g->mode == 1) {
+		*x = (int16_t) (b->origin_x + GW_COL(c) * 8);
+		*y = (int16_t) (b->origin_y + GW_ROW(c) * 20);
+		*z = 0;
+	} else if (g->mode == 2) {
+		*x = (int16_t) (b->origin_x + BJ_COL(c) * 16);
+		*y = (int16_t) (b->origin_y + BJ_ROW(c) * 20);
+		*z = 0;
+	} else {
+		unsigned layer = c / SH_GRID_LAYER, rem = c % SH_GRID_LAYER;
+		int row = (int) (rem / SH_GRID_COLS) - 1, col = (int) (rem % SH_GRID_COLS) - 2;
+
+		*x = (int16_t) (b->origin_x + col * 8);
+		*y = (int16_t) (b->origin_y + row * 10);
+		*z = (int16_t) (layer * 4);
+	}
+}
+
+// The flight list of every tile on the board in grid scan order (layer,
+// row, col), each at its cell (the from side); returns the count.
+static unsigned FlightList(sh_classic_t *g)
+{
+	sh_board_t *b = &g->board;
+	unsigned c, n = 0;
+
+	for (c = 0; c < SH_GRID_CELLS && n < SH_FLIGHT_MAX; ++c) {
+		uint8_t f = b->cell[c].face;
+
+		if (f) {
+			sh_flight_tile_t *t = &g->flight.t[n++];
+
+			t->face = f;
+			CellXYZ(g, c, &t->x0, &t->y0, &t->z0);
+			t->x1 = t->x0;             // the scatter's list starts with to = from
+			t->y1 = t->y0;
+			t->z1 = t->z0;
+		}
+	}
+	g->flight.n = (uint16_t) n;
+	return n;
+}
+
+// sub_06041868 (sub_06044A60, sub_0604A0BE): every entry's target is its
+// face's cell (the list is matched by face, and faces are unique ids);
+// the wall face 0x93 has no record and keeps its target.
+static void FlightTargetsHome(sh_classic_t *g)
+{
+	unsigned i;
+
+	for (i = 0; i < g->flight.n; ++i) {
+		sh_flight_tile_t *t = &g->flight.t[i];
+		int16_t c;
+
+		if (t->face == 0 || t->face > SH_TILES)
+			continue;
+		c = g->board.tile[t->face - 1].cell;
+		if (c >= 0)
+			CellXYZ(g, (unsigned) c, &t->x1, &t->y1, &t->z1);
+	}
+}
+
+// sub_060412F4, the menu's shuffle: every tile flies to its kind's pile
+// -- nine piles a row at x = kind % 9 * 32 + 36, y = kind / 9 * 40 + 64,
+// stacked 4 px a tile (the wall face 0x93 makes a 37th kind) -- over 0x28
+// frames; the board is not drawn meanwhile. Nothing on the board changes.
+// Great Wall's piles sit at (28, 40) (sub_06044460), Beijing's at Classic's
+// (36, 64); their wall tiles fly outward instead, to the box 220 wide and
+// 200 high around (160, 120): the farther axis to its edge, the other in
+// proportion (0x060445BA..). Beijing takes its cell frame down meanwhile
+// (sub_0603948A(-1)).
+static void ShuffleStart(sh_classic_t *g)
+{
+	unsigned i;
+	int px = g->mode == 1 ? 28 : 36, py = g->mode == 1 ? 40 : 64;
+
+	memset(g->kind_count, 0, sizeof g->kind_count);
+	FlightList(g);
+	for (i = 0; i < g->flight.n; ++i) {
+		sh_flight_tile_t *t = &g->flight.t[i];
+		unsigned kind = (t->face - 1u) >> 2;
+
+		if (g->mode != 0 && t->face == 0x93) {
+			int dx = t->x0 - 160, dy = t->y0 - 120;
+			int adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
+
+			if (ady < adx) {
+				t->x1 = (int16_t) (dx * 220 / adx + 160);
+				t->y1 = (int16_t) (dy * 220 / adx + 120);
+			} else {
+				t->x1 = (int16_t) (ady ? dx * 200 / ady + 160 : 160);
+				t->y1 = (int16_t) (ady ? dy * 200 / ady + 120 : 120);
+			}
+			t->z1 = 0;
+			continue;
+		}
+		if (kind > SH_KINDS)
+			kind = SH_KINDS;
+		t->x1 = (int16_t) (kind % 9 * 32 + px);
+		t->y1 = (int16_t) (kind / 9 * 40 + py);
+		t->z1 = (int16_t) (g->kind_count[kind] * 4);
+		g->kind_count[kind]++;
+	}
+	sh_flight_start(&g->flight, 0x28);
+	g->board_hidden = 1;
+	if (g->mode == 2)
+		g->bj_border = 2;
+	g->state = SH_CL_SHUFFLE_OUT;
+}
+
+// 0x0603F7E2 (state 6 on a button): back to the cells over 0x28 frames.
+static void ShuffleBack(sh_classic_t *g)
+{
+	FlightTargetsHome(g);
+	sh_flight_retarget(&g->flight, 0x28);
+	g->board_hidden = 1;
+}
+
+// sub_06041730, one scatter pass: every on-board tile's cell state is
+// cleared, then each tile in record order trades places with a random
+// on-board tile (Random() * N >> 16, the N-th on-board record), records
+// and cells both; then the targets follow the faces (sub_06041868).
+static void ScatterPass(sh_classic_t *g)
+{
+	sh_board_t *b = &g->board;
+	unsigned i, n = 0;
+
+	for (i = 0; i < SH_TILES; ++i)
+		if (b->tile[i].cell >= 0) {
+			++n;
+			b->cell[b->tile[i].cell].state = 0;
+		}
+	for (i = 0; i < SH_TILES; ++i) {
+		unsigned r, j;
+		int16_t ci, cj;
+		sh_tile_t tmp;
+		sh_cell_t ctmp;
+
+		if (b->tile[i].cell < 0)
+			continue;
+		r = ((sh_rng_next(g->rng) & 0xFFFF) * n) >> 16;
+		for (j = 0; j < SH_TILES; ++j)
+			if (b->tile[j].cell >= 0) {
+				if (r == 0)
+					break;
+				--r;
+			}
+		if (j >= SH_TILES)
+			continue;
+		tmp = b->tile[i];
+		b->tile[i] = b->tile[j];
+		b->tile[j] = tmp;
+		ci = b->tile[i].cell;
+		cj = b->tile[j].cell;
+		ctmp = b->cell[ci];
+		b->cell[ci] = b->cell[cj];
+		b->cell[cj] = ctmp;
+	}
+	if (g->mode == 0)
+		sh_board_visibility(b);
+	FlightTargetsHome(g);
+}
+
+// sub_0604158C, the menu's scatter: hints off, the selections dropped,
+// the message off, then eight passes each flown (9 frames the first).
+static void ScatterStart(sh_classic_t *g)
+{
+	g->hint_lit = 0;
+	g->hint_req = 0;
+	g->board.player[0].selected = 0;
+	g->board.player[1].selected = 0;
+	if (g->mode == 2) {
+		g->bj.sel = 0;                       // +0x6605 / +0x6629
+		sh_beijing_snapshot(g);              // sub_060481C8: the scatter can be undone
+	}
+	Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
+	FlightList(g);
+	ScatterPass(g);
+	sh_flight_start(&g->flight, 9);
+	g->scatter_pass = 0;
+	g->board_hidden = 1;
+	g->state = SH_CL_SCATTER;
+}
+
+// 0x060419C0 (the same deal) / 0x06041942 (a new deal of 0x0609E5B8):
+// an empty board that had been dealt gets its picture tinted again
+// (sub_06033B60(1, 0x32)); the deal (sub_0604045C keeps the face grid;
+// sub_0604026C deals afresh), the cursors enabled (sub_0604FFEC(2, 4,
+// 1)), state 0 with +0x58 = 0 and the board drawn.
+static void Restart(sh_classic_t *g, int same)
+{
+	if (g->board.left == 0 && g->placed != 0)
+		Event(g, SH_EV_TINT, 0x32, -1);
+	if (g->mode == 1)
+		sh_greatwall_restart(g, same);
+	else if (g->mode == 2)
+		sh_beijing_restart(g, same);
+	else if (same)
+		SameDeal(g);
+	else {
+		sh_board_deal(&g->board, g->layout, g->rng, g->shuffle_option);
+		memset(g->board.cell, 0, sizeof g->board.cell);
+		g->board.left = 0;
+		g->build_i = SH_GRID_ORIGIN;
+		g->placed = 0;
+	}
+	sh_flight_kill(&g->flight);
+	sh_cursor_enable(&g->cursor, 1);
+	g->hint_req = 0;
+	g->hint_lit = 0;
+	g->undo_req = 0;
+	g->snapshots = 0;
+	g->face_down = 0;
+	g->board_hidden = 0;
+	g->menu_open = 0;
+	g->state = SH_CL_BUILDUP;
+	Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
+	Event(g, SH_EV_RESTART, same ? 1 : 2, -1);
+}
+
 void sh_classic_board_result(sh_classic_t *g, int result)
 {
 	if (result == 0)
@@ -550,6 +781,123 @@ void sh_classic_board_result(sh_classic_t *g, int result)
 	}
 }
 
+// --- the free-mode body's shared states and tail (classic.h) -----------------------
+
+int sh_free_state(sh_classic_t *g, const sh_cursor_in_t *in)
+{
+	switch (g->state) {
+	case SH_CL_WAIT:
+		// 0x0603F75C: the menu's undo (+0x56) revives the board (state 1,
+		// message off); else Start opens the menu (state 5).
+		if (g->undo_req) {
+			g->state = SH_CL_PLAY;
+			Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
+		} else if (in->start == 0) {
+			g->state = SH_CL_MENU;
+			g->menu_open = 1;
+			Event(g, SH_EV_MENU, 0, -1);
+		}
+		break;
+	case SH_CL_MENU:
+		// 0x0603F7A2: once sub_0603E8A4(0) reports the menu gone, the
+		// board is re-tested (+0x55 = 1): playable -> state 1 with the
+		// message off, else state 4.
+		if (!g->menu_open) {
+			g->changed = 1;
+			g->status = sh_board_status(&g->board);
+			if (g->status < 0) {
+				g->state = SH_CL_PLAY;
+				Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
+			} else
+				g->state = SH_CL_WAIT;
+		}
+		break;
+	case SH_CL_SHUFFLE_OUT:
+		// 0x0603F7E2: the piles stay until the cancel button or a pick /
+		// Start is pressed (sub_06023F22(2) == 0 or sub_06023BE6(2, 1) ==
+		// 0); then every tile flies back to its cell over 0x28 frames.
+		if (in->cancel == 0 || in->pick == 0 || in->start == 0) {
+			ShuffleBack(g);
+			g->state = SH_CL_SHUFFLE_BACK;
+		}
+		break;
+	case SH_CL_SHUFFLE_BACK:
+		// 0x0603F8A6: the flight done -> killed, the board drawn again,
+		// re-tested through state 5.
+		if (g->flight.done) {
+			sh_flight_kill(&g->flight);
+			g->board_hidden = 0;
+			g->changed = 1;
+			if (g->mode == 2)
+				g->bj_border = 0;            // sub_0603948A(0): the frame back
+			g->state = SH_CL_MENU;
+			g->menu_open = 0;
+		}
+		break;
+	case SH_CL_SCATTER:
+		// 0x0603F8C6: each flight done -> the next of eight passes, its
+		// flight 3 frames longer than the last (9, 12, .. 30); the last
+		// -> state 1, the board drawn and re-tested.
+		if (g->flight.done) {
+			if (++g->scatter_pass < 8) {
+				ScatterPass(g);
+				sh_flight_retarget(&g->flight, g->scatter_pass * 3 + 9);
+			} else {
+				sh_flight_kill(&g->flight);
+				g->board_hidden = 0;
+				g->changed = 1;
+				// Beijing (sub_06049D98's end): the auto-removal scan first
+				if (!(g->mode == 2 && sh_beijing_scatter_end(g)))
+					g->state = SH_CL_PLAY;
+			}
+		}
+		break;
+	case SH_CL_RESET:
+	case SH_CL_CONTINUE:
+	case SH_CL_TRYAGAIN:
+		// The boards' tasks run; the mode only polls them.
+		break;
+	default:
+		return 0;
+	}
+	return 1;
+}
+
+void sh_free_tail(sh_classic_t *g)
+{
+	int started = 0;
+
+	// The menu's WaitEveExec'd effect (registered after the mode: it
+	// counts in the same pass) and the PaiMove body (a task registered
+	// after the mode too; one it starts this frame runs from the next).
+	if (g->pending) {
+		if (--g->pending_frames <= 0) {
+			int act = g->pending;
+
+			g->pending = SH_ACT_NONE;
+			switch (act) {
+			case SH_ACT_SCATTER:
+				ScatterStart(g);
+				break;
+			case SH_ACT_SHUFFLE:
+				ShuffleStart(g);
+				break;
+			case SH_ACT_RESTART_SAME:
+				Restart(g, 1);
+				break;
+			case SH_ACT_RESTART_NEW:
+				Restart(g, 0);
+				break;
+			default:
+				break;
+			}
+			started = 1;
+		}
+	}
+	if (g->flight.active && !started)
+		sh_flight_frame(&g->flight);
+}
+
 void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_frame)
 {
 	g->nevents = 0;
@@ -569,6 +917,15 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 				sh_timer_op(g->timer, 5, 0);
 			g->state = SH_CL_PAUSED;
 			Event(g, SH_EV_PAUSE, 0, -1);
+			break;
+		}
+		// The free-mode body (sub_0603F470 state 1): Start with nothing
+		// dying and tiles on the board opens WinBox(2) (sub_0603E8A4(2,
+		// p)) and waits in its state 5.
+		if (g->free_mode && in->start == 0 && !g->animating && g->board.left != 0) {
+			g->state = SH_CL_MENU;
+			g->menu_open = 1;
+			Event(g, SH_EV_MENU, 0, -1);
 			break;
 		}
 		Picks(g, in);
@@ -593,12 +950,16 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 				Event(g, SH_EV_MESSAGE, 5, 2);   // sub_06033F56(5, 2): 128 frames
 				Event(g, SH_EV_BGM, 0x14, -1);
 			} else if (g->status == 1) {
+				// The stage body: 300 frames to ContinueBoard with BGM
+				// 0x17; the free-mode body (0x0603F5F4): 0x78 frames to
+				// its wait, the message until replaced, the music kept.
 				g->state = SH_CL_NOMOVES;
-				g->countdown = 300;
+				g->countdown = (int16_t) (g->free_mode ? 0x78 : 300);
 				if (g->timer)
 					sh_timer_op(g->timer, 5, 0);
 				Event(g, SH_EV_MESSAGE, 3, -1);
-				Event(g, SH_EV_BGM, 0x17, -1);
+				if (!g->free_mode)
+					Event(g, SH_EV_BGM, 0x17, -1);
 			}
 		}
 		// Time up (sub_0603443A(0, 0) == 0, stage game only: the API
@@ -623,9 +984,13 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 		// frames; then the board waits (state 4: Start, docs/rules.md).
 		if (--g->countdown <= 0) {
 			Event(g, SH_EV_REVEAL, 0x32, -1);
-			if (g->free_mode)
-				Event(g, SH_EV_MESSAGE, 6, -1);   // 0x0603F6D2: the dead-board notice, until Start
-			g->state = SH_CL_DONE;
+			if (g->free_mode) {
+				// 0x0603F6D2: message 6 until replaced, then its state 4:
+				// the board waits for Start (the menu) or the menu's undo
+				Event(g, SH_EV_MESSAGE, 6, -1);
+				g->state = SH_CL_WAIT;
+			} else
+				g->state = SH_CL_DONE;
 		}
 		break;
 	case SH_CL_PAUSED:
@@ -635,20 +1000,45 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 	case SH_CL_NOMOVES:
 		// 300 frames, then ContinueBoard (state 5; sub_060330F0: BGM 0x1A
 		// and the board, whose result comes through sh_classic_board_result).
+		// The free-mode body (0x0603F72A): 0x78 frames, then its state 4.
 		if (--g->countdown <= 0) {
+			if (g->free_mode) {
+				g->state = SH_CL_WAIT;
+				break;
+			}
 			Event(g, SH_EV_BGM, 0x1A, -1);
 			Event(g, SH_EV_CONTINUE, 0, -1);
 			g->state = SH_CL_CONTINUE;
 		}
 		break;
-	case SH_CL_RESET:
-	case SH_CL_CONTINUE:
-	case SH_CL_TRYAGAIN:
-		// The boards' tasks run; the mode only polls them.
-		break;
 	default:
+		sh_free_state(g, in);
 		break;
 	}
+	sh_free_tail(g);
 	// PlCur runs in the Player scope, after the mode (docs/cursor.md).
 	sh_cursor_frame(&g->cursor, in, game_frame);
+}
+
+void sh_classic_menu_hint(sh_classic_t *g)
+{
+	g->hint_req = 1;
+}
+
+void sh_classic_menu_undo(sh_classic_t *g)
+{
+	g->undo_req = 1;
+}
+
+void sh_classic_menu_action(sh_classic_t *g, int action, int frames, const void *layout)
+{
+	g->pending = (uint8_t) action;
+	g->pending_frames = (int16_t) frames;
+	if (layout)
+		g->layout = (const uint32_t *) layout;   // Beijing's rows are bytes; its core reads them as such
+}
+
+void sh_classic_menu_closed(sh_classic_t *g)
+{
+	g->menu_open = 0;
 }

@@ -159,7 +159,14 @@ stage-1 (`docs/layouts.md`). Start opens WinBox(2) (`sub_0603A470`, body
 `sub_0603A022`, back to SelMain/title), help list (hint, undo, scatter,
 shuffle), settings (shuffle strength 0x060A0D95, BGM, stage list writing
 0x060A0E62[mode]). A cleared or dead board just waits for Start. The
-pause menu's item 3 re-enters it (`sub_0603348E(3)`).
+pause menu's item 3 re-enters it (`sub_0603348E(3)`). The body's states:
+0 build-up, 1 play (Start -> `sub_0603E8A4(2, p)`, state 5), 2 cleared
+(0x78 frames, then message 6, the reveal, state 4), 3 no moves (0x78
+frames, then state 4; the message stays, the music too), 4 wait (Start
+-> state 5; the menu's undo (+0x56) -> state 1), 5 the menu (poll
+`sub_0603E8A4(0)`; gone -> the board re-tested: state 1 or 4), 6 / 7 the
+shuffle's flights, 8 the scatter's (docs/game.md "PaiMove"). Ported
+2026-09-13 as `sh_free_state` (src/classic.c) for all three modes.
 
 ## Greatwall (mode 1)
 

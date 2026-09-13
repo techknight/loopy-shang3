@@ -144,6 +144,10 @@ NBG2_DESC = 0x0606FD64            # the NBG2 cell descriptor (PN = CG_GKEEP)
 GARC_CHAIN = 0x0606EBE4           # CG_GARC's 67 16-colour definitions (the stage game's HUD, 0x06032278)
 GARC_BASE = 0x022F0000            # loaded there; sprite ids from 0x0609E498 = 367 (Greatwall 340)
 GARC_ID_BASE = 367
+GORG32_CHAIN = 0x0606EB24         # CG_GORG's 19 256-colour plates and panels (the free-mode menu)
+GORG16_CHAIN = 0x0606EB64         # CG_GORG's 124 16-colour words
+GORG_BASE = 0x02300000            # loaded there (0x060322FC)
+WINBOX_LISTS = 0x06068CD8         # WinBox(2)'s sprite lists, 9 u32 per column x 3 (docs/hud_boxes.md 8)
 FREE_TABLE = 0x06066A20           # the free mode's picture table (index 0x060A0E61), 21 entries
 FREE_TABLE_N = 21
 TINT_TABLE = 0x060671BE           # sub_06033B60's picture tint: 6 x {r, g, b} s16
@@ -436,6 +440,10 @@ class Store:
         for label, addr, definer in GAME_CHAINS:
             out[label] = self.cut_chain(addr, definer, label)
         out['garc'] = self.cut_chain(GARC_CHAIN, '16', 'garc', base=GARC_BASE)
+        # the free-mode menu WinBox(2) (docs/hud_boxes.md 8): CG_GORG's
+        # 256-colour plates and panels and its 16-colour words (0x060322FC)
+        out['gorg32'] = self.cut_chain(GORG32_CHAIN, '32k_256', 'gorg32', base=GORG_BASE)
+        out['gorg16'] = self.cut_chain(GORG16_CHAIN, '16', 'gorg16', base=GORG_BASE)
         block = out['nbg2'][0]
         out['nbg2_block'] = [block]
         cells = self.nbg2_cells(0, NBG2_CLASSIC_LAST)

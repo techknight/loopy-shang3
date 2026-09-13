@@ -1897,6 +1897,15 @@ void sh_beijing_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 			Event(g, SH_EV_PAUSE, 0, -1);
 			break;
 		}
+		// the free body (0x06045742): Start with nothing dying or sliding
+		// and tiles on the board opens WinBox(2)
+		if (g->free_mode && in->start == 0 && !g->gw_pending && !g->bj.dir && g->board.left != 0) {
+			g->state = SH_CL_MENU;
+			g->menu_open = 1;
+			PlayerReset(g);
+			Event(g, SH_EV_MENU, 0, -1);
+			break;
+		}
 		Pad(g, in);
 		Collision(g);
 		Hints(g);
@@ -1922,7 +1931,8 @@ void sh_beijing_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 				if (g->timer)
 					sh_timer_op(g->timer, 5, 0);
 				Event(g, SH_EV_MESSAGE, 3, -1);
-				Event(g, SH_EV_BGM, 0x17, -1);
+				if (!g->free_mode)
+					Event(g, SH_EV_BGM, 0x17, -1);
 				g->cursor.in.picking = 0;
 			}
 			if (g->state == SH_CL_PLAY && g->timer && sh_timer_op(g->timer, 0, 0) == 0) {
@@ -1940,24 +1950,65 @@ void sh_beijing_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 			break;
 		if (!ClearOne(g)) {
 			Event(g, SH_EV_REVEAL, 0x32, -1);
-			if (g->free_mode)
+			if (g->free_mode) {
 				Event(g, SH_EV_MESSAGE, 6, -1);
-			g->state = SH_CL_DONE;
+				g->state = SH_CL_WAIT;       // the free body waits for Start
+			} else
+				g->state = SH_CL_DONE;
 		}
 		break;
 	case SH_CL_NOMOVES:
 		if (g->countdown-- == 0) {
+			if (g->free_mode) {
+				g->state = SH_CL_WAIT;
+				break;
+			}
 			Event(g, SH_EV_BGM, 0x1A, -1);
 			Event(g, SH_EV_CONTINUE, 0, -1);
 			g->state = SH_CL_CONTINUE;
 		}
 		break;
 	default:
+		sh_free_state(g, in);            // the menu wait and the flights
 		break;
 	}
+	sh_free_tail(g);
 	// the drawer, after the body: the dying counts and removals, then
 	// its copies
 	Animate(g);
 	Shadow(g);
 	sh_cursor_frame(&g->cursor, in, game_frame);
+}
+
+void sh_beijing_restart(sh_classic_t *g, int same)
+{
+	g->bj.removing = 0;
+	if (same)
+		SameDeal(g);
+	else
+		Deal(g);
+	PlayerReset(g);
+	g->bj_border = 0;                        // sub_0603948A(0)
+	g->gw_pending = 0;
+	g->state = SH_CL_BUILDUP;
+}
+
+void sh_beijing_snapshot(sh_classic_t *g)
+{
+	Snapshot(g);
+}
+
+int sh_beijing_scatter_end(sh_classic_t *g)
+{
+	g->build_col = 0;                        // +0x662C / +0x662E: the scan from the top
+	g->build_row = 0;
+	if (AutoRemove(g)) {
+		g->bj.removing = 1;                  // its state 1: the removal pass, 10 frames a chain
+		g->countdown = 10;
+		g->state = SH_CL_BUILDUP;
+		return 1;
+	}
+	if (g->snapshots)
+		g->snapshots--;                      // nothing to remove: the scatter's snapshot dropped
+	return 0;
 }

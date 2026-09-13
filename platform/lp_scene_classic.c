@@ -52,6 +52,7 @@ int LP_SoundUp(void);
 #include "sh_bonus.h"
 #include "greatwall.h"
 #include "beijing.h"
+#include "lp_winbox.h"
 
 static sh_classic_t game;
 
@@ -163,6 +164,8 @@ static struct {
 } demo;
 static uint8_t demo_msg[144 * 16];   // GARC definition 0x21
 static int stage;      // the stage 0x0609E5B8 - 1 mod 30
+static int leave_next; // the free-mode menu's scene change (LP_NEXT_*), once the fade is done
+static uint8_t prev_hidden;   // the core's +0x59 last frame (a flight hides the board)
 static int pic_index;  // the picture: the free mode's table entry 0x060A0E61
 static uint8_t bonus_stage;    // sh_stage_pic < 0: a bonus stage (CG_BNS, docs/bonus.md)
 static uint8_t bonus_pal_on;   // the tile region holds the bonus sprites' colours
@@ -810,6 +813,8 @@ static void BjFrame(void)
 {
 	int base = game.bj_border ? 10 : 2, i;
 
+	if (game.bj_border == 2)                 // sub_0603948A(-1): no frame during a shuffle
+		return;
 	CellRect(base, 3, 4);
 	for (i = 1; i < 32; ++i)
 		CellRect(base + 1, 3 + i, 4);
@@ -861,6 +866,8 @@ static void Board(void)
 	const sh_board_t *b = &game.board;
 	int layer;
 
+	if (game.board_hidden)                   // +0x59 = 0: a flight shows the tiles
+		return;
 	if (game.mode == 1) {
 		GwBoard();
 		return;
@@ -898,6 +905,8 @@ static void ComposeClip(void)
 	TilesLeft();
 	HudCells();
 	Board();
+	if (!STAGE_MODE && !lp_game.demo)
+		LP_WinBoxCompose(board_img, clip_x0, clip_y0, clip_x1, clip_y1);   // the free-mode menu, over the tiles
 	BonusCompose();                          // the bonus game: buckets 6 and 0
 	StageBoardFrame();                       // bucket 0, on top, while it is up
 	MenuDraw();                              // the boards, bucket 0
@@ -2872,6 +2881,235 @@ static void DemoMessDraw(void)
 
 // --- the scene ---------------------------------------------------------------------
 
+// --- WinBox(2), the free-mode menu (platform/lp_winbox.c), and PaiMove's draw -------
+
+// The fixed region's entry nearest a Saturn RGB555 word (0BBBBBGGGGGRRRRR),
+// from the palette's untinted sources (the fades apply on top).
+uint8_t LP_WinBoxColour(uint16_t sat)
+{
+	int r = sat & 31, g = (sat >> 5) & 31, b = (sat >> 10) & 31;
+	unsigned i, best = 1, bestd = ~0u;
+
+	for (i = 1; i <= SH_PAL_FIXED_N; ++i) {
+		uint16_t c = cur_pal_base(i);
+		int dr = ((c >> 10) & 31) - r, dg = ((c >> 5) & 31) - g, db = (c & 31) - b;
+		unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
+
+		if (d < bestd) {
+			bestd = d;
+			best = i;
+		}
+	}
+	return (uint8_t) best;
+}
+
+// The free mode's layout for 0x0609E5B8 = n: entry n - 1 mod 30 of the
+// mode's table (docs/game.md).
+static const void *FreeLayout(int n)
+{
+	int k = (n + 29) % 30;
+
+	if (lp_game.mode == 1)
+		return sh_layout_greatwall[k];
+	if (lp_game.mode == 2)
+		return sh_layout_beijing[k];
+	return sh_layout_classic[k];
+}
+
+// sub_0603348E: the scene change behind the menu's game list and mode
+// list -- the fades (sub_0602745A / sub_0602749C) and the next scene once
+// they are done.
+static void MenuLeave(int next)
+{
+	static const int8_t black[3] = { -31, -31, -31 };
+	int8_t from_a[3], from_b[3];
+	int k;
+
+	for (k = 0; k < 3; ++k) {
+		from_a[k] = (int8_t) off_a[k];
+		from_b[k] = (int8_t) off_b[k];
+	}
+	LP_ColRampStart(&fade_a, 0x28, -1, -1, from_a, black);
+	LP_ColRampStart(&fade_b, 0x28, -1, -1, from_b, black);
+	leave_next = next;
+#ifdef SH_HAVE_AUDIO
+	if (LP_SoundUp())
+		LPS_MusicFadeOut(0x28 * 1000 / 60);
+#endif
+}
+
+// sub_0603380A(1, s): the tile set switched (0x060A0D9E, 0x0609E5A0, the
+// sheet reloaded); the port rebuilds the palette and the board image.
+static void TileSetSwitch(int s)
+{
+	style = s;
+	LP_LzUnpack(tiles, &sh_tile_lz[lp_game.mode == 1 ? 3 + style : style]);
+	LP_LzUnpack(delfx_pix, &sh_delfx_lz[style]);
+	TintReset();
+	LayerPalette();
+	PhotoPalette();
+	ShadowLutBuild();
+	ComposeAll();
+}
+
+// sub_060339C2(1) -> sub_06033A04: the free mode's picture 0x060A0E61
+// loaded, tinted as a stage's is (sub_06033B60(1, 1)); an empty board's
+// dealt count is dropped so a restart does not tint it twice
+// (LeftPai(3, 0) when LeftPai(0) == 0).
+static void PictureSwitch(int n)
+{
+	int k;
+
+	pic_index = sh_free_pic[n < 21 ? n : 0];
+	LP_LzUnpack(pic, &sh_st_lz[pic_index]);
+	for (k = 0; k < 3; ++k)
+		tint_off[k] = sh_tint[lp_game.mode][k];
+	ramp.active = 0;
+	TintReset();
+	LayerPalette();
+	PhotoPalette();
+	ShadowLutBuild();
+	ComposeAll();
+	if (game.board.left == 0)
+		game.placed = 0;
+}
+
+void LP_WinBoxEffect(int what, int arg)
+{
+	switch (what) {
+	case LP_WB_HINT:
+		sh_classic_menu_hint(&game);
+		break;
+	case LP_WB_UNDO:
+		sh_classic_menu_undo(&game);
+		break;
+	case LP_WB_SCATTER:
+		sh_classic_menu_action(&game, SH_ACT_SCATTER, 0x18, NULL);
+		break;
+	case LP_WB_SHUFFLE:
+		sh_classic_menu_action(&game, SH_ACT_SHUFFLE, 0x10, NULL);
+		break;
+	case LP_WB_RESTART_STAGE:
+		// sub_0603A022(n): the chosen BGM, 0x0609E5B8 = n, the new deal
+		// in 0x20 frames
+		if (lp_game.bgm_choice >= 0)
+			LP_SfxPlayBgm(LP_SfxStageSong((unsigned) lp_game.bgm_choice));
+		lp_game.stage = (uint16_t) arg;
+		stage = (arg + 29) % 30;
+		sh_classic_menu_action(&game, SH_ACT_RESTART_NEW, 0x20, FreeLayout(arg));
+		break;
+	case LP_WB_RESTART_SAME:
+		if (lp_game.bgm_choice >= 0)
+			LP_SfxPlayBgm(LP_SfxStageSong((unsigned) lp_game.bgm_choice));
+		sh_classic_menu_action(&game, SH_ACT_RESTART_SAME, 0x1C, NULL);
+		break;
+	case LP_WB_TILESET:
+		TileSetSwitch(arg);
+		break;
+	case LP_WB_PICTURE:
+		PictureSwitch(arg);
+		break;
+	case LP_WB_CURSOR_STYLE:
+		sh_cursor_style(&game.cursor, arg);
+		break;
+	case LP_WB_BGM:
+		LP_SfxPlayBgm(LP_SfxStageSong((unsigned) arg));
+		break;
+	case LP_WB_MODE:
+		MenuLeave(LP_NEXT_CLASSIC);          // sub_0603348E(0): GameMain again, the free mode kept
+		break;
+	case LP_WB_SELECT:
+		lp_game.free_mode = 0;               // sub_0603348E(1): 0x0609E5B0 = 0, 0x0609E59D = 1
+		lp_game.reentered = 1;
+		MenuLeave(LP_NEXT_SELECT);
+		break;
+	case LP_WB_TITLE:
+		lp_game.title_from = 1;              // sub_0603348E(2): the title's menu at item 0
+		MenuLeave(LP_NEXT_TITLE);
+		break;
+	case LP_WB_MESSAGE_OFF:
+		MessageSet(-1, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+// An 8bpp sprite with index 0 transparent into the framebuffer, clipped
+// to the screen; the caller touches. A 16-wide row without a transparent
+// pixel (the tile faces, bar a few corner pixels) is copied as four words.
+LP_RAMLEAF
+static void FbBlitDef(const uint8_t *blob, const sh_def_t *d, int x, int y)
+{
+	uint8_t *fb = LP_Fb();
+	int sx = x + d->hx, sy = y + d->hy;
+	int x0 = sx < 0 ? -sx : 0, y0 = sy < 0 ? -sy : 0;
+	int x1 = sx + d->w > LP_FB_W ? LP_FB_W - sx : d->w;
+	int y1 = sy + d->h > LP_FB_H ? LP_FB_H - sy : d->h;
+	int r, c;
+
+	for (r = y0; r < y1; ++r) {
+		const uint8_t *s = blob + d->off + r * d->w + x0;
+		uint8_t *dst = fb + (sy + r) * LP_FB_W + sx + x0;
+
+		if (x1 - x0 == 16 && (((uintptr_t) s | (uintptr_t) dst) & 3) == 0) {
+			const uint32_t *sw = (const uint32_t *) s;
+			uint32_t *dw = (uint32_t *) dst;
+			uint32_t w0 = sw[0], w1 = sw[1], w2 = sw[2], w3 = sw[3];
+
+			// any zero byte in the four words? (the has-zero trick)
+#define HASZERO(v) ((((v) - 0x01010101u) & ~(v) & 0x80808080u) != 0)
+			if (!(HASZERO(w0) || HASZERO(w1) || HASZERO(w2) || HASZERO(w3))) {
+				dw[0] = w0;
+				dw[1] = w1;
+				dw[2] = w2;
+				dw[3] = w3;
+				continue;
+			}
+#undef HASZERO
+		}
+		for (c = x0; c < x1; ++c, ++s, ++dst)
+			if (*s)
+				*dst = *s;
+	}
+}
+
+// PaiMove's draw (0x06039BCC..): every flying tile back to front, the
+// face's sprite and its two full edge pieces (docs/game.md "PaiMove").
+static void FlightDraw(void)
+{
+	uint8_t order[SH_FLIGHT_MAX];
+	unsigned n, i;
+
+	if (!game.flight.active)
+		return;
+	n = sh_flight_order(&game.flight, game.mode, order);
+	LP_FbTouch(0, 0, LP_FB_W, LP_FB_H);              // the tiles may fly anywhere (the walls reach the edges)
+	for (i = 0; i < n; ++i) {
+		const sh_flight_tile_t *t = &game.flight.t[order[i]];
+		unsigned face = t->face < 148 ? t->face : 147;
+		int x, y;
+
+		sh_flight_point(&game.flight, order[i], game.mode, &x, &y);
+		x -= CROP_X;
+		if (game.mode == 1) {
+			int wall = face == GW_WALL;
+
+			FbBlitDef(tiles, &sh_tile_def_b[wall ? sh_tile_face[style][147].cell : sh_tile_face[style][face].cell], x, y);
+			FbBlitDef(tiles, &sh_tile_def_b[wall ? 0x9B : 0x9A], x, y);
+			FbBlitDef(tiles, &sh_tile_def_b[wall ? 0x99 : 0x98], x, y);
+		} else {
+			// the edge sets: 1 for the wall face 0x93 (0xB2 / 0xA9), 2 for
+			// 0x91 and 0x92 (0xB5 / 0xAC), else 0 (0xAF / 0xA6)
+			int set = face == 0x93 ? 1 : (face == 0x91 || face == 0x92) ? 2 : 0;
+
+			FbBlitDef(tiles, &sh_tile_def_a[sh_tile_face[style][face].cell], x, y);
+			FbBlitDef(tiles, &sh_tile_def_a[sh_tile_edge[style][set][0][3]], x, y);
+			FbBlitDef(tiles, &sh_tile_def_a[sh_tile_edge[style][set][1][3]], x, y);
+		}
+	}
+}
+
 int LP_SceneClassic(void)
 {
 	sh_cursor_in_t in;
@@ -2915,8 +3153,19 @@ int LP_SceneClassic(void)
 		faces[i].time = sh_tile_face[style][i].time;
 	}
 	} else {
-	stage = 29;
-	pic_index = sh_free_pic[0];
+	// sub_06032494 in the free mode: re-entered (0x0609E59D, which
+	// TitleMain sets) takes the mode from 0x060A0E66, else records it
+	// there; the stage is 0x060A0E62[mode] either way, and the layout
+	// is stage - 1 mod 30 (docs/game.md); the picture 0x060A0E61's.
+	if (lp_game.reentered)
+		lp_game.mode = (uint8_t) (lp_game.free_sel < 3 ? lp_game.free_sel : 0);
+	else
+		lp_game.free_sel = lp_game.mode;
+	lp_game.stage = lp_game.free_stage[lp_game.mode];
+	stage = (lp_game.stage + 29) % 30;
+	pic_index = sh_free_pic[lp_game.free_pic < 21 ? lp_game.free_pic : 0];
+	crop_x = lp_game.mode == 2 ? 27 : 34;
+	leave_next = 0;
 	}
 	TintReset();
 	reserve_base[PAL_WHITE - SH_PAL_TINT_BASE] = 0x7FFF;
@@ -2986,6 +3235,8 @@ int LP_SceneClassic(void)
 	// docs/hud_boxes.md: no boxes in the free mode or with 0x060A0D98 = 0
 	if (!lp_game.option[LP_OPT_BOXES])
 		game.boxes_on = 0;
+	if (!STAGE_MODE)
+		LP_WinBoxInit(&game, CROP_X);     // sub_0603A470: the free mode's menu
 	// the cursor style 0x0609E5A1 = option 0x060A0D9F; the demo's is its
 	// count's (count % 4) % 3 (docs/config.md, docs/demo.md)
 	sh_cursor_style(&game.cursor, lp_game.demo ? (lp_game.demo_count % 4) % 3
@@ -3024,6 +3275,12 @@ int LP_SceneClassic(void)
 
 	for (;;) {
 		uint8_t sel;
+		// PaiMove's frames cost a whole-screen redraw each (144 tiles): the
+		// logic keeps the original's 60 Hz by the millisecond clock and a
+		// frame is drawn once it has caught up, so a flight lasts what it
+		// should and shows as many frames as the console can draw.
+		static uint32_t flight_ms;
+		static int flight_skipped;
 
 #ifdef LP_DEBUG_FRAME
 		uint32_t work_t0 = LP_ClockMS();
@@ -3242,6 +3499,37 @@ int LP_SceneClassic(void)
 				restarted = 1;
 			else if (e->type == SH_EV_GAMEOVER)
 				OverStart();           // its BGM 0x17 arrived as the event before it
+			else if (e->type == SH_EV_MENU)
+				LP_WinBoxOpen(e->arg); // sub_0603E8A4(2, p)
+			else if (e->type == SH_EV_TINT) {
+				// sub_06033B60(1, n): the picture's tint back over n frames
+				int8_t from[3], to[3];
+				int k;
+
+				for (k = 0; k < 3; ++k) {
+					from[k] = (int8_t) tint_off[k];
+					to[k] = sh_tint[lp_game.mode][k];
+				}
+				LP_ColRampStart(&ramp, e->arg, -1, -1, from, to);
+			}
+		}
+		if (!STAGE_MODE && !lp_game.demo) {
+			// WinBox(2) (a task after the mode's): its frame, and the
+			// mode's state-5 poll (sub_0603E8A4(0)) once it is gone
+			int mx, my, mw, mh;
+
+			LP_WinBoxFrame(&in);
+			if (game.menu_open && !LP_WinBoxBusy())
+				sh_classic_menu_closed(&game);
+			// its picture lives in the board image; recomposed when it changes
+			if (LP_WinBoxDirty(&mx, &my, &mw, &mh))
+				ComposeRect(mx, my, mw, mh);
+		}
+		if (game.board_hidden != prev_hidden) {
+			// the drawer's +0x59: the board hidden for a flight, or back
+			// (its cells may all have moved meanwhile)
+			prev_hidden = game.board_hidden;
+			restarted = 1;
 		}
 		for (i = 0; i < game.nevents; ++i)
 			if (game.events[i].type == SH_EV_DELFX) {
@@ -3381,6 +3669,20 @@ int LP_SceneClassic(void)
 			prev_left = game.board.left;
 		}
 
+		if (game.flight.active) {
+			uint32_t now = LP_ClockMS();
+
+			if (flight_ms == 0)
+				flight_ms = now;
+			flight_ms += (frame % 3) ? 17 : 16;
+			if (flight_ms + 16 < now && flight_skipped < 7) {
+				++flight_skipped;
+				continue;                    // behind: another logic frame before a draw
+			}
+			flight_skipped = 0;
+		} else
+			flight_ms = 0;
+
 #ifdef LP_DEBUG_FRAME
 		uint32_t work_t1 = LP_ClockMS();
 #endif
@@ -3407,6 +3709,7 @@ int LP_SceneClassic(void)
 			LP_FbTouch(0, 2, LP_FB_W, 2);
 		}
 #endif
+		FlightDraw();                        // PaiMove's tiles, in the tiles' place
 		// Bucket 6: above the tiles' buckets, under the cursor's NBG0.
 		MessageFrame();
 		ClearDraw();
@@ -3415,8 +3718,10 @@ int LP_SceneClassic(void)
 			DemoMessDraw();
 		OverDraw();                          // the letters: priority 7, above everything
 #ifdef LP_DEBUG_INPUT
-		LP_InputDebugCursor(game.cursor.x >> 16, game.cursor.y >> 16, (int) game.cursor.state, game.cursor.in.enabled,
-		                    game.cursor.in.active, game.cursor.in.picking, game.cursor.in.dx >> 16);
+		// S = the mode's state, E = the menu busy, A = the mode's menu
+		// poll, P = the pick flag, DX = the frame counter (a hang shows)
+		LP_InputDebugCursor(game.cursor.x >> 16, game.cursor.y >> 16, (int) game.state, LP_WinBoxBusy(),
+		                    game.menu_open, game.cursor.in.picking, (int) (frame & 0xFF));
 		LP_InputDebugDraw();
 #endif
 #ifdef LP_DEBUG_FRAME
@@ -3520,6 +3825,8 @@ int LP_SceneClassic(void)
 			lp_game.new_rank = 0;
 			return demo.next;
 		}
+		if (leave_next && !fade_a.active && !fade_b.active)
+			return leave_next;           // sub_0603348E from the free-mode menu, after its fade
 		if (STAGE_MODE) {
 		// sub_06033270 after the clear's exit fade: the score carried, the
 		// stage advanced (sub_0603339E: 0x0609E5B8 += 1), the map next

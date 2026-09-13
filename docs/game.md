@@ -102,6 +102,25 @@ count, +0x14FA done flag. Each frame it interpolates every entry
 (`0x0606893C[tileset][face*12+4] + 0xB8`). `sub_060398AA(list, frames)`
 re-targets a running PaiMove; `sub_06039E74(1)` polls "done", `(2)` kills it.
 
+Read further for the port (2026-09-13, `src/paimove.c`): the step is
+`sin((counter << 22) / duration)` (sub_06010CA4 over the 0x06010CD4 table, a
+quarter turn = 1.0), `pos = (from << 16) + (to - from) * k + 0x8000`; the sort
+key is `-(layer * 1024 + x + y)` (Great Wall: `x + y - layer * 1024 - 1024`)
+ascending, the first submitted ending on top; each entry draws at (x - z, y - z)
+(Great Wall (x + z, y + z)) the face's sprite and its two full edge pieces
+(0xAF / 0xA6; 0xB5 / 0xAC for faces 0x91 and 0x92; 0xB2 / 0xA9 for 0x93; sheet
+B 0x9A / 0x98, walls 0x9B / 0x99). The free mode's shuffle (`sub_060412F4`,
+"Show what's left") flies every tile to its kind's pile -- nine a row at
+x = kind % 9 * 32 + 36, y = kind / 9 * 40 + 64 (Great Wall 28, 40), stacked 4
+px a tile; Great Wall's and Beijing's walls fly outward to the 220 x 200 box
+around (160, 120) instead -- over 0x28 frames, waits for a button and flies
+them home; the scatter (`sub_0604158C`, "Shuffle tiles") clears every cell's
+state, trades each record's place with a random on-board record's
+(`Random() * N >> 16`, sub_06041730) and flies the tiles, eight passes of 9,
+12, .. 30 frames. Beijing snapshots before its scatter (sub_060481C8) and runs
+its auto-removal scan after (sub_06046B9E), dropping the snapshot when nothing
+was removed.
+
 ## The deal (`sub_0604026C`, 0x0604026C) -- exact algorithm
 
 Called from the registration and from "new deal" (try-again board result

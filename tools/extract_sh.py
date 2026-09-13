@@ -274,6 +274,66 @@ def main(argv):
                                 pal_file=spr.pal_file, pal_off=spr.pal_off)
         garc_hi_blobs.append(pack_sprites([alt], lut0)[0])
     golden['game.garc_hi'] = sha(b''.join(garc_hi_blobs))
+    # the free-mode menu WinBox(2) (docs/hud_boxes.md 8): CG_GORG's 19
+    # 256-colour plates and panels through the fixed region's nearest
+    # colours, raw (drawn from ROM: no scene RAM), and its 124 16-colour
+    # words kept as packed 4-bit values, drawn through a bank's LUT: a word
+    # shows in its own bank, the lit bank 7 or the grey bank 8 (CMDCOLR)
+    gorg32_pieces = [pack_sprites([spr], lut0) for spr in scene['gorg32']]
+    gorg32_blob = b''.join(b for b, _ in gorg32_pieces)
+    gorg32_defs = []
+    off = 0
+    for b, d in gorg32_pieces:
+        gw, gh, ghx, ghy, _ = d[0]
+        gorg32_defs.append((gw, gh, ghx, ghy, off))
+        off += len(b)
+    gorg16_defs = []
+    gorg16_packed = bytearray()
+    for spr in scene['gorg16']:
+        # packed two pixels a byte, the left pixel in the high nibble; a row
+        # of odd width ends on a half byte
+        stride = (spr.w + 1) // 2
+        gorg16_defs.append((spr.w, spr.h, spr.hx, spr.hy, len(gorg16_packed)))
+        for y in range(spr.h):
+            row = spr.pix[y * spr.w:(y + 1) * spr.w]
+            for x in range(0, spr.w, 2):
+                lo = row[x + 1] if x + 1 < spr.w else 0
+                gorg16_packed.append((row[x] << 4) | lo)
+        assert len(gorg16_packed) == gorg16_defs[-1][4] + stride * spr.h
+    gorg16_packed = bytes(gorg16_packed)
+    gorg16_bank = [spr.bank for spr in scene['gorg16']]
+    gorg_banks = sorted(set(gorg16_bank) | {7, 8})
+    gorg_bank_lut = []
+    for b in gorg_banks:
+        pal = store.bank16_palette(scene['gorg16'][0], b)
+        gorg_bank_lut.append(sh_pal.remap_lut(pal, cmap0, fixed_fallback)[:16])
+    golden['game.gorg32'] = sha(gorg32_blob)
+    golden['game.gorg32_def'] = sha(defs_bytes(gorg32_defs))
+    golden['game.gorg16'] = sha(gorg16_packed)
+    golden['game.gorg16_def'] = sha(defs_bytes(gorg16_defs) + bytes(gorg16_bank))
+    golden['game.gorg_bank'] = sha(bytes(gorg_banks) + b''.join(gorg_bank_lut))
+    # the menu's sprite lists (0x06068CD8, 9 u32 a column: the column's
+    # lists in order; 0 = none): {s16 x, y; {s16 def, dx, dy, bucket, set}..; -1}
+    winbox_lists = [[store.prog.u32(sh_sprites.WINBOX_LISTS + 4 * (c * 9 + k)) for k in range(9)] for c in range(3)]
+    winbox_addr = []
+    winbox_items = []
+    winbox_list_defs = []
+    for c in range(3):
+        for k in range(9):
+            a = winbox_lists[c][k]
+            if a == 0 or a in winbox_addr:
+                continue
+            winbox_addr.append(a)
+            first = len(winbox_items)
+            o = a + 4
+            while store.prog.s16(o) >= 0:
+                winbox_items.append(tuple(store.prog.s16(o + 2 * j) for j in range(5)))
+                o += 10
+            winbox_list_defs.append((store.prog.s16(a), store.prog.s16(a + 2), len(winbox_items) - first, first))
+    winbox_index = [[winbox_addr.index(a) if a else -1 for a in row] for row in winbox_lists]
+    golden['game.winbox_lists'] = sha(b''.join(struct.pack('>5h', *it) for it in winbox_items)
+                                      + b''.join(struct.pack('>4h', *d) for d in winbox_list_defs)
+                                      + bytes(i & 255 for row in winbox_index for i in row))
     # the shadow pieces the drawer submits after a tile's edges (sprite ids
     # 0x1D + 0x060689E8/F0[..], sh_game_edge), packed apart as well
     shadow_ids = sorted(set(sh_sprites.GAME16_ID_BASE_ID + v for k in store.edge_tables()['game'] for v in k if v))
@@ -358,6 +418,9 @@ def main(argv):
         for k, b in enumerate(garc_hi_blobs):
             gblobs.append((f'sh_blob_garchi{k}', len(b), sh_lz.compress(b), f'garchi{k}.lz'))
         gblobs.append(('sh_blob_scorefx', len(scorefx_blob), sh_lz.compress(scorefx_blob), 'scorefx.lz'))
+        # the menu's art stays raw: drawn straight from ROM
+        gblobs.append(('sh_blob_gorg32', len(gorg32_blob), gorg32_blob, 'gorg32.bin'))
+        gblobs.append(('sh_blob_gorg16', len(gorg16_packed), gorg16_packed, 'gorg16.bin'))
         gblobs.append(('sh_blob_msg', len(msg_blob), sh_lz.compress(msg_blob), 'msg.lz'))
         for name in TILE_SHEETS:
             lab = name[3:].lower()
@@ -574,6 +637,48 @@ def main(argv):
           f'#define SH_GARC_HI_N {len(garc_hi_ids)}',
           'static const uint8_t sh_garc_hi_id[SH_GARC_HI_N] = { ' + ', '.join(str(i) for i in garc_hi_ids) + ' };',
           'static const lp_lz_t sh_garc_hi_lz[SH_GARC_HI_N] = { ' + ', '.join(lz(f'sh_blob_garchi{k}') for k in range(len(garc_hi_ids))) + ' };',
+          '// The free-mode menu WinBox(2) (docs/hud_boxes.md 8): CG_GORG (0x060322FC).',
+          '// sh_gorg32_def: the 19 256-colour plates and panels (0x0606EB24), 8bpp',
+          '// rows in sh_blob_gorg32, RAW (not LZ): the scene draws them from ROM.',
+          '// sh_gorg16_def: the 124 16-colour words (0x0606EB64) as packed nibbles',
+          '// (two pixels a byte, the left one high, rows of (w + 1) / 2 bytes) in',
+          '// sh_blob_gorg16; a word\'s own palette bank is sh_gorg16_bank[def], and',
+          '// sh_gorg_bank_lut[k] maps nibbles to the merged palette for bank',
+          '// sh_gorg_bank_id[k] (banks 7 = the lit words, 8 = the grey ones).',
+          f'#define SH_GORG32_N {len(gorg32_defs)}',
+          f'#define SH_GORG16_N {len(gorg16_defs)}',
+          f'#define SH_GORG_BANKS {len(gorg_banks)}',
+          c_defs('sh_gorg32_def', gorg32_defs),
+          c_defs('sh_gorg16_def', gorg16_defs),
+          'static const uint8_t sh_gorg16_bank[SH_GORG16_N] = {',
+          '\t' + ', '.join(str(b) for b in gorg16_bank),
+          '};',
+          'static const uint8_t sh_gorg_bank_id[SH_GORG_BANKS] = { ' + ', '.join(str(b) for b in gorg_banks) + ' };',
+          'static const uint8_t sh_gorg_bank_lut[SH_GORG_BANKS][16] = {']
+    for b, lut in zip(gorg_banks, gorg_bank_lut):
+        g.append('\t{ ' + ', '.join(str(v) for v in lut) + ' },\t// bank ' + str(b))
+    g += ['};',
+          '// The menu\'s sprite lists (0x06068CD8): sh_winbox_list[i] is the list\'s',
+          '// origin and its items sh_winbox_item[first .. first + n); an item adds',
+          '// (dx, dy) to a running position and draws def (set 0 = 256-colour,',
+          '// 1 = 16-colour) there in the bucket. sh_winbox_lists[column][k] is the',
+          '// column\'s k-th list (-1 none): column 0 the top menu, 1 the settings /',
+          '// game / help lists, 2 the nine option lists.',
+          'typedef struct { int16_t def, dx, dy, bucket, set; } sh_winbox_item_t;',
+          'typedef struct { int16_t x, y; uint8_t n, first; } sh_winbox_list_t;',
+          f'#define SH_WINBOX_LISTS {len(winbox_list_defs)}',
+          f'static const sh_winbox_item_t sh_winbox_item[{len(winbox_items)}] = {{']
+    for it in winbox_items:
+        g.append('\t{ ' + ', '.join(str(v) for v in it) + ' },')
+    g += ['};',
+          'static const sh_winbox_list_t sh_winbox_list[SH_WINBOX_LISTS] = {']
+    for d in winbox_list_defs:
+        g.append('\t{ ' + ', '.join(str(v) for v in d) + ' },')
+    g += ['};',
+          'static const int8_t sh_winbox_lists[3][9] = {']
+    for row in winbox_index:
+        g.append('\t{ ' + ', '.join(str(v) for v in row) + ' },')
+    g += ['};',
           '// Message (docs/hud_boxes.md 1): sprite ids 0x42..0x4A by message id 0..8,',
           '// drawn at (160 + hx, y + hy), y = 226 stage game / 220 free mode / 188 Qingdao.',
           '#define SH_MSG_ID_BASE 0x42',
