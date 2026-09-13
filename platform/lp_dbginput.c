@@ -1,5 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // An input diagnostic for hardware runs (build with
 // CFLAGS_EXTRA=-DLP_DEBUG_INPUT): the raw pad and mouse registers, the

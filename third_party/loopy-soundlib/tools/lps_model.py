@@ -19,7 +19,7 @@ input through this and through the real driver's host build and requires the two
 wire logs to be **byte identical, timestamps included**. A difference is a build
 failure, which is the only thing that keeps the two from quietly diverging.
 
-Licence: GPL-3.0-or-later. See NOTICE.md.
+Licence: GPL-2.0-or-later. See NOTICE.md.
 """
 
 # --- lps_midi.c ------------------------------------------------------------

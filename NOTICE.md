@@ -6,15 +6,15 @@ Nothing from Shanghai: Triple Threat -- code, art, layouts, tables, music or
 sound -- is in this repository. Every such thing is extracted at build time
 from a Saturn disc image the user supplies (see README.md).
 
-## Provenance
+## Third-party code
 
 | Path | Origin | Licence |
 |---|---|---|
-| `boot/`, `include/`, `tools/*.ld`, `tools/fixrom.py`, `platform/serial.c` | Kasami's loopy-homebrew-template, by way of loopy-sopwith, loopy-maniac, loopy-shamus and loopy-puzzlebobble | zlib (template); adaptations GPL-2.0-or-later |
-| `platform/lp_*.c`, `platform/lp_*.h` | loopy-puzzlebobble's Casio Loopy backend (Derek Quenneville), same author as this port | GPL-2.0-or-later |
-| `third_party/loopy-soundlib/` | loopy-soundlib, same author (see its `VENDORED.md`) | GPL-2.0-or-later |
-| `tools/cited.py` | loopy-puzzlebobble | GPL-2.0-or-later |
-| everything else | this port | GPL-2.0-or-later |
+| `boot/`, `include/`, `tools/*.ld`, `tools/fixrom.py`, `platform/serial.c`, the SCI1 setup in `third_party/loopy-soundlib/lps/lps_port.h` | [Kasami's loopy-homebrew-template](https://github.com/kasamikona/loopy-homebrew-template), altered for this port | zlib (notice in `LICENSE-loopy-template.txt`); alterations GPL-2.0-or-later |
+| the event-stream sequencer and sounding-note bitmaps in `third_party/loopy-soundlib/lps/lps_seq.*` and `lps_midi.*` | adapted from [LoopyDOOM](https://github.com/ThroatyMumbo/LoopyDOOM)'s `platform/i_music_loopy.c` | GPL-2.0-or-later |
+
+Everything else, including `third_party/loopy-soundlib/` (the author's own
+sound library), is this port's own work, GPL-2.0-or-later.
 
 The Casio Loopy BIOS, the uPD937 sample ROM and the Sega Saturn BIOS are
 proprietary and are never vendored or redistributed. The emulators used for

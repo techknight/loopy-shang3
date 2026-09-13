@@ -8,8 +8,7 @@
 // FITNESS FOR A PARTICULAR PURPOSE.
 //
 //
-// Minimal printf-family implementation for the Casio Loopy build (taken over
-// from loopy-sopwith, the same author's earlier port).
+// Minimal printf-family implementation for the Casio Loopy build.
 //
 // picolibc ships several printf implementations and this toolchain's default
 // resolves to a cut-down one that ignores width, precision and %s entirely --

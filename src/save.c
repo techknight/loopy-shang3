@@ -1,5 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The backup record's CRC (docs/save.md). sub_06022CFA builds a 256-entry
 // table of the reflected polynomial 0x8408 on a heap buffer each call,

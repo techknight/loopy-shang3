@@ -1,8 +1,7 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// Battery-backed save RAM (pattern from loopy-shamus's backend, GPL
-// platform lineage). Blocks are tagged with a magic and a length so a
+// Battery-backed save RAM. Blocks are tagged with a magic and a length so a
 // fresh or foreign cart reads as empty, and the header is written last
 // so a power cut mid-save leaves an absent block, not a torn one.
 //

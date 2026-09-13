@@ -1,5 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The bonus game (BonusGame 0x0604D5DC, docs/bonus.md): twelve cards in
 // two rows, six kinds twice, turned two at a time; a match credits its

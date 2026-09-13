@@ -8,8 +8,7 @@
 // FITNESS FOR A PARTICULAR PURPOSE.
 //
 //
-// Free-running millisecond clock for the Casio Loopy build (from
-// loopy-sopwith, the same author's earlier port).
+// Free-running millisecond clock for the Casio Loopy build.
 //
 
 #ifndef __LP_CLOCK_H__

@@ -8,8 +8,7 @@
 // FITNESS FOR A PARTICULAR PURPOSE.
 //
 //
-// System glue for the Casio Loopy build (taken over from loopy-sopwith,
-// the same author's earlier port; the Sopwith-specific parts are gone).
+// System glue for the Casio Loopy build.
 //
 // Provides the handful of hosted-C-library facilities the game expects but
 // that a freestanding ROM does not get for free:

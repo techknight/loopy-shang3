@@ -9,8 +9,7 @@
 #   LoopyShanghai.bin             - native big-endian (LoopyMSE, Floopy Drive)
 #   LoopyShanghai-byteswapped.bin - byteswapped (mask-ROM / some flashers)
 #
-# Layout follows the loopy-homebrew-template by way of loopy-sopwith,
-# loopy-maniac, loopy-shamus and loopy-puzzlebobble: boot/ is the SH-1
+# Layout follows Kasami's loopy-homebrew-template: boot/ is the SH-1
 # startup and vector table, platform/ is the Casio Loopy backend, and src/
 # is the game core -- kept free of any hardware dependency so host/ can build
 # the same sources natively for debugging and regression testing

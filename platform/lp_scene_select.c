@@ -1,5 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The select screen: SelMain (sub_0602E8D2 / body 0x0602EAE0, scene 5,
 // docs/select.md) -- the 2x2 mode grid, the mode's rules, the players,

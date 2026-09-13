@@ -1,5 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The options screen: ConfMain (sub_0602C586, body 0x0602C73C, scene 1,
 // docs/config.md): thirteen items over CG_CONF's picture, the key config

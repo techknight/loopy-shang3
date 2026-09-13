@@ -1,9 +1,7 @@
 /* lps_clock.c -- ITU1 compare-match A at LPS_TICK_HZ.
  *
  * Copyright (C) 2026 loopy-soundlib contributors
- * Licensed under the GNU General Public License, version 3 or later.
- *
- * Descends from loopy-glider's platform/lp_clock.c (zlib). See NOTICE.md.
+ * Licensed under the GNU General Public License, version 2 or later.
  *
  *
  * This is the one file in lps/ that compiles to nothing on the host. There is no

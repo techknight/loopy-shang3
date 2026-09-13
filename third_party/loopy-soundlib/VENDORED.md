@@ -9,12 +9,11 @@ ROM are not needed to build against it.
 
 ## Licence
 
-loopy-soundlib was written by this port's author. It is GPL-2.0-or-later like
-the rest of this repository and carries no obligations beyond the licence.
-(An earlier copy's NOTICE.md described a GPL-3 compliance pass and an
-outreach obligation before public release; that was a misconception that
-was never corrected upstream, and it does not apply. User statement,
-2026-09-08.)
+loopy-soundlib is this port's author's own library, GPL-2.0-or-later like the
+rest of this repository. Its only third-party parts are credited in the
+repository's `NOTICE.md`: the sequencer's event stream and the sounding-note
+bitmaps, adapted from LoopyDOOM (GPL-2.0-or-later), and the SCI1 register
+setup, from Kasami's loopy-homebrew-template (zlib).
 
 ## Integration
 

@@ -1,5 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Beijing (mode 2): the task 0x06044E68 / sub_06044C88 over the Classic
 // record (docs/beijing.md). The states, the HUD hooks, the boxes and

@@ -1,5 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The ending after the last stage: EndMain (sub_06030A84 / body
 // 0x06030B70, scene 7, docs/ending.md) -- the congratulation over the

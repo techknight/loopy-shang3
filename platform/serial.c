@@ -3,7 +3,7 @@
 // Taken from the loopy-homebrew-template by Kasami, used under the zlib
 // licence -- see LICENSE-loopy-template.txt and NOTICE.md.
 //
-// ALTERED from the original (first for loopy-sopwith, carried into this port):
+// ALTERED from the original:
 // serial_write() waits a bounded number of iterations for TDRE rather than
 // spinning forever, so a missing or unmodelled serial port cannot hang the
 // game on its first debug message.
