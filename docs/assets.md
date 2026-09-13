@@ -257,9 +257,9 @@ below.
   are seen (2026-09-10: Classic; Great Wall's blue and Beijing's purple
   frames in bizhawk/gw_probe.lua's and bj_probe.lua's map shots match
   the port's).
-- **After the game over** (M4): the sequence (docs/game_over.md) ends
-  at frame 330 where `sub_06033270` would load the ranking's name entry
-  (CG_RANK) or the title; the port stays on the frame.
+- **After the game over** (M4, resolved 2026-09-09): the sequence
+  (docs/game_over.md) ends at frame 330 where `sub_06033270` loads the
+  ranking's name entry; the port goes to RankMain (docs/rank.md).
 - **The boards' panel** (M3, resolved 2026-09-09): under BizHawk
   (`bizhawk/out/go_cont_*.png`) the panel is the monitor layer's blank
   cell -- colour 1 of the monitor palette, (0, 0, 15) dark blue -- at

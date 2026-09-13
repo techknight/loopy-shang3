@@ -463,11 +463,16 @@ int LP_SceneSelect(void)
 	sm.dirty = 1;
 	lp_game.stage = 0;
 	lp_game.mode = 0;
+	// the panel LUT from the palette without the offset (the blend is on
+	// the art, not on the faded-in screen); then the fade from -31
 	for (k = 0; k < 3; ++k)
-		off_a[k] = -31;
+		off_a[k] = 0;
 	PalSet(0, 0);
 	Palette();
-	PanelLutBuild();                  // from the palette without the offset: the blend is on the art
+	PanelLutBuild();
+	for (k = 0; k < 3; ++k)
+		off_a[k] = -31;
+	Palette();
 	LP_ColRampStart(&fade, 0x1E, -1, -1, black, zero);
 	LP_PadHoldInit();
 	LP_SfxInit();

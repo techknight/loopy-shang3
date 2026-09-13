@@ -1540,7 +1540,7 @@ static const uint8_t bayer4[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 
 // 40 x 30 cells of char 0xB83) and its colour-calc ratio ramped from 0x1F
 // (transparent) to 0 (opaque) over 300 frames (AutoColMixSet(0x20, 300,
 // 0x1F, 0)); 330 frames on, the next scene (sub_06033270: the ranking's
-// name entry or the title -- not ported: the port stays on the frame).
+// name entry -- LP_NEXT_RANK once `done`, docs/rank.md).
 // NBG3 sits above the tiles, the HUD and the cursor's layer and under the
 // sprites of priority 7: the Message and the letters.
 //
@@ -2139,8 +2139,14 @@ static void ClearFrame(const sh_cursor_in_t *in)
 	if (clear.t >= 58 && clear.scroll_state == 0) {
 		// state 0: 20 frames of slide (the step lands before the draw)
 		clear.banner_x += ((265 - 320) << 16) / 20;
-		if (clear.t - 58 >= 20)
+		if (clear.t - 58 >= 20) {
+			// the wipe: the rows above the mask, drawn per frame so far,
+			// join the board image where the wipe adds to them
+			int bx = (clear.banner_x >> 16) + BANNER_DX - CROP_X;
+
 			clear.scroll_state = 1;
+			ComposeRect(bx, 24, SH_BANNER_W, (clear.wipe_y >> 16) + 5 - 24);
+		}
 	} else if (clear.scroll_state == 1) {
 		int bx = (clear.banner_x >> 16) + BANNER_DX - CROP_X;
 
@@ -3841,9 +3847,8 @@ int LP_SceneClassic(void)
 			return leave_next;           // sub_0603348E from the free-mode menu, after its fade
 		if (STAGE_MODE) {
 		// sub_06033270 after the clear's exit fade: the score carried, the
-		// stage advanced (sub_0603339E: 0x0609E5B8 += 1), the map next
-		// (stage 29 would be the ending; the ranking's name entry after a
-		// game over -- both unported: the frame is held).
+		// stage advanced (sub_0603339E: 0x0609E5B8 += 1), the map next;
+		// stage 29 the ending; the ranking's name entry after a game over.
 		if (clear.exit_on && !fade_a.active && !fade_b.active) {
 			lp_game.score = score.value;
 			lp_game.stage = (uint16_t) (stage + 1);
