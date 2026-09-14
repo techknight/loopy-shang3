@@ -25,6 +25,14 @@ Formats handled: a cue sheet naming one or more .bin files, with the data
 track MODE1/2352 (raw sectors: 16 bytes of sync and header, then 2048
 bytes of user data, then EDC/ECC) or MODE1/2048 (cooked).  The audio track
 is never read; the game does not reference it.
+
+A directory of files is accepted too -- the disc in an optical drive, or
+the files copied off one -- when it holds A00.BIN and no cue sheet.  There
+is no track to hash then, so the manifest is the identity: every file it
+names must be present with its size and SHA-1 (the same bytes the image
+would yield), and the disc counts as the known one only when all of them
+match.  Names are matched without regard to case, because a Linux mount
+shows the disc's upper-case names in lower case.
 """
 import glob
 import hashlib
@@ -74,17 +82,37 @@ def find_dir():
     return os.path.abspath(d)
 
 
-def find_cue(dirpath):
-    cues = sorted(glob.glob(os.path.join(dirpath, '*.cue')))
-    if not cues:
+def dir_files(dirpath):
+    """The directory's plain files by upper-case name (a Linux mount shows
+    the disc's names in lower case; a ';1' version suffix is dropped)."""
+    out = {}
+    for n in sorted(os.listdir(dirpath)):
+        path = os.path.join(dirpath, n)
+        if os.path.isfile(path):
+            out[n.upper().split(';')[0]] = path
+    return out
+
+
+def find_source(dirpath):
+    """-> ('image', cue path) or ('directory', dirpath)."""
+    if not os.path.isdir(dirpath):
         raise DiscError(
-            f'no .cue sheet in {dirpath}\n'
-            f'  Put the Redump bin/cue of Shanghai - Triple-Threat (USA) there,\n'
-            f'  or point SHANGHAI_SATURN_DIR at the directory holding it.')
+            f'{dirpath} is not a directory\n'
+            f'  Point SHANGHAI_SATURN_DIR at the directory holding the Redump bin/cue\n'
+            f'  of Shanghai - Triple-Threat (USA), or at the mounted disc itself.')
+    cues = sorted(glob.glob(os.path.join(dirpath, '*.cue')))
     if len(cues) > 1:
         raise DiscError(f'more than one .cue in {dirpath}: {cues}\n'
                         f'  Leave exactly one, or set SHANGHAI_SATURN_DIR.')
-    return cues[0]
+    if cues:
+        return 'image', cues[0]
+    if 'A00.BIN' in dir_files(dirpath):
+        return 'directory', dirpath
+    raise DiscError(
+        f'nothing to read in {dirpath}: no .cue sheet and no A00.BIN\n'
+        f'  Put the Redump bin/cue of Shanghai - Triple-Threat (USA) there, or point\n'
+        f'  SHANGHAI_SATURN_DIR at the directory holding it -- or at the mounted\n'
+        f'  disc (a directory of its files).')
 
 
 def parse_cue(path):
@@ -210,16 +238,25 @@ class Disc:
     def __init__(self, cue, tracks, track):
         self.cue = cue
         self.tracks = tracks
-        self.track = track
+        self.track = track           # None: a directory of files
         self.track_sha1 = None
-        self.ip = None
+        self.ip = None               # the system area; None for a directory
         self.entries = {}    # name -> (lba, size)
         self.order = []      # names in directory order
+        self.dirpath = None  # directory mode: where the files are
+        self.paths = {}      # directory mode: name -> path
+
+    @property
+    def source(self):
+        return 'directory' if self.track is None else 'image'
 
     @classmethod
     def open(cls, dirpath=None, verify=True):
         dirpath = dirpath or find_dir()
-        cue = find_cue(dirpath)
+        kind, where = find_source(dirpath)
+        if kind == 'directory':
+            return cls._open_directory(where)
+        cue = where
         tracks = parse_cue(cue)
         data_tracks = [t for t in tracks if t['mode'].startswith('MODE')]
         if not data_tracks:
@@ -240,6 +277,35 @@ class Disc:
         disc._read_root()
         if verify and os.path.isfile(MANIFEST_PATH):
             disc.verify_manifest(MANIFEST_PATH)
+        return disc
+
+    @classmethod
+    def _open_directory(cls, dirpath):
+        """The mounted disc, or its files copied off.  Without a track to
+        hash the manifest is the identity: every file it names must be there
+        with its size and SHA-1, and only then is this the known disc."""
+        if not os.path.isfile(MANIFEST_PATH):
+            raise DiscError(
+                f'{os.path.relpath(MANIFEST_PATH, REPO)} is missing: a directory of files\n'
+                f'  can only be verified against it (an image writes it with --write-manifest).')
+        with open(MANIFEST_PATH, 'r', encoding='utf-8') as fh:
+            want = json.load(fh)
+        disc = cls(None, [], None)
+        disc.dirpath = dirpath
+        disc.paths = dir_files(dirpath)
+        for w in want['files']:
+            if not w.get('sha1'):
+                continue     # CDDA.SND: a phantom of the audio track, no file to read
+            name = w['name']
+            if name not in disc.paths:
+                raise DiscError(
+                    f'{name}: not in {dirpath}\n'
+                    f'  A directory stands in for the disc only when it holds every file of\n'
+                    f'  it (the mounted disc, or a complete copy).')
+            disc.entries[name] = (w['lba'], w['size'])
+            disc.order.append(name)
+        disc.track_sha1 = want['track1_sha1']
+        disc.verify_manifest(MANIFEST_PATH)
         return disc
 
     def _read_root(self):
@@ -274,6 +340,12 @@ class Disc:
         return [(n,) + self.entries[n] for n in self.order]
 
     def file(self, name):
+        if self.track is None:
+            key = name.upper()
+            if key not in self.entries:
+                raise DiscError(f'{name}: not in {self.dirpath} (have {", ".join(self.order)})')
+            with open(self.paths[key], 'rb') as fh:
+                return fh.read()
         if name not in self.entries:
             raise DiscError(f'{name}: not on the disc (have {", ".join(self.order)})')
         lba, size = self.entries[name]
@@ -285,6 +357,9 @@ class Disc:
     # --- the IP header -------------------------------------------------------
 
     def ip_fields(self):
+        if self.ip is None:
+            raise DiscError('no IP header: a directory of files has no system area '
+                            '(the bin/cue image has)')
         ip = self.ip
         f = lambda a, n: ip[a:a + n].decode('ascii', 'replace').rstrip()
         return {
@@ -301,6 +376,9 @@ class Disc:
     # --- manifest --------------------------------------------------------------
 
     def manifest(self):
+        if self.track is None:
+            raise DiscError('the manifest is written from the bin/cue image, '
+                            'not from a directory of files (it records the LBAs)')
         files = []
         for name, lba, size in self.files():
             if name == 'CDDA.SND':
@@ -322,16 +400,24 @@ class Disc:
                             f'{want["track1_sha1"]}, disc is {self.track_sha1}')
         for w in want['files']:
             name = w['name']
+            if self.track is None and not w.get('sha1'):
+                continue     # the CD-DA phantom: nothing to read from a mount
             if name not in self.entries:
                 raise DiscError(f'{name}: in the manifest but not on the disc')
             lba, size = self.entries[name]
-            if (lba, size) != (w['lba'], w['size']):
+            if self.track is None:
+                got = os.path.getsize(self.paths[name])
+                if got != w['size']:
+                    raise DiscError(f'{self.paths[name]}: {got} bytes, manifest '
+                                    f'says {w["size"]}')
+            elif (lba, size) != (w['lba'], w['size']):
                 raise DiscError(f'{name}: at LBA {lba} size {size}, manifest '
                                 f'says LBA {w["lba"]} size {w["size"]}')
             if w.get('sha1'):
                 got = hashlib.sha1(self.file(name)).hexdigest()
                 if got != w['sha1']:
-                    raise DiscError(f'{name}: SHA-1 {got}, manifest says {w["sha1"]}')
+                    where = self.paths[name] if self.track is None else name
+                    raise DiscError(f'{where}: SHA-1 {got}, manifest says {w["sha1"]}')
         return True
 
 
@@ -340,7 +426,8 @@ class Disc:
 def main(argv):
     import argparse
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--dir', help='directory holding the bin/cue (else SHANGHAI_SATURN_DIR, else ../saturn)')
+    ap.add_argument('--dir', help='directory holding the bin/cue, or the disc\'s files '
+                    '(else SHANGHAI_SATURN_DIR, else ../saturn)')
     ap.add_argument('--list', action='store_true', help='list the root directory')
     ap.add_argument('--info', action='store_true', help='print the IP header fields')
     ap.add_argument('--extract', metavar='DIR', help='write files (all, or the NAMEs given) into DIR')
@@ -355,17 +442,24 @@ def main(argv):
         print(f'saturn_disc: {e}', file=sys.stderr)
         return 2
     if a.info:
-        for k, v in disc.ip_fields().items():
-            print(f'{k:16} {v:#x}' if isinstance(v, int) else f'{k:16} {v}')
-        print(f'{"track1_sha1":16} {disc.track_sha1}')
+        if disc.ip is None:
+            print(f'{"source":16} directory of files: {disc.dirpath}')
+            print(f'{"ip_header":16} (none: a directory has no system area)')
+        else:
+            print(f'{"source":16} image: {disc.cue}')
+            for k, v in disc.ip_fields().items():
+                print(f'{k:16} {v:#x}' if isinstance(v, int) else f'{k:16} {v}')
+        print(f'{"track1_sha1":16} {disc.track_sha1}'
+              + (' (from the manifest; every file matched)' if disc.ip is None else ''))
     if a.list:
         for name, lba, size in disc.files():
             print(f'{name:14} LBA {lba:6d}  {size:8d}')
         print(f'{len(disc.order)} files')
     if a.extract:
         os.makedirs(a.extract, exist_ok=True)
-        with open(os.path.join(a.extract, 'IP.BIN'), 'wb') as fh:
-            fh.write(disc.ip)
+        if disc.ip is not None:
+            with open(os.path.join(a.extract, 'IP.BIN'), 'wb') as fh:
+                fh.write(disc.ip)
         for name, lba, size in disc.files():
             if a.names and name not in a.names:
                 continue
@@ -384,7 +478,8 @@ def main(argv):
         else:
             print(text)
     if not (a.info or a.list or a.extract or a.hash or a.write_manifest):
-        print(f'ok: {KNOWN[disc.track_sha1]} ({len(disc.order)} files)')
+        how = 'a directory of files' if disc.ip is None else 'the bin/cue image'
+        print(f'ok: {KNOWN[disc.track_sha1]} ({len(disc.order)} files, from {how})')
     return 0
 
 

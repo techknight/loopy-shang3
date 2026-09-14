@@ -85,6 +85,11 @@ point `SHANGHAI_SATURN_DIR` at the directory holding the `.cue` and `.bin`.
 File names do not matter; the data track is identified by its SHA-1. From
 WSL a Windows drive works as it is: `/mnt/d/Games/Shanghai`.
 
+The disc itself works too: point the variable at the mounted disc (or at a
+directory holding its files) instead of an image. Every file is then checked
+against the manifest shipped in `tools/disc_manifest.json`, which records
+the size and SHA-1 of each file on the known disc; nothing else is accepted.
+
 ```sh
 export SHANGHAI_SATURN_DIR=/path/to/your/disc
 python3 tools/saturn_disc.py --info      # confirms the image is the known one
