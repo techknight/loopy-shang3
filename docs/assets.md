@@ -142,8 +142,10 @@ below.
    a shadow is as dark as the nearest existing colour allows -- exact
    over the tinted photograph's green ramp, approximate on tile faces.
    A photograph entry's shadow is chosen among the photograph's own
-   entries (2026-09-13: the nearest over the whole palette landed on a
-   HUD black on the console and read as solid black).
+   entries, and the piece darkens every other pixel in a checkerboard,
+   leaving the rest -- the TV's composite output blends the two to the
+   half (2026-09-13: the nearest half over the whole palette on every
+   pixel landed on a HUD black on the console and read as solid black).
 
 8. **The stage clear's fades** (`docs/stage_clear.md`): the original
    ramps the HUD's colour-calculation ratio to fully transparent over 50

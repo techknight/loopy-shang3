@@ -416,8 +416,11 @@ static void BlitShadow(const sh_def_t *d, int x, int y)
 		const uint8_t *s = src + r * w + x0;
 		uint8_t *dst = board_img + (sy + r) * LP_FB_W + sx + x0;
 
+		// a checkerboard: every other pixel darkened, the rest left as they
+		// are -- the TV's composite output blends them (2026-09-13: the
+		// nearest-half entry alone read too dark on the console)
 		for (c = x0; c < x1; ++c, ++s, ++dst)
-			if (*s)
+			if (*s && ((sx + c + sy + r) & 1))
 				*dst = half_lut[*dst];
 	}
 }
@@ -3495,10 +3498,14 @@ int LP_SceneClassic(void)
 			}
 			if (menu.up) {
 				if (((before & 0x10) != (menu.counter & 0x10)) || sel_before != menu.sel) {
+					// the items' rows: the pause board's at y0 - 8 .. + 25, the
+					// two-item boards' at y0 - 2 .. + 21 (dy - 4 .. + 4 each;
+					// 2026-09-13: the old rectangles missed the upper items,
+					// which never showed their flash on the console)
 					if (menu.kind == MENU_PAUSE)
-						ComposeRect(PAUSE_X - CROP_X - 56, PAUSE_Y0 + 12, 112, 36);
+						ComposeRect(PAUSE_X - CROP_X - 56, PAUSE_Y0 - 8, 112, 36);
 					else
-						ComposeRect(PAUSE_X - CROP_X - 56, PAUSE_Y0 + 18, 112, 24);
+						ComposeRect(PAUSE_X - CROP_X - 56, PAUSE_Y0 - 2, 112, 24);
 				}
 				if (menu.kind == MENU_CONTINUE && menu.countdown / 60 != secs_before)
 					ComposeRect(195 - 4 - CROP_X, PAUSE_Y0 - 28, 16, 16);

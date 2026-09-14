@@ -79,6 +79,7 @@ static struct {
 	int leave_next;        // what the fade leads to
 } mm;
 static uint16_t flag_frame, flag_left;           // the flag's animation (sub_060293CC over 0x06072118)
+static int32_t flag_prev_x;                      // the scroll last frame: the flag holds while it moves
 static uint32_t frames;                          // 0x0609E5C8: the frame counter the blinks read
 
 static void PalSet(unsigned i, uint16_t c)
@@ -192,6 +193,16 @@ LP_RAMFUNC static void FrameDraw(void)
 	LP_FbCopy2D(fb + FRAME_Y * LP_FB_W, frame_img + FRAME_Y * LP_FB_W, LP_FB_W, MAP_Y - FRAME_Y, LP_FB_W, LP_FB_W);
 	LP_FbCopy2D(fb + (MAP_Y + SH_MAP_H) * LP_FB_W, frame_img + (MAP_Y + SH_MAP_H) * LP_FB_W, LP_FB_W,
 	            FRAME_Y + SH_MAP_FRAME_ROWS * 8 - MAP_Y - SH_MAP_H, LP_FB_W, LP_FB_W);
+	// the ring's bottom rows lie over the map's last rows (NBG2 above NBG0:
+	// the frame's rows 208..223 at screen 216..231), its opaque cells only
+	for (y = FRAME_Y + SH_MAP_FRAME_ROWS * 8 - 16; y < FRAME_Y + SH_MAP_FRAME_ROWS * 8 && y < LP_FB_H; ++y) {
+		const uint8_t *s = frame_img + y * LP_FB_W;
+		uint8_t *d = fb + y * LP_FB_W;
+
+		for (x = 0; x < LP_FB_W; ++x)
+			if (s[x])
+				d[x] = s[x];
+	}
 	// the side columns over the map: the open cells show it
 	for (y = MAP_Y; y < MAP_Y + SH_MAP_H; ++y) {
 		const uint8_t *s = frame_img + y * LP_FB_W;
@@ -529,11 +540,14 @@ int LP_SceneMap(void)
 		if (mm.x > (320 << 16))
 			mm.x = 320 << 16;
 
-		// the flag's animation: seven frames of six
-		if (--flag_left == 0) {
+		// the flag's animation: seven frames of six -- held while the map
+		// pans (2026-09-13: the console's pan is the copy's cost; the flag
+		// redraw on top of it is spared)
+		if (mm.x == flag_prev_x && --flag_left == 0) {
 			flag_left = 6;
 			flag_frame = (uint16_t) (flag_frame + 1 == 7 ? 0 : flag_frame + 1);
 		}
+		flag_prev_x = mm.x;
 		if (fade.active && LP_ColRampFrame(&fade, off_a))
 			Palette();
 		}
