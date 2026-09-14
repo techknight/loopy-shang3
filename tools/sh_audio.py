@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Derek Quenneville
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Bake the Saturn sound driver's music and the effect designs into
-loopy-soundlib tables: src/sh_gen/sh_audio.h.
+sound-driver tables: src/sh_gen/sh_audio.h.
 
     python3 tools/sh_audio.py                  # write src/sh_gen/sh_audio.h
     python3 tools/sh_audio.py --report         # ... and say what was dropped, per song and effect

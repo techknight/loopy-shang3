@@ -43,9 +43,9 @@
 //
 // The tick is 2ms (inherited from loopy-sopwith, where the sound backend
 // forced it down from 10ms). Here it serves two things: the pad and mouse are
-// sampled from this interrupt (lp_input.c), and the sound library is driven
-// off it -- LP_SoundTick() hands loopy-soundlib the elapsed 2ms instead of
-// the library keeping a clock of its own (lp_sound.c). The sequencer's step
+// sampled from this interrupt (lp_input.c), and the sound driver is driven
+// off it -- LP_SoundTick() hands it the elapsed 2ms instead of the driver
+// keeping a clock of its own (lp_sound.c). The sequencer's step
 // is the ROM driver's 4ms, so 2ms is the coarsest tick that keeps it exact.
 //
 // The tick is also the MIDI transmit clock. At 2ms it is comfortably longer

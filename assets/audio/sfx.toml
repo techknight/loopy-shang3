@@ -2,7 +2,7 @@
 #
 # The Loopy has no PCM path, so each of SE.SND's ADPCM effects the port
 # needs is stood in for by a short MIDI phrase on channel 2, played by
-# loopy-soundlib's effect engine (lps_sfx.h: 8 ms steps, at most two
+# the sound driver's effect engine (lps_sfx.h: 8 ms steps, at most two
 # notes sounding, a program change clears the channel before each one).
 # Each design below is drawn from the effect's numbers -- tools/sat_adpcm.py
 # --features: audible length (to -20 dB), attack, RMS envelope in 8 ms

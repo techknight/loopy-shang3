@@ -9,7 +9,7 @@
 // a palette ramp across the top of the framebuffer proves BM0 and the
 // palette path, a row of boxes shows the pad's twelve buttons, a cursor
 // follows the XN-110 mouse when one is plugged in, and Start plays a note
-// through loopy-soundlib -- which proves the SCI1 transmitter, the ITU1
+// through the sound driver -- which proves the SCI1 transmitter, the ITU1
 // tick and the vector table in one go.
 //
 

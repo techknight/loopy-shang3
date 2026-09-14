@@ -160,13 +160,16 @@ int LPS_SfxPlay(uint16_t id)
 	if (!LPS_VoiceClaim(chans, g->priority, hold_ms))
 		return 0; /* lps_voice counts this refusal itself */
 
-	/* Clear each channel before use.
+	/* Clear each channel before use, and select its timbre in the same two
+	 * bytes.
 	 *
-	 * This has to be a program change, not LPS_SilenceChannel, and the reason
-	 * is the whole justification for the flag existing. A note-off names one
-	 * note, and the synth's note-off stops at the FIRST voice matching that
-	 * pitch -- so on a channel where LPS_SFXOP_LAYER struck a note twice, a
-	 * release silences one copy and strands the other permanently.
+	 * This has to be a program change, not LPS_SilenceChannel. A note-off
+	 * names one note, and the synth's note-off stops at the FIRST voice
+	 * matching that pitch -- so on a channel where LPS_SFXOP_LAYER struck a
+	 * note twice, a release silences one copy and strands the other
+	 * permanently. A program change kills every voice on the channel, layered
+	 * copies included, which is why retail games can double notes freely and
+	 * never send a note-off at all.
 	 *
 	 * A program change kills every voice on the channel, layered copies
 	 * included. Program 0x7F is above the patch range, so the synth runs its
@@ -300,7 +303,7 @@ void LPS_SfxTick(uint16_t elapsed_ms)
 		 *
 		 * Field by field rather than a struct assignment, which gcc
 		 * compiles to a memcpy at -Os. The library links into ROMs built
-		 * -nolibc, so there is no memcpy to call -- and the host build
+		 * -nolibc, so there is no memcpy to call -- and a desktop build
 		 * links a C library, so only the cross build catches it. */
 		{
 			pending_t *src = &pending[--n_pending];

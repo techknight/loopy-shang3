@@ -28,7 +28,7 @@
  * queue_head; the tick only ever advances queue_tail. Both are volatile uint8_t,
  * so each update is a single byte store and an interrupt taken between
  * instructions can never see a half-written index. That is why there is no
- * masking here, and it is the same argument loopy-glider ships on.
+ * masking here, and the argument has held up on hardware.
  *
  * The state that is NOT protected by that argument -- running_status, the
  * sounding bitmaps, cur_prog -- is touched only by the emitters, never by the

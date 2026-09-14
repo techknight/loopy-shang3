@@ -1,4 +1,4 @@
-/* lps.h -- loopy-soundlib public interface.
+/* lps.h -- the sound driver's public interface.
  *
  * Copyright (C) 2026 Derek Quenneville
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -37,18 +37,17 @@
 /* Ticks per second for the internal clock, and the rate an externally-driven
  * LPS_Tick is assumed to run at.
  *
- * 500 Hz is the proven number -- loopy-glider and loopy-sopwith both shipped on
- * it. One byte leaves per tick, so this is also the wire budget: 500 bytes/second
- * out of a possible 3125.
+ * 500 Hz is proven on hardware. One byte leaves per tick, so this is also the
+ * wire budget: 500 bytes/second out of a possible 3125.
  *
- * 1000 Hz doubles that, and the D4 spike measured it: exactly 1000 bytes/s,
+ * 1000 Hz doubles that. Under emulation it measured exactly 1000 bytes/s,
  * byte-perfect across a 24,000-byte saturation run, no emulator assertions. It is
  * a supported value -- but the emulator models a byte as 8 bit-times where
  * hardware sends 10, so the real margin is 3.1x rather than the 3.9x observed.
- * That is still comfortable, and it stays opt-in only until a real console
- * confirms it. See spike/d4_rate/RESULTS.md.
+ * That is still comfortable, but it is unverified on a real console, so it is
+ * opt-in.
  *
- * 2 bytes per tick was not tested and should not be enabled: 64% wire occupancy
+ * 2 bytes per tick is untested and should not be enabled: 64% wire occupancy
  * with no jitter margin, on an emulator that flatters it by 25%.
  *
  * There is a hard floor at 500: the transmitter can hold at most two bytes and

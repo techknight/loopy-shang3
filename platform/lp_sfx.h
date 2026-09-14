@@ -4,7 +4,7 @@
 //
 // The original's sound commands (PlayBgm
 // sub_0602204E, PlaySe sub_06022078, the stage-song table of
-// sub_06033D20) on the Loopy's synth through loopy-soundlib, from the
+// sub_06033D20) on the Loopy's synth through the sound driver, from the
 // tables tools/sh_audio.py bakes into src/sh_gen/sh_audio.h (songs from
 // the driver's sequences, effects as synth gestures: SFX=gestures).
 // Without that header every call is a no-op, so the

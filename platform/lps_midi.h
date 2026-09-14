@@ -41,7 +41,7 @@
  * second before the last one reaches the synth.
  *
  * 64 is measured, not guessed. Replaying eleven MIDI streams captured from
- * commercial Loopy games (spike/d3_soak/RESULTS.md) puts the worst high-water at
+ * commercial Loopy games puts the worst high-water at
  * 33 of the 63 usable bytes -- comfortable margin, nothing wasted. Below this it
  * degrades in order: 32 starts dropping note-ons and the song plays with gaps; 16
  * starts dropping note-OFFS, and a lost note-off on this synth is a note that
@@ -71,8 +71,8 @@ void LPS_MidiInit(void);
 /* Bytes that can still be queued. */
 int LPS_MidiFree(void);
 
-/* High-water mark of queue occupancy since init -- what D3 sizes the queue from,
- * and what a game can assert on in its own soak test. */
+/* High-water mark of queue occupancy since init -- what LPS_QUEUE_SIZE was sized
+ * from, and what a game can assert on in its own soak test. */
 uint8_t LPS_MidiHighWater(void);
 
 /* Messages dropped for want of space, by kind. A nonzero note-off count is a bug
