@@ -35,22 +35,102 @@ not ported: one controller port):
 | `HFIT=crop` | crop | The Saturn draws 320 px wide, the Loopy 256. Every pixel of art keeps its size; the HUD and margins are re-laid out. `scale` resamples instead. |
 | `SFX=gestures` | gestures | The synth has no PCM. The disc's ADPCM effects become short MIDI gestures; `none` drops them. |
 
-## Building
+## Getting started
 
-Requires the [Wonderful Toolchain](https://wonderful.asie.pl/) `sh-elf` GCC
-(Linux; WSL2 on Windows), python3 and make. `scripts/setup-toolchain.sh`
-installs the toolchain; `scripts/build.sh` builds (using a WSL-native work
-directory when the tree lives on a Windows drive).
+### What you need
+
+- **A host the toolchain supports.** Linux (x86-64 or AArch64), Windows 10/11
+  through WSL2 (Ubuntu is what the port is developed on), or an Apple Silicon
+  Mac running macOS 26 or later. Windows without WSL is not supported yet;
+  see "Windows without WSL" below.
+- **Your own disc image** of Shanghai: Triple Threat (USA) as bin/cue, the
+  one in the table at the top.
+- **GNU make 4.3 or newer, Python 3.11 or newer, curl, and a native C
+  compiler** (for the host-side checks). Python 3.8 to 3.10 work with the
+  `tomli` package installed.
+
+  Ubuntu, Debian, or their WSL images:
+
+  ```sh
+  sudo apt install build-essential python3 curl rsync
+  ```
+
+  macOS with Homebrew (Apple's bundled make is 3.81, too old; the scripts use
+  `gmake` when it is present):
+
+  ```sh
+  brew install make python
+  ```
+
+- Optional Python packages, none needed for the build: `Pillow` for PNG dumps
+  of the extracted art, `numpy` to speed up the ADPCM analysis, `capstone`
+  for the disassembler tools.
+
+### 1. Install the SH-1 compiler
 
 ```sh
-export SHANGHAI_SATURN_DIR=/path/to/your/disc   # the .cue and .bin files
+scripts/setup-toolchain.sh
+```
+
+Installs the [Wonderful Toolchain](https://wonderful.asie.pl/)'s `gcc-sh-elf`.
+On Linux and WSL it goes into `~/wonderful` with no root needed (set
+`WONDERFUL_TOOLCHAIN=/opt/wonderful` for a system-wide install). On macOS it
+runs Wonderful's own installer, which signs the binaries and installs to
+`/opt/wonderful`, then adds the compiler package.
+
+### 2. Put the disc where the build can find it
+
+The default is a `saturn/` directory beside this repository; anywhere else,
+point `SHANGHAI_SATURN_DIR` at the directory holding the `.cue` and `.bin`.
+File names do not matter; the data track is identified by its SHA-1. From
+WSL a Windows drive works as it is: `/mnt/d/Games/Shanghai`.
+
+```sh
+export SHANGHAI_SATURN_DIR=/path/to/your/disc
+python3 tools/saturn_disc.py --info      # confirms the image is the known one
+```
+
+### 3. Build
+
+```sh
 scripts/build.sh
 ```
 
-Outputs: `LoopyShanghai.bin` (LoopyMSE, Floopy Drive) and
-`LoopyShanghai-byteswapped.bin` (word-swapped flashers). The host build of
-the hardware-free game core, with sanitisers, is `make -f Makefile.host
-check`; `scripts/check.sh` runs everything a commit must pass.
+The first build extracts and converts the disc's assets (about a minute);
+later builds are incremental. Switches go on the same line, for example
+`scripts/build.sh HFIT=scale`. On WSL with the tree on a Windows drive the
+compile runs in `~/.cache/loopy-shanghai-build` and copies the results back,
+because the Windows filesystem is slow from Linux.
+
+Outputs: `LoopyShanghai.bin` (native byte order: LoopyMSE, Floopy Drive) and
+`LoopyShanghai-byteswapped.bin` (word-swapped flashers and mask ROMs).
+
+### 4. Run it
+
+- **Emulator:** [LoopyMSE](https://github.com/PSI-Rockin/LoopyMSE) with your
+  own Loopy BIOS images named in its `loopymse.ini`. Put the emulator in
+  `emu/` beside this repository or set `LOOPYMSE_PATH`, then
+  `scripts/run-emu.sh LoopyShanghai.bin` (works from Linux and from WSL
+  through Windows interop). On Windows, `scripts/capture.ps1` drives the
+  emulator with scripted key presses and saves screenshots to
+  `build/screenshots/`.
+- **Hardware:** flash `LoopyShanghai.bin` to a Floopy Drive, or the
+  byteswapped file to a flasher that expects word-swapped data. The cart's
+  battery-backed RAM holds the rankings and the save record.
+
+### Checks, and hooks for contributors
+
+`scripts/check.sh` runs everything a commit must pass: the game core built
+natively under the sanitisers (`make -f Makefile.host check`), the goldens,
+the decoders against the disc, the audio bake and the tree guard.
+`scripts/setup-hooks.sh` installs the pre-commit hook that refuses
+disc-derived bytes and screenshots.
+
+### Windows without WSL
+
+Not supported today. Wonderful ships a Windows build of the toolchain that
+runs inside an MSYS2 shell, and the build is bash, GNU make and Python, so a
+port is feasible; it has not been done or tested. WSL2 is the supported route.
 
 ## Layout
 

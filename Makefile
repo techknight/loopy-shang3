@@ -210,7 +210,7 @@ $(ROM): $(ELF)
 	$(FIXROM) $@
 
 $(ROMSWP): $(ROM)
-	dd if=$< of=$@ conv=swab status=none
+	dd if=$< of=$@ conv=swab 2>/dev/null
 
 $(OBJDIR)/%.o: %.s $(OBJDIR)/.flags
 	@mkdir -p $(dir $@)

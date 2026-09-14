@@ -15,7 +15,8 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$SRC"
 
 echo "== host selftest"
-make -s -f Makefile.host check
+MAKE="$(command -v gmake || command -v make)"   # GNU make; gmake on macOS
+"$MAKE" -s -f Makefile.host check
 echo "== core goldens"
 ./shhost golden | diff - <(grep -v "^#" test/golden/rng.txt) && echo "rng golden ok"
 

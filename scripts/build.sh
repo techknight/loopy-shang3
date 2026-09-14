@@ -29,6 +29,9 @@ fi
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 
+# GNU make 4.3+ (grouped targets); on macOS that is Homebrew's gmake.
+MAKE="$(command -v gmake || command -v make)"
+
 # The disc's directory, made absolute so the extractor finds it from the
 # WSL-native work copy too (a fresh flag sentinel there makes make run the
 # extraction again; a few seconds, and it keeps one rule for both trees).
@@ -37,7 +40,7 @@ export SHANGHAI_SATURN_DIR="$(realpath "${SHANGHAI_SATURN_DIR:-$SRC/../saturn}")
 # Extract the disc's assets first, here in the source tree. The make args
 # go to this step too, so a switch that changes extraction is not silently
 # ignored.
-make -C "$SRC" gen "$@"
+"$MAKE" -C "$SRC" gen "$@"
 
 case "$SRC" in
     /mnt/*)
@@ -47,12 +50,12 @@ case "$SRC" in
         # incremental build incremental.
         rsync -a --exclude obj/ --exclude build/ --exclude '.git/' \
               "$SRC/" "$WORK/"
-        make -C "$WORK" WONDERFUL_TOOLCHAIN="$WF" "$@"
+        "$MAKE" -C "$WORK" WONDERFUL_TOOLCHAIN="$WF" "$@"
         for f in LoopyShanghai.bin LoopyShanghai-byteswapped.bin LoopyShanghai.elf; do
             [ -f "$WORK/$f" ] && cp "$WORK/$f" "$SRC/$f"
         done
         ;;
     *)
-        make -C "$SRC" WONDERFUL_TOOLCHAIN="$WF" "$@"
+        "$MAKE" -C "$SRC" WONDERFUL_TOOLCHAIN="$WF" "$@"
         ;;
 esac
