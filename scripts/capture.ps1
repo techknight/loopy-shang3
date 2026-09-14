@@ -16,6 +16,8 @@
 #   ./scripts/capture.ps1 -Rom ..\LoopyPuzzleBobble.bin -Out title.png
 #   ./scripts/capture.ps1 -Rom ..\LoopyPuzzleBobble.bin -Keys "ENTER,ENTER,W:3000,LEFT:900" -Shots 3
 #
+# The shots land in build/screenshots/ unless -Out carries a directory.
+#
 # Keys are comma separated, from: ENTER UP DOWN LEFT RIGHT Z X C V Q W
 # (per the [keyboard-map] in the emulator's loopymse.ini: Enter=Start, Z=A,
 # X=B, C=C, V=D, Q=L1, W=R1). Those letters belong to that file, not to this
@@ -97,7 +99,15 @@ if (-not (Test-Path (Join-Path $LoopyMSEPath "LoopyMSE.exe"))) {
     exit 1
 }
 
-$outDir = Get-Location
+# A bare file name lands in build/screenshots/ (created on demand); a name
+# with a directory part is taken relative to the caller's directory, an
+# absolute one as given. No extension means .png.
+if ([System.IO.Path]::GetExtension($Out) -eq "") { $Out = "$Out.png" }
+$outDir = (Get-Location).Path
+if (-not [System.IO.Path]::IsPathRooted($Out) -and (Split-Path -Parent $Out) -eq "") {
+    $outDir = Join-Path (Split-Path -Parent $PSScriptRoot) "build\screenshots"
+    New-Item -ItemType Directory -Force $outDir | Out-Null
+}
 Set-Location $LoopyMSEPath
 
 # -Native: swap in measuring settings for the run, restore them afterwards.
