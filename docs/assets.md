@@ -142,10 +142,11 @@ below.
    a shadow is as dark as the nearest existing colour allows -- exact
    over the tinted photograph's green ramp, approximate on tile faces.
    A photograph entry's shadow is chosen among the photograph's own
-   entries, and the piece darkens every other pixel in a checkerboard,
-   leaving the rest -- the TV's composite output blends the two to the
-   half (2026-09-13: the nearest half over the whole palette on every
-   pixel landed on a HUD black on the console and read as solid black).
+   entries, and the piece darkens two-pixel-wide columns, every other
+   pair, leaving the rest -- the TV's composite output blends the two
+   (2026-09-13: the nearest half over the whole palette on every pixel
+   landed on a HUD black on the console and read as solid black; a
+   checkerboard shimmered on a CRT, single columns were the next try).
 
 8. **The stage clear's fades** (`docs/stage_clear.md`): the original
    ramps the HUD's colour-calculation ratio to fully transparent over 50
@@ -180,12 +181,12 @@ below.
     second row 20 px lower at the left. The back screen's green behind
     the frame is a colour read from the BizHawk shot, not from the setup
     tables (open).
-    While the map pans (2026-09-13, a console report of a choppy pan) the
-    frame's columns and bottom rows over the map, the STAGE / PASSWORD
-    texts and the message strip are not drawn and the flag, point and
-    road blinks hold (the point and piece lit); they return when the
-    scroll stops. The frame's rows above and below the map are the
-    framebuffer's restore image, drawn once.
+    During the opening pan -- west to the edge, its pause there, east to
+    the stage -- the frame, the STAGE / PASSWORD texts and the message
+    strip are not drawn and only the map's rows go to VRAM; the flag,
+    point and road blinks hold (the point and piece lit) whenever the map
+    moves. Everything returns once the pan arrives (2026-09-13, a
+    console report of a choppy pan).
 
 11. **The bonus game's gouraud and glow** (2026-09-09, docs/bonus.md): the
     title's BONUS / STAGE quads and a face-up card's white body carry VDP1

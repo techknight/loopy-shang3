@@ -80,7 +80,8 @@ static struct {
 } mm;
 static uint16_t flag_frame, flag_left;           // the flag's animation (sub_060293CC over 0x06072118)
 static int32_t pan_prev_x;                       // the scroll last frame
-static uint8_t panning;                          // the map moved this frame: the animations hold, the overlays hide (2026-09-13)
+static uint8_t panning;                          // the map moved this frame: the animations hold (2026-09-13)
+static uint8_t pan_hide;                         // the opening pan, its pause at the west edge included: no frame, texts or message
 static uint32_t frames;                          // 0x0609E5C8: the frame counter the blinks read
 
 static void PalSet(unsigned i, uint16_t c)
@@ -432,10 +433,7 @@ int LP_SceneMap(void)
 	PalSet(0, 0);
 	Palette();
 	LP_ColRampStart(&fade, 0x1E, -1, -1, black, zero);
-	// the composed frame is the framebuffer's restore image: its rows
-	// above and below the map are drawn once and stay; the map rows are
-	// promised whole each frame (LP_FbClearSkip) and copied over
-	LP_FbBackdrop(frame_img);
+	LP_FbBackdrop(0);
 	pan_prev_x = mm.x;
 	LP_PadHoldInit();
 	LP_SfxInit();
@@ -550,6 +548,7 @@ int LP_SceneMap(void)
 		// redraw on top of it is spared)
 		panning = (uint8_t) (mm.x != pan_prev_x);
 		pan_prev_x = mm.x;
+		pan_hide = (uint8_t) (mm.phase != 2 && !mm.selecting);
 		if (!panning && --flag_left == 0) {
 			flag_left = 6;
 			flag_frame = (uint16_t) (flag_frame + 1 == 7 ? 0 : flag_frame + 1);
@@ -570,7 +569,7 @@ int LP_SceneMap(void)
 
 			LP_FbClearSkip(0, MAP_Y, LP_FB_W, SH_MAP_H);
 			LP_FbClear();
-			LP_FbTouch(0, MAP_Y, LP_FB_W, SH_MAP_H);
+			LP_FbTouchAll();
 			fb = LP_Fb();
 			n = last_ms ? (int) (now - last_ms) * 4 : 0;
 			for (k = 0; k < n && k < LP_FB_W; ++k) fb[2 * LP_FB_W + k] = MAP_BACK_ENTRY;
@@ -605,17 +604,21 @@ int LP_SceneMap(void)
 			t_draw = t2 - t1 - t_present;
 		}
 #else
+		// the opening pan (its pause at the west edge included) shows the
+		// map, the road, the points and the flag alone, and only their
+		// rows are copied to VRAM; the frame, the texts and the message
+		// come once it has arrived (a 2026-09-13 console report)
 		LP_FbClearSkip(0, MAP_Y, LP_FB_W, SH_MAP_H);
 		LP_FbClear();
-		LP_FbTouch(0, MAP_Y, LP_FB_W, SH_MAP_H);
+		if (pan_hide)
+			LP_FbTouch(0, MAP_Y, LP_FB_W, SH_MAP_H);
+		else
+			LP_FbTouchAll();
 		MapDraw();
 		RoadDraw();
 		PointDraw();
 		FlagDraw();
-		// while the map pans, the frame's columns and bottom rows over it
-		// and the texts are not drawn (they return when it stops); the
-		// rows above and below the map are the backdrop's
-		if (!panning) {
+		if (!pan_hide) {
 			FrameDraw();
 			PasswordDraw();
 			MessageDraw();

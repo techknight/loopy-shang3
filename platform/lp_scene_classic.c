@@ -422,7 +422,7 @@ static void BlitShadow(const sh_def_t *d, int x, int y)
 		// row to row, which shimmered on a CRT (2026-09-13; the Genesis
 		// and Saturn games' vertical-line transparencies did the same)
 		for (c = x0; c < x1; ++c, ++s, ++dst)
-			if (*s && ((sx + c) & 1))
+			if (*s && (((sx + c) >> 1) & 1))     // two-pixel-wide columns
 				*dst = half_lut[*dst];
 	}
 }
