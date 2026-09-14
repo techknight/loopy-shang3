@@ -987,8 +987,8 @@ static void CursorStyle(void)
 	DrawList(c.l);
 }
 
-// The player count (0x0603D80C): one player only on the port (docs/
-// assets.md 2): row 0 is marked and does nothing, row 1 is grey and refuses.
+// The player count (0x0603D80C): one player only on the port (RE notes
+// assets 2): row 0 is marked and does nothing, row 1 is grey and refuses.
 static int PlayersArm(ctx_t *c, int row)
 {
 	(void) c;

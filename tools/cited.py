@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Diff the disassembler's coverage report against what the docs cite.
 
-    python3 tools/cited.py build/a00_routines.txt docs/*.md [more files...]
+    python3 tools/cited.py build/a00_routines.txt ../notes/docs/*.md [more files...]
 
 REPORT is the file `dis_sh2.py --report` wrote.  Every `sub_06XXXXXX` /
 `loc_06XXXXXX` label and every `0x06XXXXXX` (or bare `06XXXXXX`) address

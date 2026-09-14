@@ -35,8 +35,8 @@
 // that work RAM in RAS-down page mode (DCR 5D00) pays a row change on
 // every access of a load-store-load-store copy between buffers 57 KB
 // apart. The console measured it SLOWER over the same 1152 frames
-// (clear 3.4 ms against 2.9 plain, launcher 3.4 against 3.0; docs/
-// perf.md pass 21): an access to work RAM costs about two bus cycles
+// (clear 3.4 ms against 2.9 plain, launcher 3.4 against 3.0; RE notes
+// perf pass 21): an access to work RAM costs about two bus cycles
 // whichever row it lands on, and the order of them buys nothing. So
 // this loop stays plain, and the way to a cheaper copy is fewer bytes.
 static inline __attribute__((always_inline)) void
