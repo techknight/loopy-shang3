@@ -1,0 +1,87 @@
+# What differs from the Saturn original
+
+This port aims to play exactly like Shanghai: Triple Threat on the Sega
+Saturn: the same rules, deals, timings and animations. The Casio Loopy is a
+smaller machine, so some things had to change. This is the complete list.
+Anything not listed here is meant to be the original's behaviour; if you
+find something that differs, it is a bug and worth reporting.
+
+## The screen
+
+- **256 pixels wide instead of 320.** Every piece of art keeps its pixel
+  size; the screen shows the middle 256 columns of the Saturn's picture
+  and the interface is re-laid out to fit. The tile boards are unaffected
+  except on the widest layouts, which lose 4 pixels of face at each side.
+  The player label, the help and undo boxes and the MISS counter move in
+  from the left edge. The stage-clear banner and stamp keep their
+  distance to the nearest edge. The map's frame keeps its ornaments at the
+  screen's edges; STAGE and PASSWORD share two rows instead of one. The
+  free mode's menu opens 10 pixels further right so its first column
+  clears the edge. The hand may hang off the right edge so the last
+  column of tiles stays in reach.
+- **Two lines of text are resampled to fit** rather than cut: the
+  SHANGHAI logo on the title, the options screen's footer, and the
+  ending's certificate and credits.
+- **240 lines**, as the original.
+- The Saturn's backup-memory screen before the title is not shown; the
+  Loopy has one save device.
+
+## Players and modes
+
+- **Single player only.** Every two-player mode on the Saturn is
+  simultaneous (two cursors on one board), and the Loopy has one
+  controller port, so the 1P/2P choice, Golden Tile and Qingdao are not
+  offered. The attract demo shows Classic in Qingdao's turn.
+- The Saturn's X, Y and Z buttons had shortcuts to the hint, undo and
+  reset boxes; the Loopy pad has no such buttons. The options screen's
+  reset gesture is L + R + D.
+- The options screen's AUDIO setting has no effect: the synth is mono.
+
+## Sound
+
+- The Saturn plays sampled sound effects. The Loopy's synth cannot play
+  samples, so each of the 84 effects is stood in for by a short synth
+  gesture written for this port.
+- The music is the original's sequences played on the Loopy's built-in
+  instruments, mapped by hand from the Saturn's tone bank. Its synth has
+  four channels with limited polyphony, so dense passages lose notes.
+
+## Colour and effects
+
+- **One 256-colour palette per screen.** The Saturn draws its sprites and
+  backgrounds from separate palettes; here they share one. The board's
+  interface art is quantised to 96 colours, the tiles are exact, and each
+  stage's photograph keeps 64 entries, so smooth skies may show slight
+  banding, most visibly under the play-time tint.
+- **Selected and hinted tiles** are tinted with one flat colour instead of
+  the Saturn's shimmering gradient; the colour is the gradient's average.
+- **Tile shadows** darken alternate two-pixel columns of what lies beneath
+  them; a composite TV blends this to the original's half-brightness.
+- **Fades that blend layers** on the Saturn (the HUD at a stage clear, the
+  bonus game's cards and miss counter, the ending's congratulation and
+  credits) are dissolves here: a growing dot pattern over the same number
+  of frames. The stamp's five ghost images during its flight are omitted.
+- **The bonus game's** title shading and the claimed card's tint are baked
+  into the art; its corner glow is omitted.
+- **The title's photograph** is quantised to 209 colours.
+- **The free mode's menu**: the trails that the Saturn animates when a
+  column opens or closes are off (the menu opens at once), and the row
+  highlight is a flat grey.
+
+## Timing and motion
+
+- Everything runs at the original's 60 frames a second and frame counts.
+  Two things can show fewer frames than they compute on the console: the
+  tile flights of the free mode's "Show what's left" and "Shuffle tiles",
+  which redraw every tile, keep their duration by the clock and draw as
+  many frames as the machine can.
+- Great Wall's bounce on a landing shifts the whole display for a frame
+  or two; the Saturn shifts the tiles alone.
+
+## Not confirmed
+
+- One setting of the ending's background layer was not traced; the port
+  follows what the screen shows.
+- The free mode's long lists (tunes, backgrounds, layouts) clip their
+  scrolling rows to the window and light their arrows by the port's rule;
+  the Saturn's exact behaviour there was not traced.

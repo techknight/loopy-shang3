@@ -18,4 +18,5 @@ PY="${PYTHON:-python3}"
     --follow 06010000:0605483C --follow 060A24DC:060B693C
 
 echo
-"$PY" tools/cited.py build/a00_routines.txt docs/*.md README.md | head -40
+# the reverse-engineering notes live outside the repository (../notes/docs)
+"$PY" tools/cited.py build/a00_routines.txt ../notes/docs/*.md README.md | head -40

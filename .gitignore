@@ -30,7 +30,6 @@
 /decomp/
 
 # BizHawk verification-script outputs (memory dumps, screenshots of the original)
-/bizhawk/out/
 
 __pycache__/
 *.pyc

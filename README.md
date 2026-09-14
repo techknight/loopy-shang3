@@ -19,14 +19,17 @@ unofficial fan port, and you must own the original game to build it.
 
 The port is driven by the original's code. Every gameplay behaviour, timing,
 animation and table is traced to the SH-2 routine or data structure it came
-from (`docs/disasm.md`), cited in the source comment and the commit that
-introduced it. Emulator observation only ever verifies a result derived from
-the disassembly; it is never the source. Whatever cannot be traced stays
-unported and is recorded in `docs/assets.md`.
+from, cited in the source comment (as `sub_06XXXXXX` addresses) and the
+commit that introduced it. Emulator observation only ever verifies a result
+derived from the disassembly; it is never the source. Whatever cannot be
+traced stays unported. The author's reverse-engineering notes, which the
+comments cite as `docs/<name>.md`, are working notes kept outside this
+repository; what a player sees differently from the Saturn is listed in
+`docs/Saturn-changes.md`.
 
 Where the Loopy forces a deviation it is a build switch that ships at the
-chosen default and is declared in `docs/assets.md` (the two-player modes,
-all simultaneous on the Saturn, are not ported: one controller port):
+chosen default (the two-player modes, all simultaneous on the Saturn, are
+not ported: one controller port):
 
 | Switch | Default | What it does |
 |---|---|---|
@@ -60,10 +63,9 @@ platform/    Casio Loopy backend (video, input, clock, save, ...) and the sound
 src/         the game core -- hardware-free, host-buildable
 host/        native harness for the core (sanitisers, replay tests)
 tools/       disc reader, extractor, SH-2 disassembler, linker scripts
-bizhawk/     verification-only Lua scripts for the original under BizHawk's Saturn core
 assets/      our own data: the instrument map, HUD layout, crop windows
 test/        goldens (hashes only) and replay inputs
-docs/        the reverse-engineering notes and the fidelity register
+docs/        Saturn-changes.md: what differs from the Saturn original, for players
 ```
 
 ## Licence
