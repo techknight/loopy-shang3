@@ -4,11 +4,11 @@
 // Video backend interface: BG tile layers, OBJ sprites, palette -- all staged
 // in RAM and published to the VDP inside vertical blanking.
 //
-// Layers as used (RE notes vram):
+// Layers as used:
 //   BM0  8bpp bitmap                  - everything: the field, HUD, launcher,
 //                                       crews, cards and effects are composed
 //                                       into this framebuffer over a cached
-//                                       playfield image (RE notes perf)
+//                                       playfield image
 //   BG1   8x8 4bpp tiles, 32x32 map   - the playfield border cells; the
 //                                       ending's chest and grass
 //   BG0   8x8 4bpp tiles, 32x32 map   - the ending's starfield, scrolled by
@@ -35,8 +35,8 @@
 // that work RAM in RAS-down page mode (DCR 5D00) pays a row change on
 // every access of a load-store-load-store copy between buffers 57 KB
 // apart. The console measured it SLOWER over the same 1152 frames
-// (clear 3.4 ms against 2.9 plain, launcher 3.4 against 3.0; RE notes
-// perf pass 21): an access to work RAM costs about two bus cycles
+// (clear 3.4 ms against 2.9 plain, launcher 3.4 against 3.0):
+// an access to work RAM costs about two bus cycles
 // whichever row it lands on, and the order of them buys nothing. So
 // this loop stays plain, and the way to a cheaper copy is fewer bytes.
 static inline __attribute__((always_inline)) void
@@ -148,7 +148,7 @@ void LP_OamSet(unsigned slot, uint32_t entry);
 void LP_OamHide(unsigned slot);
 void LP_OamHideAll(void);
 
-// The two OBJ engines (RE notes vram). OAM ids [0, split) belong to OBJ1
+// The two OBJ engines. OAM ids [0, split) belong to OBJ1
 // and [split, 128) to OBJ0; OBJ0 draws above OBJ1, both above the bitmap,
 // and the per-scanline fetch budget is awarded in id order, so OBJ1's
 // sprites always win it. Each engine's 8-bit OAM tile field addresses the

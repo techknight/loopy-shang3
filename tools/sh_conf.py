@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The options screen's art and tables (CG_CONF.BIN, RE notes config) -> src/sh_gen/sh_conf.h.
+"""The options screen's art and tables (CG_CONF.BIN) -> src/sh_gen/sh_conf.h.
 
-CG_CONF.BIN (RE notes gfx_engine section 5, the Conf rows):
+CG_CONF.BIN (the Conf rows):
   +0x00000  73 definitions of the 16-colour set (0x06070544): 4bpp pieces, each
             drawn through a 16-colour bank of the sprite palette (CMDCOLR =
             bank << 4); the selected item uses definition 53's bank instead
@@ -12,8 +12,7 @@ CG_CONF.BIN (RE notes gfx_engine section 5, the Conf rows):
 The port keeps the pieces as nibbles in one 8bpp blob and a 16-entry
 table per bank into the merged palette (sh_conf_bank), so any piece can
 be drawn in its own bank or the highlight's. The picture is cropped to
-columns 32..287; the footer (264 px) is scaled to 256 columns
-(RE notes assets 1). The key-config panels' shadow (ConfBoardShadow: a
+columns 32..287; the footer (264 px) is scaled to 256 columns. The key-config panels' shadow (ConfBoardShadow: a
 colour-calc blend of bank 1's colour 7 over the picture, 7/32 of it)
 becomes a palette table (sh_conf_shadow). The option items
 (0x0606633C), their value-word tables, the key configurations' rows
@@ -140,7 +139,7 @@ def extract(store):
 def header(m, lz_ref):
     words = [0 if c is None else sh_pal.loopy_word(c) for c in m['pal']]
     h = ['#ifndef SH_CONF_H', '#define SH_CONF_H', '',
-         '// The options screen (ConfMain, RE notes config): CG_CONF\'s 16-colour set as',
+         '// The options screen (ConfMain): CG_CONF\'s 16-colour set as',
          '// nibbles in one 8bpp blob with a palette table per bank, the picture cropped',
          '// to 256 columns and quantised, the item and key-configuration tables.', '',
          f'#define SH_CONF_DEFS {len(m["defs"])}', f'#define SH_CONF_RAW {len(m["blob"])}',

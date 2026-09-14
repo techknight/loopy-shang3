@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LZSS for the cartridge's asset store (RE notes gfx "ROM budget").
+"""LZSS for the cartridge's asset store.
 
 The Loopy's cartridge is capped at 4 MB by the linker script and the
 disc's art is 4 MB raw, so backgrounds and sheets are stored compressed

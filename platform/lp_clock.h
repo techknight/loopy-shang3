@@ -31,8 +31,7 @@ uint32_t LP_ClockTicks(void);
 // The same clock under the tick: ticks times the counts in a tick plus
 // the live counter, in counts of F_CPU/8 (LP_CLOCK_FINE_HZ). For the
 // profiler on the console only: LoopyMSE asserts on a 16-bit read of
-// TCNT, and its 2 ms tick alone is aliased against the 16.67 ms field
-// (RE notes perf pass 28).
+// TCNT, and its 2 ms tick alone is aliased against the 16.67 ms field.
 #define LP_CLOCK_FINE_HZ (F_CPU / 8)
 uint32_t LP_ClockFine(void);
 

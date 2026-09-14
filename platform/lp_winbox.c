@@ -3,8 +3,8 @@
 //
 // WinBox(2), the free mode's in-game menu (task 0x0603A5E0, registration
 // sub_0603A470, work 0x15C) and the WinBox afterimage trails it opens and
-// closes its columns with (task 0x0603A210, registration sub_0603A150):
-// RE notes hud_boxes 7 and 8, the source of every number here. The
+// closes its columns with (task 0x0603A210, registration sub_0603A150);
+// the listing is the source of every number here. The
 // column handlers (0x0603AB88, 0x0603AED4 .. 0x0603E284) draw through
 // sprite lists (sub_0603E5D0), word rows (sub_0603E7A0) and the hover bar
 // (sub_0603E6EC); the port collects their requests per frame and paints
@@ -19,7 +19,7 @@
 // holds the hand still while the flag is set.
 //
 // Layout: the menu's x is shifted LP_WINBOX_DX right of the original's
-// so the column-0 box clears the crop (RE notes assets 1).
+// so the column-0 box clears the crop.
 
 #include <string.h>
 
@@ -214,7 +214,7 @@ static void Words(int x, int y, int first, int bucket, int hl, int count)
 
 // sub_0603E6EC(rec, x, y, w, h, gouraud, bucket): a type-4 polygon,
 // CMDPMOD 7, colour 0xC210, gouraud table = the player (its offsets are
-// not traced: RE notes hud_boxes Open) -- a flat mid-grey bar here.
+// not traced) -- a flat mid-grey bar here.
 static void Bar(int x, int y, int w, int h, int bucket)
 {
 	Rect(x, y, w, h, LP_WinBoxColour(0xC210), bucket);
@@ -225,7 +225,7 @@ static void Bar(int x, int y, int w, int h, int bucket)
 // The afterimage trails and the 12-frame opening wait cost a column's
 // recompose a frame on the console; they are compiled out unless
 // LP_WINBOX_TRAILS is defined (a 2026-09-13 hardware report: the menu
-// opens and closes at once; RE notes assets 13).
+// opens and closes at once).
 #ifdef LP_WINBOX_TRAILS
 #define WB_OPENING 0            // the counter at a column's first frame (0..12 while the trail plays)
 #define WB_CLOSING 9            // the counter as a column starts closing (9..-1)
@@ -987,8 +987,8 @@ static void CursorStyle(void)
 	DrawList(c.l);
 }
 
-// The player count (0x0603D80C): one player only on the port (RE notes
-// assets 2): row 0 is marked and does nothing, row 1 is grey and refuses.
+// The player count (0x0603D80C): one player only on the port:
+// row 0 is marked and does nothing, row 1 is grey and refuses.
 static int PlayersArm(ctx_t *c, int row)
 {
 	(void) c;

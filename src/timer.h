@@ -2,8 +2,8 @@
 // Shanghai: Triple Threat for the Casio Loopy
 //
 // The stage clock: the Timer task (registration sub_060340A0, body
-// sub_060342BA, API sub_0603443A) as a hardware-free record, from
-// RE notes hud_timer. The platform draws the bar from the fields here.
+// sub_060342BA, API sub_0603443A) as a hardware-free record.
+// The platform draws the bar from the fields here.
 //
 
 #ifndef SH_TIMER_H

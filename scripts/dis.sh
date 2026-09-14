@@ -11,7 +11,7 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$SRC"
 PY="${PYTHON:-python3}"
 
-# The two code segments: before the in-place data (RE notes disasm "Boot")
+# The two code segments: before the in-place data
 # and the library after .bss. Pointer candidates inside them are traced
 # when they decode plausibly (tools/dis_sh2.py --follow).
 "$PY" tools/dis_sh2.py --report \

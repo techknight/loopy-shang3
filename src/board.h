@@ -1,9 +1,8 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// The Classic board: the original's cell grid, face grid and tile records
-// (RE notes game "The Classic work area"), its deal (RE notes game "The
-// deal") and its rules (RE notes rules "Classic"). Layout and indexing are
+// The Classic board: the original's cell grid, face grid and tile records,
+// its deal and its rules. Layout and indexing are
 // the original's own so the extracted tables and the verification dumps
 // drop in without translation.
 //
@@ -14,7 +13,7 @@
 #include <stdint.h>
 #include "rng.h"
 
-// The layout bit grid (RE notes layouts): 5 layers x 15 rows x 32 columns of
+// The layout bit grid: 5 layers x 15 rows x 32 columns of
 // half-cells, 8 x 10 px each; a tile is 2 x 2 cells.
 #define SH_LAYERS 5
 #define SH_LAYOUT_ROWS 15
@@ -89,7 +88,7 @@ void sh_board_deal(sh_board_t *b, const uint32_t layout[SH_LAYOUT_WORDS],
 // reaches after its one-tile-per-frame walk).
 void sh_board_place_all(sh_board_t *b);
 
-// sub_060396F0(buf, N) on its own, for the other modes' deals (RE notes rules).
+// sub_060396F0(buf, N) on its own, for the other modes' deals.
 void sh_board_facelist(uint8_t *list, unsigned n, sh_rng_t *rng, unsigned option);
 
 // The generation-time / no-move free test (sub_06040480): fills the free
@@ -104,7 +103,7 @@ int sh_board_is_free(const sh_board_t *b, unsigned cell);
 // the top-left cell of the tile under it, or -1.
 int sh_board_hit(const sh_board_t *b, int x, int y);
 
-// One pick by a player at a cell (RE notes rules "Selection flow").
+// One pick by a player at a cell.
 typedef enum {
 	SH_PICK_NONE,       // no tile there
 	SH_PICK_REJECT,     // not free, already selected, or dying: the mismatch message
@@ -127,14 +126,14 @@ void sh_board_visibility_near(sh_board_t *b, unsigned c);
 // sub_06040786: 0 = cleared, -1 = playable, 1 = no moves.
 int sh_board_status(sh_board_t *b);
 
-// Hints (RE notes hints_undo 1-2). sub_060408A0: every free tile of a kind
+// Hints. sub_060408A0: every free tile of a kind
 // with two or more free tiles gets state 0x40 (0x44 when the kind matches
 // a player's selection; a selected tile keeps its own bits plus 0x04).
 // sub_060409BC: 0x40/0x44 -> 0, 0x84 -> 0x80, 0xC4 -> 0xC0.
 void sh_board_hint_light(sh_board_t *b);
 void sh_board_hint_clear(sh_board_t *b);
 
-// The undo snapshot (RE notes hints_undo 5-6): per face its cell, or -1
+// The undo snapshot: per face its cell, or -1
 // when absent or dying; the scores travel with it in the core.
 typedef struct {
 	int16_t cell[SH_TILES];

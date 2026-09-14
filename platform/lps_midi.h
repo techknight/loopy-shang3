@@ -96,8 +96,7 @@ int LPS_Program(uint8_t ch, uint8_t prog);
  * That case is a sound-effect channel. Re-sending the program does two jobs at
  * once for two bytes: it stops whatever the last effect left sounding (including
  * a layered copy that no note-off could reach) and it selects the timbre for the
- * next one. Every commercial Loopy game surveyed uses this as its note-off; see
- * RE notes retail-sfx.
+ * next one. Every commercial Loopy game surveyed uses this as its note-off.
  *
  * Never call this on a music channel. It will cut the arrangement off mid-phrase.
  */
@@ -110,7 +109,7 @@ int LPS_ProgramForce(uint8_t ch, uint8_t prog);
  * twice the amplitude, and on a synth with binary velocity and no volume
  * controller that is one of the very few ways to make one sound louder than
  * another. Commercial Loopy games use it constantly: 39% of the sound effects
- * surveyed in RE notes retail-sfx are a note struck twice.
+ * surveyed are a note struck twice.
  *
  * The catch is real and unavoidable. The synth's note-off stops at the first
  * voice matching the pitch, so the second copy can never be released by note
@@ -128,7 +127,7 @@ int LPS_ProgramForce(uint8_t ch, uint8_t prog);
 int LPS_NoteOnLayered(uint8_t ch, uint8_t note);
 
 /* Bend in cents, clamped to the synth's real range of +/-200 (measured from the
- * sound ROM's rate table; see RE notes instruments). Resolution is 7 bits, about
+ * sound ROM's rate table). Resolution is 7 bits, about
  * 3 cents -- the synth discards the low data byte. Under running status a repeat
  * bend costs 2 bytes, the same as a note, which is what makes sweeps affordable.
  */

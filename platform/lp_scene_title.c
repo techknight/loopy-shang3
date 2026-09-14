@@ -1,8 +1,8 @@
 // Shanghai: Triple Threat for the Casio Loopy
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The title screen: TitleMain (sub_0602B22C / body 0x0602B428, scene 0,
-// RE notes title) with its sprite tasks -- BanriLogo (TRIPLE THREAT,
+// The title screen: TitleMain (sub_0602B22C / body 0x0602B428, scene 0)
+// with its sprite tasks -- BanriLogo (TRIPLE THREAT,
 // flipping up from edge-on), ShanLogo (SHANGHAI:), Menu, MenuCur, SunLogo
 // (ACTIVISION), Copyright1 / Copyright3 (the tickers) -- over the Great
 // Wall photograph the original pans on NBG0. The port's frame is the
@@ -125,7 +125,7 @@ LP_RAMFUNC static void SpriteAt(unsigned def, int sx, int sy)
 // rows (the backdrop at scroll 0) and no longer redrawn every frame --
 // the per-frame restore and blit of some 40 KB was what made the tickers
 // stutter on the SH-1. Their palette entries are the sprites' own, so
-// colour offset A still tints them as before (RE notes title 5).
+// colour offset A still tints them as before.
 static void BakeInto(uint8_t *img, unsigned def, int x, int y)
 {
 	const sh_def_t *d = &sh_title_def[def];
@@ -528,7 +528,7 @@ static void TitleFrame(const sh_cursor_in_t *in)
 			PhotoDim(0);
 	}
 	// the idle clock: +0x16 == 2100 -> the fade, DemoMain_reg (the
-	// attract, RE notes demo)
+	// attract)
 	if (tm.t2 == 2100)
 		Leave(LP_NEXT_DEMO);
 	BanriFrame();

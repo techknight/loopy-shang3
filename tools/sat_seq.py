@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decode the 29 sequences of BGM.SND into note lists (RE notes audio_seq).
+"""Decode the 29 sequences of BGM.SND into note lists.
 
 The format is the one the 68000 driver's parser (BGM.SND block 0, code at
 0x4C54..0x5048) reads: a header {u16 ppqn, u16 tempo entries, u16 track
@@ -30,7 +30,7 @@ REPO = os.path.dirname(HERE)
 GOLDEN = os.path.join(REPO, 'test', 'golden', 'audio_sha1.txt')
 sys.path.insert(0, HERE)
 
-# Sequence numbers -> where the game plays them (RE notes audio_engine section 5).
+# Sequence numbers -> where the game plays them.
 ROLES = {
     0: 'stage 0', 1: 'stage', 2: 'stage / bonus game', 3: 'stage', 4: 'stage', 5: 'stage',
     6: 'Qingdao level 0', 7: 'stage', 8: 'stage', 9: 'stage', 10: 'stage', 11: 'Qingdao level 1',

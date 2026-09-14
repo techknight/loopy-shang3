@@ -1,4 +1,4 @@
-# The sound effects as synth gestures (RE notes audio "Effects").
+# The sound effects as synth gestures.
 #
 # The Loopy has no PCM path, so each of SE.SND's ADPCM effects the port
 # needs is stood in for by a short MIDI phrase on channel 2, played by
@@ -11,7 +11,7 @@
 # yet; the numbers are the brief, the ears come later.
 #
 # [sfx.ID]  ID = the effect number PlaySe is called with (hex or decimal)
-#   for       what the game plays it for (RE notes audio_engine section 4)
+#   for       what the game plays it for
 #   why       the effect's numbers and how the gesture follows them
 #   program   uPD937 preset for the gesture (0..109; 39 = kit)
 #   priority  beat | ambient | ui | pickup | hazard | fatal (lps_voice.h);
@@ -24,11 +24,11 @@
 #   duration  ms, optional: default = the last note's end
 #
 # [extra.NAME]: gestures the game has no effect id for, exported as
-# SH_SFX_<NAME> (the timer's warning beep, RE notes hud_timer).
+# SH_SFX_<NAME> (the timer's warning beep).
 #
 # Not designed (index 0xFF, silent): 0x51/0x52 (a debug toggle), 0x53 (a
 # dead hook), the ConfMain sound test's other ids, and everything only the
-# dropped two-player and non-Classic modes reach (RE notes assets).
+# dropped two-player and non-Classic modes reach.
 
 # ---- menus and boxes ---------------------------------------------------
 
@@ -410,7 +410,7 @@ steps = [
 # ---- gestures without an effect id ------------------------------------
 
 [extra.beep]
-for = "the Timer's warning beep, sub_060AB910(7, x) (RE notes hud_timer); its original sound is open"
+for = "the Timer's warning beep, sub_060AB910(7, x); its original sound is open"
 why = "a 40 ms blip at A6, hazard priority so it is heard over the deal and the voices"
 program = 96
 priority = "hazard"

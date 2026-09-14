@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""The select screen's art (CG_SEL.BIN, RE notes select) -> src/sh_gen/sh_sel.h.
+"""The select screen's art (CG_SEL.BIN) -> src/sh_gen/sh_sel.h.
 
-CG_SEL.BIN (RE notes gfx_engine section 5, the Select rows):
+CG_SEL.BIN (the Select rows):
   +0x00000  63 definitions of the 256-colour set (0x06070EB4): 8bpp, the
             set's palette at +0x54180 (256 words)
   +0x41580  the NBG0 picture, 320 x 240 8bpp, its palette at +0x54380
 
 The port's screen is 256 wide, so the picture is cropped to columns
-32..287 (RE notes assets 1); the two 256-entry palettes become one: the
+32..287; the two 256-entry palettes become one: the
 sprites' used colours first (entries 1..), the picture quantised into
 the rest (sh_pal.quantise) and mapped to its own entries.
 """
@@ -113,7 +113,7 @@ def extract(store):
 def header(m, lz_ref):
     words = [0 if c is None else sh_pal.loopy_word(c) for c in m['pal']]
     h = ['#ifndef SH_SEL_H', '#define SH_SEL_H', '',
-         '// The select screen (SelMain, RE notes select): CG_SEL\'s 256-colour set as one',
+         '// The select screen (SelMain): CG_SEL\'s 256-colour set as one',
          '// 8bpp blob (entries 1..SH_SEL_SPRITE_N), the picture cropped to 256 columns',
          '// and quantised to the entries from SH_SEL_PHOTO_BASE, the mode table, the',
          '// password symbols and the codes.', '',

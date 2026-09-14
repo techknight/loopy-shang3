@@ -4,8 +4,8 @@
 // The Beijing mode task (Beijing 0x06044E68, registration sub_06044C88)
 // as a third rule set over the Classic game record (sh_classic_t): the
 // same states, HUD hooks, boxes and events, on a single layer of 8 x 16
-// whole tiles that slide as blocks and match by collision
-// (RE notes beijing, RE notes rules "Beijing"). Single player. Nothing here
+// whole tiles that slide as blocks and match by collision. Single player.
+// Nothing here
 // draws; the platform composes the board from the cells, the sub-steps
 // and the tile records.
 //
@@ -29,7 +29,7 @@
 #define BJ_ROW(c) ((int) ((c) / BJ_STRIDE) - 1)
 #define BJ_COL(c) ((int) ((c) % BJ_STRIDE) - 1)
 #define BJ_WALL 0x93
-#define BJ_LAYOUT_BYTES 128    // 8 rows x 16: 0 empty, 1 tile, 0xFF wall (RE notes layouts)
+#define BJ_LAYOUT_BYTES 128    // 8 rows x 16: 0 empty, 1 tile, 0xFF wall
 
 // Cell states beyond Classic's: bits 3..5 0x20 sliding up, 0x38 right,
 // 0x28 down, 0x30 left (the direction table 0x06068DB0's order), 0x10 a

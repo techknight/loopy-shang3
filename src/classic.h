@@ -3,8 +3,7 @@
 //
 // The Classic mode task (0x0603EDB0; registration sub_0603EBC4) as a
 // hardware-free state machine over the board (src/board.c) and the cursor
-// (src/cursor.c): RE notes rules "Classic", RE notes game "The Classic work
-// area". Single player (RE notes assets 2). Sound and effect requests are
+// (src/cursor.c). Single player. Sound and effect requests are
 // reported as events for the platform to play; nothing here draws.
 //
 
@@ -29,7 +28,7 @@ enum {
 	SH_CL_TRYAGAIN = 6,  // TryAgainBoard is up (0x06033116): sub_06037328 polled
 	SH_CL_PAUSED = 7,    // PauseBoard is up (sub_06033098): nothing runs until its result
 	SH_CL_DONE = 8,      // the game over (sub_06033148) or a scene change: the port's end
-	// The free-mode body's own states (sub_0603F470, RE notes rules "Free mode"):
+	// The free-mode body's own states (sub_0603F470):
 	SH_CL_WAIT = 9,      // its state 4: a cleared or dead board waits for Start (or the menu's undo)
 	SH_CL_MENU = 10,     // its state 5: WinBox(2) is up (sub_0603E8A4(0) != 0) -- the platform runs it
 	SH_CL_SHUFFLE_OUT = 11,  // its state 6: the tiles flew to their kind piles; a button flies them back
@@ -38,7 +37,7 @@ enum {
 };
 
 // Events a frame can raise, for the platform (sounds are the original's
-// SE ids, RE notes audio_engine).
+// SE ids).
 enum {
 	SH_EV_NONE = 0,
 	SH_EV_SE = 1,          // arg = SE id
@@ -70,7 +69,7 @@ enum {
 	SH_ACT_RESTART_NEW     // 0x06041942 after 0x20 frames (sub_0603A022(n): stage n's new deal)
 };
 
-// A HUD box on screen (the cursor-over tests of RE notes hints_undo 4 are
+// A HUD box on screen (the original's cursor-over tests are
 // cell rectangles in the original; the port's re-laid boxes give theirs).
 typedef struct {
 	int16_t x0, y0, x1, y1;   // inclusive-exclusive pixels
@@ -103,7 +102,7 @@ typedef struct {
 	uint8_t undo_req;      // +0x56: 1 one undo, 0x48 rewind
 	uint8_t snapshots;     // +0x57
 	sh_snapshot_t snap[72];   // +0x44B8: one per match
-	// HelpBox / BackBox (RE notes hud_boxes 2): counts, max 3 (0x060A24AA/AE)
+	// HelpBox / BackBox: counts, max 3 (0x060A24AA/AE)
 	uint8_t help, back, box_max;
 	uint8_t boxes_on;      // option 0x060A0D98: the boxes exist (stage game)
 	sh_rect_t help_rect, back_rect, lamp_rect;   // the cursor-over rectangles
@@ -125,14 +124,14 @@ typedef struct {
 	uint8_t shuffle_option;
 	uint8_t anim_on;       // 0x0609E59F: the special tiles' removal sequences and sounds
 	uint8_t mode;          // 0x0609E5A8: 0 Classic, 1 Great Wall (src/greatwall.c), 2 Beijing (src/beijing.c) over this record
-	// Great Wall (RE notes greatwall): +0x63A3 a removal in progress,
+	// Great Wall: +0x63A3 a removal in progress,
 	// +0x63A5 something moved in the last collapse pass, +0x63A6 the pass's
 	// result, +0x63B0 landings this frame, +0x63A8 / +0x63AC the board's
 	// bounce speed and offset (16.16), +0x63A0 the build-up's count
 	uint8_t gw_pending, gw_falling, gw_moving, gw_landings;
 	int32_t gw_bounce_v, gw_bounce;
 	uint16_t gw_build_count;
-	// Beijing (RE notes beijing): the cells' sub-steps (+1 of the 5-byte
+	// Beijing: the cells' sub-steps (+1 of the 5-byte
 	// cell), the hint table +0x63A4 (per tile, its kind's four tiles: 0x10
 	// a direct pair, bits 0..3 the other tile slides that way to meet it),
 	// the player block +0x65E4, the frame's colour (sub_0603948A: 0 plain,
@@ -153,8 +152,8 @@ typedef struct {
 		int32_t off_x, off_y;     // +0x10/+0x14: the cursor's place carried by the slide, 16.16
 	} bj;
 	uint8_t bj_border;
-	// The free mode's menu and flights (RE notes hud_boxes 8, RE notes game
-	// "PaiMove"): +0x44 the flight, +0x59 inverted, the state-5 poll, the
+	// The free mode's menu and flights (the original's
+	// PaiMove): +0x44 the flight, +0x59 inverted, the state-5 poll, the
 	// WaitEveExec'd effect, state 8's pass count (+0x50)
 	sh_flight_t flight;
 	uint8_t board_hidden;  // !+0x59: the drawer skips the board (a flight shows the tiles)
@@ -212,7 +211,7 @@ void sh_classic_go(sh_classic_t *g);
 void sh_classic_board_result(sh_classic_t *g, int result);
 static inline void sh_classic_unpause(sh_classic_t *g, int result) { sh_classic_board_result(g, result); }
 
-// The free mode's menu (WinBox(2), RE notes hud_boxes 8), as the handlers
+// The free mode's menu (WinBox(2)), as the handlers
 // reach the mode task:
 //   sh_classic_menu_hint    sub_06039EBA -> 0x0604191E: +0x53 = 1 (light the hints)
 //   sh_classic_menu_undo    sub_06039F08 -> 0x06041934: +0x56 = 1 (one undo)

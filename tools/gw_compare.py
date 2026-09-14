@@ -12,7 +12,7 @@ port_sim.txt is `shhost gwsim`'s output (one line a frame: F<n> then
 bizhawk/gw_probe2.lua's gw2_grid_NNNN.bin (the 1260 grid bytes: state,
 face, and the drawer's two copies per cell). Prints, per frame, the
 cells whose state or face differ (the copies are not compared), and a
-summary. Verification only (RE notes greatwall).
+summary. Verification only.
 """
 
 import os

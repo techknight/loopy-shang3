@@ -11,8 +11,7 @@ What comes out (M1, M3):
     src/sh_gen/sh_assets.h   palettes (Loopy RGB555), the blob tables
     src/sh_gen/sh_assets.s   .incbin of every compressed blob
     src/sh_gen/*.lz          the blobs: 21 stage pictures, 6 tile sheets
-    src/sh_gen/sh_game.h     the game scene (RE notes gfx "The game scene's
-                             sprites and palette"): the CG_GAME sprites by
+    src/sh_gen/sh_game.h     the game scene: the CG_GAME sprites by
                              id, the tile sheets as the definer trims them,
                              the tile-kind records and edge tables, the
                              cursor frames and NBG2 frame art, the banners, and
@@ -134,9 +133,9 @@ def main(argv):
     sha = lambda b: hashlib.sha1(b).hexdigest()
     words_bytes = lambda ws: bytes(b for c in ws for b in (c >> 8, c & 255))
 
-    # --- the game scene's sprites and the merged palette (RE notes gfx) ---------------
-    # tools/sh_sprites.py walks the descriptor chains of section 5 of
-    # RE notes gfx_engine; tools/sh_pal.py lays the one palette out:
+    # --- the game scene's sprites and the merged palette ---------------
+    # tools/sh_sprites.py walks the descriptor chains;
+    # tools/sh_pal.py lays the one palette out:
     # [0] transparent, [1, 1+F) the HUD/frame/banner colours, [1+F, 1+F+T)
     # the tile style's colours, the rest the stage photograph.
     store = sh_sprites.Store(disc)
@@ -171,8 +170,8 @@ def main(argv):
             packed = sh_lz.compress(remapped)
             blobs.append((f'sh_blob_st{i:02d}', len(remapped), packed, f'st{i:02d}.lz'))
 
-    # the bonus stage's picture: CG_BNS+0x6B60, 320x240 8bpp, palette +0x19F60
-    # (RE notes bonus), picture 21 of the same pipeline
+    # the bonus stage's picture: CG_BNS+0x6B60, 320x240 8bpp, palette
+    # +0x19F60, picture 21 of the same pipeline
     if True:
         d = disc.file('CG_BNS.BIN')
         pix = bytes(d[0x6B60:0x6B60 + sh_gfx.ST_W * sh_gfx.ST_H])
@@ -207,7 +206,7 @@ def main(argv):
     gblobs = []          # (symbol, raw, packed, file name)
     cmap0 = lay.cmap(0)
     fixed_fallback = lay.fixed_entries()
-    # The fixed region is quantised (RE notes gfx), so a HUD colour may fall
+    # The fixed region is quantised, so a HUD colour may fall
     # to its nearest entry; tiles stay exact through their own cmap.
     lut0 = lambda spr: sh_pal.remap_lut(spr.pal, cmap0, fixed_fallback, pix=spr.pix)
     # CG_GAME sprites by id: 0..28 the 32k_256 chain 0x0606EAE4, 29..183 the
@@ -216,7 +215,7 @@ def main(argv):
     spr_blob, spr_defs = pack_sprites(game_sprites, lut0)
     # PaiDelEffect's frames per tile style: the 16-colour definitions the
     # style's sequence names (0x1D + id in the sprite ids), packed on their
-    # own so the scene need not unpack the whole sheet (RE notes game).
+    # own so the scene need not unpack the whole sheet.
     delfx_seq, delfx_first, delfx_blobs, delfx_defs = [], [], [], []
     for addr in sh_sprites.DELFX_SEQ:
         seq, o = [], addr
@@ -232,7 +231,7 @@ def main(argv):
         delfx_first.append(first)
         delfx_blobs.append(blob)
         delfx_defs.append(defs)
-    # the Hit mark task (0x0603E9D8, RE notes greatwall 5): three {id, frames}
+    # the Hit mark task (0x0603E9D8): three {id, frames}
     # sequences over the 32k_256 chain's 8x8 cells 1..22, packed apart
     hit_seq = []
     for addr in sh_sprites.HITMARK_SEQ:
@@ -244,16 +243,16 @@ def main(argv):
                 break
         hit_seq.append(seq)
     hit_blob, hit_defs = pack_sprites(game_sprites[1:23], lut0)
-    # the Message task's sprites (RE notes hud_boxes 1): CG_GAME sprite ids
+    # the Message task's sprites: CG_GAME sprite ids
     # 0x42..0x4A (shuffle done, race, time up, no moves, blank, cleared, dead
     # board, P1 / P2 wins), packed apart
     msg_blob, msg_defs = pack_sprites(game_sprites[0x42:0x4B], lut0)
     golden['game.msg'] = sha(msg_blob)
-    # ScoreEffect's number sprites (RE notes hud_score): CG_GAME sprite ids
+    # ScoreEffect's number sprites: CG_GAME sprite ids
     # 0x4C..0x65 (P1's 10..90, 100..900, x2..x9), packed apart like the burst
     scorefx_blob, scorefx_defs = pack_sprites(game_sprites[0x4C:0x66], lut0)
     golden['game.scorefx'] = sha(scorefx_blob)
-    # the stage game's HUD: CG_GARC's 67 definitions (RE notes hud_timer etc.)
+    # the stage game's HUD: CG_GARC's 67 definitions
     # packed one definition per blob (a scene unpacks only what it draws:
     # the whole sheet is 90 KB of the Loopy's RAM), so every def's off is 0
     garc_pieces = [pack_sprites([spr], lut0) for spr in scene['garc']]
@@ -262,7 +261,7 @@ def main(argv):
     golden['game.garc'] = sha(b''.join(garc_blobs))
     golden['game.garc_def'] = sha(defs_bytes(garc_defs))
     # the boards' item words drawn through palette bank 9 when selected and
-    # flashing (RE notes hud_boxes 4-6: CMDCOLR bank = definition 1's bank):
+    # flashing (CMDCOLR bank = definition 1's bank):
     # the same definitions cut again with that bank's colours
     garc_hi_ids = [2, 3, 4, 6, 7, 9, 0xB]
     garc_hi_blobs = []
@@ -274,7 +273,7 @@ def main(argv):
                                 pal_file=spr.pal_file, pal_off=spr.pal_off)
         garc_hi_blobs.append(pack_sprites([alt], lut0)[0])
     golden['game.garc_hi'] = sha(b''.join(garc_hi_blobs))
-    # the free-mode menu WinBox(2) (RE notes hud_boxes 8): CG_GORG's 19
+    # the free-mode menu WinBox(2): CG_GORG's 19
     # 256-colour plates and panels through the fixed region's nearest
     # colours, raw (drawn from ROM: no scene RAM), and its 124 16-colour
     # words kept as packed 4-bit values, drawn through a bank's LUT: a word
@@ -429,7 +428,7 @@ def main(argv):
         gblobs.append(('sh_blob_game_cells', len(cells_blob), sh_lz.compress(cells_blob), 'game_cells.lz'))
         for i, b in enumerate(banner_blobs, 1):
             gblobs.append((f'sh_blob_banner{i:02d}', len(b), sh_lz.compress(b), f'banner{i:02d}.lz'))
-    # --- the map scene (tools/sh_map.py, RE notes map) ---------------------------------
+    # --- the map scene (tools/sh_map.py) ---------------------------------
     map_m = sh_map.extract(store)
     golden.update(sh_map.golden_entries(map_m, sha))
     if emit:
@@ -459,7 +458,7 @@ def main(argv):
     if emit:
         gblobs += sh_end.blobs(end_m)
 
-    # --- layouts (RE notes layouts): the program's own tables, verbatim ---------------
+    # --- layouts: the program's own tables, verbatim ---------------
     prog = disc.program()
     lay_h = [STAMP, '#ifndef SH_LAYOUTS_H', '#define SH_LAYOUTS_H', '', '#include <stdint.h>', '',
            '// The four layout tables as A00.BIN holds them (tools/sh_layouts.py has the',
@@ -579,7 +578,7 @@ def main(argv):
     h.append('')
     h.append('// Palettes, already in the Loopy\'s RGB555 (red high). sh_pal_st is the')
     h.append('// merged game palette per stage (tile style 0); the pictures\' own palettes')
-    h.append('// are not in the ROM (the game never shows them; RE notes assets deviation 5).')
+    h.append('// are not in the ROM (the game never shows them).')
     flat = [c for p in game_pals[0] for c in p]
     h.append(c_u16_array('sh_pal_st', f'[SH_PIC_COUNT][256]', flat))
     flat = [c for p in sheet_pals for c in p]
@@ -596,11 +595,11 @@ def main(argv):
     g = [STAMP, '#ifndef SH_GAME_H', '#define SH_GAME_H', '', '#include <stdint.h>', '#include "lp_lz.h"',
          '#include "sh_assets.h"', '',
          '// The Classic game screen\'s art and tables, from the descriptor chains and',
-         '// tables of A00.BIN (tools/sh_sprites.py cites each address; RE notes gfx',
-         '// "The game scene\'s sprites and palette"). Every 8bpp blob is already',
+         '// tables of A00.BIN (tools/sh_sprites.py cites each address). Every 8bpp',
+         '// blob is already',
          '// remapped to the merged palette sh_game_pal[style][stage]; index 0 is',
          '// transparent.', '',
-         '// A definition as the program keeps it (RE notes gfx_engine section 2):',
+         '// A definition as the program keeps it:',
          '// size, hot spot (offset from the draw point to the top-left), and the',
          '// offset of the pixels in the blob (rows packed, w bytes each).',
          'typedef struct { uint16_t w, h; int16_t hx, hy; uint32_t off; } sh_def_t;', '',
@@ -610,7 +609,7 @@ def main(argv):
          '// The merged palette\'s regions (tools/sh_pal.py).',
          f'#define SH_PAL_FIXED_N {len(lay.fixed)}\t\t// [1, 1+N): HUD sprites, frame, banners -- same in every palette',
          f'#define SH_PAL_TILE_BASE {lay.tile_base}', f'#define SH_PAL_TILE_N {lay.tile_slots}\t\t// the style\'s tile colours',
-         f'#define SH_PAL_TINT_BASE {lay.tint_base}', f'#define SH_PAL_TINT_N {lay.tint_slots}\t\t// the platform\'s tinted-face copies (RE notes assets 6)',
+         f'#define SH_PAL_TINT_BASE {lay.tint_base}', f'#define SH_PAL_TINT_N {lay.tint_slots}\t\t// the platform\'s tinted-face copies',
          f'#define SH_PAL_PHOTO_BASE {lay.photo_base}', f'#define SH_PAL_PHOTO_N {lay.photo_budget}\t\t// the stage photograph', '']
     for sym, raw, packed, fn in gblobs:
         g.append(f'extern const uint8_t {sym}[];')
@@ -619,10 +618,10 @@ def main(argv):
           '// 32k_256 chain 0x0606EAE4 (23 8x8 cells, the hidden-pass edge pieces 23..28),',
           '// ids 29..183 the 16-colour chain 0x0606EBA4 (boards, boxes, digits, cursor',
           '// pieces; the shadow edges 128..133). Definitions 0x17..0x19 and 16-colour',
-          '// 0x63..0x65 carry the definers\' h-4 (RE notes gfx_engine section 2).',
+          '// 0x63..0x65 carry the definers\' h-4.',
           f'static const lp_lz_t sh_game_spr_lz = {lz("sh_blob_game_spr")};',
-          '// CG_GARC, the stage game HUD (sub_06032278; RE notes hud_timer,',
-          '// RE notes hud_score): 67 16-colour definitions by index; sprite id =',
+          '// CG_GARC, the stage game HUD (sub_06032278):',
+          '// 67 16-colour definitions by index; sprite id =',
           '// SH_GARC_ID_BASE + index (0x0609E498, Greatwall 340).',
           f'#define SH_GARC_ID_BASE {sh_sprites.GARC_ID_BASE}',
           f'#define SH_GARC_N {len(garc_defs)}',
@@ -637,7 +636,7 @@ def main(argv):
           f'#define SH_GARC_HI_N {len(garc_hi_ids)}',
           'static const uint8_t sh_garc_hi_id[SH_GARC_HI_N] = { ' + ', '.join(str(i) for i in garc_hi_ids) + ' };',
           'static const lp_lz_t sh_garc_hi_lz[SH_GARC_HI_N] = { ' + ', '.join(lz(f'sh_blob_garchi{k}') for k in range(len(garc_hi_ids))) + ' };',
-          '// The free-mode menu WinBox(2) (RE notes hud_boxes 8): CG_GORG (0x060322FC).',
+          '// The free-mode menu WinBox(2): CG_GORG (0x060322FC).',
           '// sh_gorg32_def: the 19 256-colour plates and panels (0x0606EB24), 8bpp',
           '// rows in sh_blob_gorg32, RAW (not LZ): the scene draws them from ROM.',
           '// sh_gorg16_def: the 124 16-colour words (0x0606EB64) as packed nibbles',
@@ -679,19 +678,19 @@ def main(argv):
     for row in winbox_index:
         g.append('\t{ ' + ', '.join(str(v) for v in row) + ' },')
     g += ['};',
-          '// Message (RE notes hud_boxes 1): sprite ids 0x42..0x4A by message id 0..8,',
+          '// Message: sprite ids 0x42..0x4A by message id 0..8,',
           '// drawn at (160 + hx, y + hy), y = 226 stage game / 220 free mode / 188 Qingdao.',
           '#define SH_MSG_ID_BASE 0x42',
           f'#define SH_MSG_RAW {len(msg_blob)}',
           f'static const lp_lz_t sh_msg_lz = {lz("sh_blob_msg")};',
           c_defs('sh_msg_def', msg_defs),
-          '// ScoreEffect (RE notes hud_score): sprite ids 0x4C..0x65, by id - 0x4C:',
+          '// ScoreEffect: sprite ids 0x4C..0x65, by id - 0x4C:',
           '// 0..8 = 10..90 (hot spot -11,-3), 9..17 = 100..900 (-8,-3), 18..25 = x2..x9.',
           '#define SH_SCOREFX_ID_BASE 0x4C',
           f'#define SH_SCOREFX_RAW {len(scorefx_blob)}',
           f'static const lp_lz_t sh_scorefx_lz = {lz("sh_blob_scorefx")};',
           c_defs('sh_scorefx_def', scorefx_defs),
-          '// The shadow pieces (RE notes rules step 4): the sprites sh_game_edge names,',
+          '// The shadow pieces: the sprites sh_game_edge names,',
           '// packed apart; sh_shadow_def[k] is sprite id sh_shadow_id[k] with off',
           '// into sh_shadow_lz (nibble 15 of the 16-colour set, palette 1: near black).',
           f'#define SH_SHADOW_N {len(shadow_ids)}',
@@ -699,7 +698,7 @@ def main(argv):
           f'static const lp_lz_t sh_shadow_lz = {lz("sh_blob_shadow")};',
           'static const uint8_t sh_shadow_id[SH_SHADOW_N] = { ' + ', '.join(str(i) for i in shadow_ids) + ' };',
           c_defs('sh_shadow_def', shadow_defs),
-          '// PaiDelEffect (RE notes game): per tile style, its frames (16-colour',
+          '// PaiDelEffect: per tile style, its frames (16-colour',
           '// definitions first..last, packed apart: sh_delfx_def[style][id - first]',
           '// with off into the style blob) and its {id, frames} sequence, the',
           '// frames == 0 entry the terminator.',
@@ -742,7 +741,7 @@ def main(argv):
     for name in TILE_SHEETS:
         g.append(f'\t{lz("sh_blob_tile_" + name[3:].lower())},')
     g += ['};', c_defs('sh_tile_def_a', tile_defs['paia']), c_defs('sh_tile_def_b', tile_defs['paib']),
-          '// Face -> sprite ("ChrPai", RE notes game): PTR_DAT_0606893C[style] ->',
+          '// Face -> sprite ("ChrPai"): PTR_DAT_0606893C[style] ->',
           '// 0x0606746C / 0x06067B5C / 0x0606824C, 148 records indexed by FACE (0 empty,',
           '// 1..144 tiles, 145/146 Qingdao goals, 147 the wall = the face-down back).',
           '// cell: tile-sheet definition (sprite id - 0xB8); points 1/3; time 12/24/48',
@@ -758,7 +757,7 @@ def main(argv):
     seq_n = max(len(t) for t in seqs)
     seq_max = max(len(s) for t in seqs for s in t)
     g += ['};', '',
-          '// The special tiles\' removal sequences (0x06072318.., RE notes rules): {tile-sheet',
+          '// The special tiles\' removal sequences (0x06072318..): {tile-sheet',
           '// definition id (sprite 0xB8 + id), frames}; the frames == 0 entry ends the',
           '// sequence (sub_060293CC / sub_060293DA), unused rows padded with zeros.',
           f'#define SH_TILE_SEQS {seq_n}', f'#define SH_TILE_SEQ_MAX {seq_max}',
@@ -785,7 +784,7 @@ def main(argv):
           'static const int16_t sh_game_edge_hidden[2][4] = { { ' + ', '.join(str(v) for v in edges['game_hidden'][0]) +
           ' }, { ' + ', '.join(str(v) for v in edges['game_hidden'][1]) + ' } };',
           '// The normal pass\'s shadow pieces, sprite ids (0x060689E8 / 0x060689F0 + 0x1D);',
-          '// drawn with the CMDCOLR override 0x2210 (RE notes gfx).',
+          '// drawn with the CMDCOLR override 0x2210.',
           'static const int16_t sh_game_edge[2][4] = { { ' +
           ', '.join(str(v + sh_sprites.EDGE_GAME_ID_BASE if v else 0) for v in edges['game'][0]) + ' }, { ' +
           ', '.join(str(v + sh_sprites.EDGE_GAME_ID_BASE if v else 0) for v in edges['game'][1]) + ' } };', '',
@@ -826,7 +825,7 @@ def main(argv):
     tint = [[store.prog.s16(sh_sprites.TINT_TABLE + 6 * k + 2 * j) for j in range(3)] for k in range(6)]
     gour = [[[store.prog.s16(sh_sprites.GOURAUD_TABLES + 24 * k + 6 * v + 2 * j) for j in range(3)]
              for v in range(4)] for k in range(5)]
-    # the stage-song table 0x060671AC (sub_06033D20, RE notes audio_engine): 17 bytes
+    # the stage-song table 0x060671AC (sub_06033D20): 17 bytes
     stage_song = list(store.prog.read(sh_sprites.STAGE_SONGS, 17))
     mon_font = list(store.prog.read(sh_sprites.MON_FONT, 128 * 8))
     # the default ranking tables (copied to 0x060A0DA4 + mode*0x3C at boot):
@@ -870,14 +869,14 @@ def main(argv):
     for rows in rank:
         g.append('\t{ ' + ', '.join(f'{{ {sc}u, {st}, "{nm}" }}' for sc, nm, st in rows) + ' },')
     g += ['};', '',
-          '// StageBoard (RE notes hud_boxes 3): the GARC definition indices of the',
+          '// StageBoard: the GARC definition indices of the',
           '// glyphs over the plate per stage, 0-terminated (up to 5).',
           c_array('uint8_t', 'sh_stage_words', '[30][5]', [w for st in stage_words for w in st], str, 5), '',
           '// The ColorGour descriptors 0x060671DC (sub_06032A40 registers five, one per',
           '// VDP1 gouraud table 0..4): four key colours {r, g, b}, which the task',
           '// rotates over the four vertices every 16 frames and eases between; the',
           '// selection is drawn with table 0 (player 1), 1 (player 2), the hint with',
-          '// 3 (or 2): pixel + key - 16 per channel (RE notes rules, RE notes assets 6).',
+          '// 3 (or 2): pixel + key - 16 per channel.',
           c_array('int8_t', 'sh_gouraud', '[5][4][3]', [v for t in gour for vert in t for v in vert], str, 12), '',
           '// The merged palette per tile style and stage picture, Loopy RGB555: the',
           '// fixed and tile regions are the same for every stage of a style, only',

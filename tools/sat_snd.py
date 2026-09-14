@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The two sound files' containers (RE notes disc, RE notes audio).
+"""The two sound files' containers.
 
 BGM.SND is a Sega standard sound driver bank: a zero-terminated table of
 16-byte records {u32 offset, u32 length, u16 index, pad} followed by the

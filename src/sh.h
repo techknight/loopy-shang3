@@ -7,7 +7,7 @@
 // pulls from the disc drop in without translation.
 //
 // Every value and behaviour in src/ cites the SH-2 routine or table it was
-// read from (RE notes disasm). Nothing here is measured from an emulator.
+// read from. Nothing here is measured from an emulator.
 //
 
 #ifndef SH_H

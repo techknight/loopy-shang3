@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""The title screen's art (CG_TITLE.BIN, RE notes title) -> src/sh_gen/sh_title.h.
+"""The title screen's art (CG_TITLE.BIN) -> src/sh_gen/sh_title.h.
 
-CG_TITLE.BIN (RE notes gfx_engine section 5, the Title rows):
+CG_TITLE.BIN (the Title rows):
   +0x00000  21 definitions of the 256-colour set (0x06070364): 8bpp, one
             palette for the set at +0x5E480 (256 words)
   +0x0E480  the NBG0 bitmap, 320 x 512 15-bit RGB words (the Great Wall
             photograph the title pans over)
 
 The port's screen is 256 wide, so the bitmap is cropped to columns
-32..287 (RE notes assets 1) and, having no RGB layer, quantised: the
+32..287 and, having no RGB layer, quantised: the
 sprites' used colours come first in the merged palette (entries 1..), the
 photograph takes the rest through the same median cut as the stage
 pictures (sh_pal.quantise), mapped to its own entries only so the
@@ -70,7 +70,7 @@ def extract(store):
         if i == DEF_SHANGHAI:
             # the SHANGHAI: logo (280 px centred on x 160) scaled to the
             # screen's 256 columns by nearest sampling, its hot spot with
-            # it (RE notes assets 1: a crop cut its letters)
+            # it (a crop cut its letters)
             px = bytes(px[y * w + (x * w) // OUT_W] for y in range(h) for x in range(OUT_W))
             hx = -(OUT_W // 2)
             w = OUT_W
@@ -108,7 +108,7 @@ def extract(store):
 def header(m, lz_ref):
     words = [0 if c is None else sh_pal.loopy_word(c) for c in m['pal']]
     h = ['#ifndef SH_TITLE_H', '#define SH_TITLE_H', '',
-         '// The title screen (TitleMain, RE notes title): CG_TITLE\'s 256-colour set as',
+         '// The title screen (TitleMain): CG_TITLE\'s 256-colour set as',
          '// one 8bpp blob (its colours at palette entries 1..SH_TITLE_SPRITE_N) and',
          '// the Great Wall photograph, cropped to 256 columns and quantised to the',
          '// entries from SH_TITLE_PHOTO_BASE.', '',

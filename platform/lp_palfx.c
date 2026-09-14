@@ -1,7 +1,7 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// AutoColRamOffsetSet, transcribed (RE notes gfx_engine "Fades").
+// AutoColRamOffsetSet, transcribed.
 //
 
 #include "lp_palfx.h"

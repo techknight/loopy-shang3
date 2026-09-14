@@ -94,8 +94,8 @@ unsigned LP_SfxStageSong(unsigned stage)
 
 void LP_SfxBeep(int x)
 {
-	// The driver's command 07 (seq 7, x = 0..2700): its sound is open
-	// (RE notes hud_timer); the port plays the warning gesture if the bank
+	// The driver's command 07 (seq 7, x = 0..2700): its sound is open; the
+	// port plays the warning gesture if the bank
 	// has one.
 	(void) x;
 #ifdef SH_HAVE_AUDIO

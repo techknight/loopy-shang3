@@ -1,7 +1,7 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// The Classic mode task, from RE notes rules and RE notes game. Every
+// The Classic mode task. Every
 // number cites the original's routine.
 //
 
@@ -144,7 +144,7 @@ static int SeqStep(sh_tile_t *t, const uint8_t (*seq)[2]);
 // (0x0609E59F) starts its sequence (sub_060293CC: counter 0x7FFF, index
 // 0) and sounds its SE, and plays it (sub_060293DA) until the terminator
 // turns the counter negative; then it is removed with the PaiDelEffect
-// burst (RE notes rules).
+// burst.
 static void Animate(sh_classic_t *g)
 {
 	sh_board_t *b = &g->board;
@@ -210,7 +210,7 @@ static int Over(const sh_rect_t *r, int x, int y)
 	return x >= r->x0 && x < r->x1 && y >= r->y0 && y < r->y1;
 }
 
-// sub_06040A30: the snapshot with the scores (RE notes hints_undo 5).
+// sub_06040A30: the snapshot with the scores.
 static void Snapshot(sh_classic_t *g)
 {
 	sh_snapshot_t *s;
@@ -224,7 +224,7 @@ static void Snapshot(sh_classic_t *g)
 	s->top = g->top ? g->top->value : 0;
 }
 
-// sub_06040AF4 (RE notes hints_undo 6), per frame.
+// sub_06040AF4, per frame.
 static void Undo(sh_classic_t *g)
 {
 	const sh_snapshot_t *s;
@@ -246,7 +246,7 @@ static void Undo(sh_classic_t *g)
 	g->changed = 1;      // +0x9AF5: the edges; the port recomposes on the cell changes
 }
 
-// sub_0604083E (RE notes hints_undo 3), per frame.
+// sub_0604083E, per frame.
 static void HintRequest(sh_classic_t *g)
 {
 	if (g->hint_req == 1) {
@@ -265,7 +265,7 @@ static void HintRequest(sh_classic_t *g)
 }
 
 // sub_06040C5C -> sub_06040D5C: one player's pick handling per frame
-// (RE notes hints_undo 4: the boxes first, then the tile).
+// (the boxes first, then the tile).
 static void Picks(sh_classic_t *g, const sh_cursor_in_t *in)
 {
 	sh_board_t *b = &g->board;
@@ -464,7 +464,7 @@ static void SameDeal(sh_classic_t *g)
 	g->placed = 0;
 }
 
-// --- the free-mode menu's effects (RE notes hud_boxes 8, RE notes rules) ----------
+// --- the free-mode menu's effects ----------
 
 // A cell's flight coordinates as the list builders write them: Classic
 // (0x06041392..) x = origin x + col * 8, y = origin y + row * 10, z =
@@ -974,14 +974,14 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 		// The drawer (sub_0603F962, a later task in the same pool) runs
 		// after the body every frame: a pick's own frame is the first of
 		// its tile's eleven counted frames (verified against the original
-		// in Great Wall, RE notes greatwall 2).
+		// in Great Wall).
 		Animate(g);
 		break;
 	case SH_CL_CLEARED:
 		// The free-mode body (sub_0603F470 state 2) and the stage body
 		// (sub_0603EE34 via sub_06033B60(0, 0x32)) end the countdown with
 		// the picture's reveal: the CRAM tint ramps to zero over 0x32
-		// frames; then the board waits (state 4: Start, RE notes rules).
+		// frames; then the board waits (state 4: Start).
 		if (--g->countdown <= 0) {
 			Event(g, SH_EV_REVEAL, 0x32, -1);
 			if (g->free_mode) {
@@ -1016,7 +1016,7 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 		break;
 	}
 	sh_free_tail(g);
-	// PlCur runs in the Player scope, after the mode (RE notes cursor).
+	// PlCur runs in the Player scope, after the mode.
 	sh_cursor_frame(&g->cursor, in, game_frame);
 }
 

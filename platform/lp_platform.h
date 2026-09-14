@@ -14,7 +14,7 @@
 #ifndef __LP_PLATFORM_H__
 #define __LP_PLATFORM_H__
 
-// Pixel loops that run from work RAM (RE notes perf pass 19). The BIOS
+// Pixel loops that run from work RAM. The BIOS
 // leaves the cartridge area at two wait states (WCR3 = A800, A6LW = 01),
 // so an opcode fetched from ROM costs three bus cycles to work RAM's
 // one; the linker script carries .ramfunc inside .data and crt0 copies

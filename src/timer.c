@@ -1,7 +1,7 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// The Timer task, transcribed from RE notes hud_timer.
+// The Timer task, transcribed from the listing.
 //
 
 #include "timer.h"

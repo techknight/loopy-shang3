@@ -7,7 +7,7 @@
 //   listing.txt     address, bytes, mnemonic, operands, EOL comments
 //
 // A reading aid beside tools/dis_sh2.py, which stays the ground truth for
-// coverage and citations (RE notes disasm).
+// coverage and citations.
 //
 //@category Shanghai
 import java.io.File;

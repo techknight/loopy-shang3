@@ -10,7 +10,7 @@
 
 lp_game_t lp_game;
 
-// The five areas in the table 0x06065DDC's order (RE notes save).
+// The five areas in the table 0x06065DDC's order.
 static void Pack(uint8_t *rec)
 {
 	int m, i;

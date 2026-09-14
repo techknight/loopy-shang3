@@ -2,8 +2,8 @@
 // Shanghai: Triple Threat for the Casio Loopy
 //
 // The original's random number generator: Knuth's 55-element subtractive
-// generator, seeded and drawn exactly as sub_060240B4 / sub_06024188 do
-// (RE notes disasm "Random numbers"). Every deal and random pick in the
+// generator, seeded and drawn exactly as sub_060240B4 / sub_06024188 do.
+// Every deal and random pick in the
 // port goes through this so a seed reproduces the original's sequence.
 //
 

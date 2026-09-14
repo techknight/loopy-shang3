@@ -64,7 +64,7 @@
  * caller never has to include a platform header to configure the library.
  *
  * Group 0 is MIDI channels 1 and 2; group 1 is channel 3. Channel 0 is not
- * attenuated by either -- see RE notes hardware.
+ * attenuated by either.
  */
 #define LPS_VOL_GROUP0 0
 #define LPS_VOL_GROUP1 1

@@ -5,7 +5,7 @@
 // original's art (src/sh_gen/sh_game.h), driven by the core
 // (src/classic.c) at one game frame per V-blank.
 //
-// Composition (the original's layers, RE notes gfx_engine section 4):
+// Composition (the original's layers):
 //   RBG0  the stage photograph          -> the board image's base
 //   NBG2  the "tiles left" text         -> drawn into the board image
 //         (Classic draws no frame there: sub_0603948A is BeijingFrame's)
@@ -76,7 +76,7 @@ static uint8_t board_word[40 * 16];
 static uint8_t board_digit[2][8 * 16];
 
 static uint8_t scorefx_pix[SH_SCOREFX_RAW];        // ScoreEffect's numbers
-// The stage game's HUD records (RE notes hud_timer, RE notes hud_score) and
+// The stage game's HUD records and
 // the face table the core reads points and time bonuses from.
 static sh_timer_t timer;
 static sh_score_t score;
@@ -91,7 +91,7 @@ typedef struct {
 } lp_scorefx_t;
 #define SCOREFX_MAX 8
 static lp_scorefx_t scorefx[SCOREFX_MAX];
-// The stage clear (RE notes stage_clear): the Scroll's banner reveal, the
+// The stage clear: the Scroll's banner reveal, the
 // Stamp's flight and bounce, the exit fade. Frames count from T0+91, the
 // mode task's sub_06032F6A.
 static struct {
@@ -119,7 +119,7 @@ static struct {
 // The banner (x 265..304 of 320) and the stamp's rest (x 12..114) sit in
 // the margins the 34 px crop removes, so the port re-lays them: the banner
 // 30 px left (the same 15 px from the right edge), the stamp 34 px right
-// (the same 12 px from the left edge); RE notes assets 1.
+// (the same 12 px from the left edge).
 #define BANNER_DX (-30)
 #define STAMP_DX 34
 static void ClearStart(void);
@@ -154,7 +154,7 @@ static uint8_t board_img[LP_FB_W * LP_FB_H];
 
 static int style;      // the tile style 0x0609E5A0
 
-// DemoMain's record (work 0x1C, RE notes demo): the attract over this
+// DemoMain's record (work 0x1C): the attract over this
 // scene, and DemoMess's blinking PUSH START.
 static struct {
 	uint16_t t;            // +0x0E
@@ -168,29 +168,29 @@ static int stage;      // the stage 0x0609E5B8 - 1 mod 30
 static int leave_next; // the free-mode menu's scene change (LP_NEXT_*), once the fade is done
 static uint8_t prev_hidden;   // the core's +0x59 last frame (a flight hides the board)
 static int pic_index;  // the picture: the free mode's table entry 0x060A0E61
-static uint8_t bonus_stage;    // sh_stage_pic < 0: a bonus stage (CG_BNS, RE notes bonus)
+static uint8_t bonus_stage;    // sh_stage_pic < 0: a bonus stage (CG_BNS)
 static uint8_t bonus_pal_on;   // the tile region holds the bonus sprites' colours
 static uint8_t bonus_totals_on; // BonusTotal is up: the boxes' cells show again
 
-// The picture's tint (RE notes gfx_engine "Fades"): the offsets applied to
+// The picture's tint: the offsets applied to
 // the photograph's palette entries, and the ramp that changes them.
 static lp_colramp_t ramp;
 static int tint_off[3];
-// The scene's colour-offset fades (VDP2 COxR, RE notes gfx_engine "Fades"):
+// The scene's colour-offset fades (VDP2 COxR):
 // set A over the sprites and NBGs (every entry but the photograph's), set
 // B over RBG0 (the photograph). Both start at -31 (the scene comes up
-// black) and ramp to 0 on GameMain's clock (RE notes game "GameMain").
+// black) and ramp to 0 on GameMain's clock.
 static lp_colramp_t fade_a, fade_b;
 static int off_a[3] = { -31, -31, -31 }, off_b[3] = { -31, -31, -31 };
 static uint32_t gm_frame;      // GameMain +0x16
 static int hud_on;             // sub_06032A40 has run: LeftPai draws
 static uint8_t stage_board_on; // StageBoard is up (GameMain frames 3..140 of the stage game)
-// The selection tint (RE notes assets 6): a tinted face is drawn through
+// The selection tint: a tinted face is drawn through
 // the reserve [SH_PAL_TINT_BASE, +SH_PAL_TINT_N) -- each of its colours
 // gets a copy with the flat offset (the mean of the gouraud table's four
 // keys, minus 16) -- via a LUT over the tile region. The copies are kept
 // while any tinted tile is on screen and dropped when none is.
-// The current palette, and the shadow LUT over it (RE notes assets 7): the
+// The current palette, and the shadow LUT over it: the
 // original's shadow pieces halve what lies beneath (VDP1 shadow mode);
 // the port maps each entry to the entry nearest half its colour.
 static uint16_t cur_pal[256];
@@ -307,13 +307,13 @@ static void LayerPalette(void)
 	}
 }
 
-// HFIT=crop (RE notes assets 1): the 320-wide screen shown from x = 34.
+// HFIT=crop: the 320-wide screen shown from x = 34.
 // The board's faces span 264 px on 32-column layouts (cells at
 // originX + col*8, faces 8 left of that), so those lose 4 px a side.
 // The original's 320 columns shown from crop_x: 34 for Classic and Great
 // Wall; Beijing's board runs 27..283 (its faces) and 291 (its bevels),
 // so its scene shows from 27 to keep every face whole and loses the
-// last column's bevels and the cell frame's right edge (RE notes assets 1).
+// last column's bevels and the cell frame's right edge.
 static int crop_x = 34;
 #define CROP_X crop_x
 
@@ -402,7 +402,7 @@ static uint8_t TintEntry(uint8_t v)
 }
 
 // A shadow piece: where the sprite is opaque, the pixel beneath goes to
-// the entry nearest half its colour (RE notes assets 7).
+// the entry nearest half its colour.
 static void BlitShadow(const sh_def_t *d, int x, int y)
 {
 	const uint8_t *src = shadow_pix + d->off;
@@ -428,7 +428,7 @@ static void BlitShadow(const sh_def_t *d, int x, int y)
 	}
 }
 
-// The tinted face: gouraud table `table`'s flat offset (RE notes assets 6).
+// The tinted face: gouraud table `table`'s flat offset.
 static void BlitDefTinted(const uint8_t *blob, const sh_def_t *d, int x, int y, int table)
 {
 	const uint8_t *src = blob + d->off;
@@ -441,7 +441,7 @@ static void BlitDefTinted(const uint8_t *blob, const sh_def_t *d, int x, int y, 
 
 	// One reserve, one table at a time: the hints' two tables and the
 	// selection's share the 16 copies, so a second table in the same
-	// composition falls to the nearest copies of the first (RE notes assets 6).
+	// composition falls to the nearest copies of the first.
 	if (tint_table < 0)
 		tint_table = table;
 	table = tint_table;
@@ -533,9 +533,9 @@ static void TilesLeft(void)
 	Text(0, LEFT_COL, LEFT_ROW, buf);
 }
 
-// --- the tiles (sub_0603F962's output per tile, RE notes rules) -----------------
+// --- the tiles (sub_0603F962's output per tile) -----------------
 
-// Great Wall (RE notes greatwall): a tile at (row, col) draws at (originX
+// Great Wall: a tile at (row, col) draws at (originX
 // + col * 8, originY + row * 20), a falling one 5 px lower a sub-step, a
 // sliding one 2 px aside a sub-step; the board's bounce goes through the
 // display shift.
@@ -555,7 +555,7 @@ static void GwCellPos(unsigned c, int *x, int *y)
 		*x += (s & 3) * 2;
 }
 
-// Beijing (RE notes beijing): a tile at (row, col) draws at (originX +
+// Beijing: a tile at (row, col) draws at (originX +
 // col * 16, originY + row * 20), a sliding one 16/12 or 20/12 px a
 // sub-step along its way.
 static void BjCellPos(unsigned c, int *x, int *y)
@@ -616,8 +616,8 @@ static void Tile(unsigned c)
 
 		BlitDef(tiles, &sh_tile_def_a[sh_tile_seq[style][si][t->seq_index][0]], x, y);
 	} else if (vis & 0x10) {
-		// The drawer's gouraud table by state bits 7-6 (RE notes hints_undo
-		// 1): 2 = selected by P1 -> table 0; 1 = hint-lit -> table 2 when
+		// The drawer's gouraud table by state bits 7-6:
+		// 2 = selected by P1 -> table 0; 1 = hint-lit -> table 2 when
 		// the state is exactly 0x40, else 3; 0 = none.
 		int table = -1;
 
@@ -977,7 +977,7 @@ static void ComposeTile(unsigned c)
 	ComposeRect(px - 8 - 8, py - 12 - 8, 16 + 4 + 16, 20 + 4 + 16);
 }
 
-// --- PaiDelEffect: the removal burst (RE notes game) ------------------------------
+// --- PaiDelEffect: the removal burst ------------------------------
 
 // One task per removed tile: the sequence player sub_060293DA over the
 // style's {id, frames} table, drawn at the tile's draw point with the
@@ -1064,7 +1064,7 @@ static void DelFxFrame(void)
 	}
 }
 
-// --- the Hit mark (task 0x0603E9D8, RE notes greatwall 5) ---------------------------
+// --- the Hit mark (task 0x0603E9D8) ---------------------------
 //
 // Three particle pairs from the hit point: pair k rises along a parabola
 // to 11 / 16 / 21 px over 15 frames (h - m * (t - 14)^2 / 196, never
@@ -1155,9 +1155,9 @@ static void HitFxFrame(void)
 	}
 }
 
-// --- the stage game's HUD (RE notes hud_timer, RE notes hud_score) -------------------
+// --- the stage game's HUD -------------------
 
-// NBG2 cell text at a pixel position (the port's re-laid HUD, RE notes assets 1).
+// NBG2 cell text at a pixel position (the port's re-laid HUD).
 static void TextAt(int font, int px, int py, const char *str)
 {
 	const sh_def_t *d = &sh_game_cell_def[18 + font];
@@ -1187,7 +1187,7 @@ static void TextAt(int font, int px, int py, const char *str)
 #define BAR_X (88 - CROP_X)
 #define BAR_Y 212
 
-// HelpBox / BackBox (RE notes hud_boxes 2): NBG2 cells, the labels 0x15 /
+// HelpBox / BackBox: NBG2 cells, the labels 0x15 /
 // 0x16 (4 cells) at cell (1, 26) / (1, 27) and the pips (0x18 filled,
 // 0x17 empty, `max` = 3 of them) from cell 5. The 34 px crop puts cell 1
 // off the left edge, so the port draws them at x = 2 with the pips 32 px
@@ -1235,7 +1235,7 @@ static void HudCells(void)
 		return;
 	// The bonus game shows the score row and the timer's cells without
 	// the boxes; the totals bring the boxes back (BonusEnd_reg's NBG2
-	// ramp; RE notes bonus, seen in bizhawk/bonus_probe3.lua's shots).
+	// ramp, seen under BizHawk).
 	if (game.mode == 2)
 		BjFrame();
 	CellRect(0x1E, 8, 25);                  // the TIME panel (Timer_reg)
@@ -1251,7 +1251,7 @@ static void HudCells(void)
 }
 
 
-// --- The boards (RE notes hud_boxes 4..6) --------------------------------------
+// --- The boards ----------------------------------------------------------------
 //
 // PauseBoard (sub_06033098 / task 0x060366B4), ResetBoard (sub_06036942 /
 // 0x06036A14), ContinueBoard (sub_060330F0 / 0x06036CF8) and TryAgainBoard
@@ -1287,7 +1287,7 @@ static struct {
 // The items' y from the plate's: sub_06037358 adds each item's dy to the
 // request's y as the title left it (y0 - 20), so the pause board's 16,
 // 13, 13 land at y0 - 4, 9, 22 and the two-item boards' 22, 16 at y0 + 2,
-// 18 (RE notes hud_boxes 4, measured on the original's continue board).
+// 18 (measured on the original's continue board).
 static const uint8_t pause_item_def[3] = { 7, 6, 4 };
 static const int8_t pause_item_dy[3] = { -4, 9, 22 };
 static const uint8_t yesno_item_def[2] = { 0xB, 3 };
@@ -1553,7 +1553,7 @@ static const uint8_t bayer4[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 
 // 40 x 30 cells of char 0xB83) and its colour-calc ratio ramped from 0x1F
 // (transparent) to 0 (opaque) over 300 frames (AutoColMixSet(0x20, 300,
 // 0x1F, 0)); 330 frames on, the next scene (sub_06033270: the ranking's
-// name entry -- LP_NEXT_RANK once `done`, RE notes rank).
+// name entry -- LP_NEXT_RANK once `done`).
 // NBG3 sits above the tiles, the HUD and the cursor's layer and under the
 // sprites of priority 7: the Message and the letters.
 //
@@ -1583,7 +1583,7 @@ static struct {
 // every layer below the letters fades linearly to black over the 300
 // frames -- a tile face (217, 210, 142) reads (145, 140, 95) at frame 100
 // -- so whatever NBG3 shows for glyph 3 here, it is black; palette entry
-// 0 is the port's black (RE notes game_over).
+// 0 is the port's black.
 static uint8_t OverPlatePixel(int x, int y)
 {
 	(void) x;
@@ -1617,7 +1617,7 @@ static void OverStart(void)
 
 // The plate's dither cells with values in [from, to) join the board image
 // and the framebuffer (the colour-calc ratio's linear blend as an ordered
-// dissolve, RE notes assets 8).
+// dissolve).
 static void OverDissolve(int from, int to)
 {
 	int dy, dx, y, x, any = 0;
@@ -1817,7 +1817,7 @@ static void Stretched(const uint8_t *cell8, int x, int y, int w, int h)
 	LP_FbTouch(x, y, w, h);
 }
 
-// StageBoard (RE notes hud_boxes 3), GameMain frames 3..140: the glyphs
+// StageBoard, GameMain frames 3..140: the glyphs
 // spread over 160 px from x = 0x50, the plate at (0xA0, 0x6F), STAGE and
 // the stage number at y = 0x90; bucket 0 (top), drawn into the framebuffer
 // each frame while the fades run beneath.
@@ -1965,7 +1965,7 @@ static void ScoreFxFrame(void)
 	}
 }
 
-// --- Message (RE notes hud_boxes 1) ---------------------------------------------------
+// --- Message ---------------------------------------------------
 
 // sub_06033F56(msg, mode): sprite 0x42 + msg at (160, y), y = 226 in the
 // stage game and 220 in the free mode, shown 48 of every 64 frames for
@@ -2033,12 +2033,12 @@ static void MessageFrame(void)
 		message.counter = (int16_t) ((message.counter + 1) & 0x7FFF);
 }
 
-// --- the stage clear (RE notes stage_clear) --------------------------------------------
+// --- the stage clear --------------------------------------------
 
 // sub_06032F6A (T0+91): the cursors parked (20-frame slide, input off),
 // the tint ramp (started by the core's event), the HUD's colour-calc
 // ramps to transparent over 50 frames, the timer stopped, the message
-// off. The ramps are a dither dissolve here (RE notes assets 8).
+// off. The ramps are a dither dissolve here.
 static void ClearStart(void)
 {
 	memset(&clear, 0, sizeof clear);
@@ -2370,7 +2370,7 @@ static void ClearDraw(void)
 #endif
 }
 
-// --- the bonus game (RE notes bonus) ------------------------------------------
+// --- the bonus game ------------------------------------------
 //
 // A bonus stage (the stage table's descA is CG_BNS: sh_stage_pic < 0)
 // runs BonusGame_reg (sub_0604D400) at the clear's T0+149 in place of the
@@ -2384,7 +2384,7 @@ static void ClearDraw(void)
 // palette (cur_pal_base).
 #define BONUS_PIX_BASE (SH_PAL_TILE_BASE - 1)
 #define BONUS_DEF32(n) (&sh_bonus_def[SH_BONUS_DEFS16 + (n)])
-#define MISS_X 2                 // the original's 12 lies in the cropped margin (RE notes assets 1)
+#define MISS_X 2                 // the original's 12 lies in the cropped margin
 static uint8_t *bonus_pix;       // = tiles
 static struct {
 	uint8_t active;          // BonusGame registered
@@ -2407,8 +2407,7 @@ static struct {
 
 // Blit through the 4x4 dither: a pixel shows when its cell's value * 2 is
 // below `ratio` (0 none .. 32 all) -- the colour-calc ramps of the
-// registration (AutoColMixSet 0x1F -> 0 over 50 frames) as a dissolve
-// (RE notes assets 8).
+// registration (AutoColMixSet 0x1F -> 0 over 50 frames) as a dissolve.
 static void BlitDither(const uint8_t *src, int w, int h, int x, int y, int ratio)
 {
 	int x0, y0, x1, y1, r, c;
@@ -2442,7 +2441,7 @@ static void BlitDefDither(const sh_def_t *d, int x, int y, int ratio)
 // The monitor layer's dark cells over a rectangle of the composed image:
 // the blank cell (the boards' backdrop, PanelLutBuild: a dark-blue half
 // blend) or char 3 (the bonus totals' panel: a half blend with black,
-// measured on the select screen, RE notes select).
+// measured on the select screen).
 static uint8_t black_lut[256];
 static unsigned black_lut_gen = ~0u;
 
@@ -2622,7 +2621,7 @@ static void BonusCompose(void)
 	// BonusBoard (bucket 0): the frame (32k 0) at (160, 49), BONUS (1) at
 	// (128, 49) and STAGE (2) at (192, 49) as gouraud quads (flat here);
 	// the four glow sprites (game sprite 0x41 through colour-calc groups
-	// 5..7) are not drawn (RE notes assets 11).
+	// 5..7) are not drawn.
 	BlitDef(bonus_pix, BONUS_DEF32(0), 160 - CROP_X, 49);
 	BlitDef(bonus_pix, BONUS_DEF32(1), 128 - CROP_X, 49);
 	BlitDef(bonus_pix, BONUS_DEF32(2), 192 - CROP_X, 49);
@@ -2865,7 +2864,7 @@ static void Cursor(void)
 	LP_FbTouch(sx, sy, d->w, d->h);
 }
 
-// --- DemoMain (0x0602D5A8) and DemoMess (0x0602D8B4), RE notes demo ---------------
+// --- DemoMain (0x0602D5A8) and DemoMess (0x0602D8B4) -------------------------------
 
 // Per frame after GameMain: t; t2 while the cursor's x is on screen
 // (0..319); the cursor's input off (sub_0604FFEC(2, 4, 0)); past 30
@@ -2941,7 +2940,7 @@ uint8_t LP_WinBoxColour(uint16_t sat)
 }
 
 // The free mode's layout for 0x0609E5B8 = n: entry n - 1 mod 30 of the
-// mode's table (RE notes game).
+// mode's table.
 static const void *FreeLayout(int n)
 {
 	int k = (n + 29) % 30;
@@ -3127,7 +3126,7 @@ static void FbBlitDef(const uint8_t *blob, const sh_def_t *d, int x, int y)
 }
 
 // PaiMove's draw (0x06039BCC..): every flying tile back to front, the
-// face's sprite and its two full edge pieces (RE notes game "PaiMove").
+// face's sprite and its two full edge pieces.
 static void FlightDraw(void)
 {
 	uint8_t order[SH_FLIGHT_MAX];
@@ -3181,7 +3180,7 @@ int LP_SceneClassic(void)
 	if (lp_game.demo)
 		LP_LzUnpack(demo_msg, &sh_garc_lz[0x21]);
 	// The free mode with 0x0609E5B8 = 0: stage (0 - 1) mod 30 = 29, the
-	// board bizhawk/board_dump.lua verified (RE notes game); its picture is
+	// board bizhawk/board_dump.lua verified; its picture is
 	// the free-mode table's entry 0x060A0E61 = 0 (ST01, verified by the
 	// CRAM dump of bizhawk/nbg2_dump.lua).
 	stage_mode = (uint8_t) !lp_game.free_mode;
@@ -3193,11 +3192,11 @@ int LP_SceneClassic(void)
 	if (STAGE_MODE) {
 	// The stage game at LP_STAGE (0x0609E5B8): the stage table's layout and
 	// picture; a bonus stage (descA = CG_BNS) shows CG_BNS's picture, the
-	// pipeline's 22nd, and runs the bonus game after the clear (RE notes bonus).
+	// pipeline's 22nd, and runs the bonus game after the clear.
 	stage = lp_game.stage;
 	bonus_stage = (uint8_t) (sh_stage_pic[stage] < 0);
 	pic_index = bonus_stage ? SH_ST_COUNT : sh_stage_pic[stage];
-	sh_timer_init(&timer, lp_game.option[LP_OPT_TIME]);   // 0x060A0D96: 2 = three minutes (RE notes game)
+	sh_timer_init(&timer, lp_game.option[LP_OPT_TIME]);   // 0x060A0D96: 2 = three minutes
 	sh_score_init(&score);
 	score.value = lp_game.score;         // the carried score (sub_0603EBC4's registration)
 	sh_topscore_init(&top, (int32_t) lp_game.rank[0][0].score);   // the mode's ranking table, entry 0
@@ -3209,7 +3208,7 @@ int LP_SceneClassic(void)
 	// sub_06032494 in the free mode: re-entered (0x0609E59D, which
 	// TitleMain sets) takes the mode from 0x060A0E66, else records it
 	// there; the stage is 0x060A0E62[mode] either way, and the layout
-	// is stage - 1 mod 30 (RE notes game); the picture 0x060A0E61's.
+	// is stage - 1 mod 30; the picture 0x060A0E61's.
 	if (lp_game.reentered)
 		lp_game.mode = (uint8_t) (lp_game.free_sel < 3 ? lp_game.free_sel : 0);
 	else
@@ -3285,7 +3284,7 @@ int LP_SceneClassic(void)
 	else
 		sh_classic_start(&game, sh_layout_classic[stage], &lp_game.rng,
 		                 lp_game.option[LP_OPT_SHUFFLE], !STAGE_MODE);
-	// RE notes hud_boxes: no boxes in the free mode or with 0x060A0D98 = 0
+	// No boxes in the free mode or with 0x060A0D98 = 0
 	if (!lp_game.option[LP_OPT_BOXES])
 		game.boxes_on = 0;
 	if (!STAGE_MODE)
@@ -3297,13 +3296,13 @@ int LP_SceneClassic(void)
 		LP_WinBoxDebugPath(LP_DEBUG_MENU / 10 - 1, LP_DEBUG_MENU % 10 - 1);
 #endif
 	// the cursor style 0x0609E5A1 = option 0x060A0D9F; the demo's is its
-	// count's (count % 4) % 3 (RE notes config, RE notes demo)
+	// count's (count % 4) % 3
 	sh_cursor_style(&game.cursor, lp_game.demo ? (lp_game.demo_count % 4) % 3
 	                              : lp_game.option[LP_OPT_CURSOR] < 3 ? lp_game.option[LP_OPT_CURSOR] : 0);
 	// The box clamp: the left edge is the window's (the columns under the
 	// crop are not there to pick), the right the original's 319 -- the
 	// hand may hang off the window's right edge (the draw clips) so the
-	// last column's tiles stay in reach (RE notes assets 1; a 2026-09-13
+	// last column's tiles stay in reach (a 2026-09-13
 	// hardware report).
 	sh_cursor_screen(&game.cursor, CROP_X, 319);
 	// every mode: the special kinds' removal sequences and sounds (the
@@ -3382,7 +3381,7 @@ int LP_SceneClassic(void)
 				LP_ColRampStart(&fade_b, 0x32, -1, -1, black, zero);
 				// sub_06033B60(1, 1): the tint's table entry is the mode's
 				// (0) for a picture stage; entry 4 is a bonus stage's
-				// (0x0609E58E == 1, RE notes stage_clear; the free mode and
+				// (0x0609E58E == 1; the free mode and
 				// stage 1 measured (-15, -4, -15) under BizHawk).
 				for (i = 0; i < 3; ++i)
 					to[i] = sh_tint[STAGE_MODE && bonus_stage ? 4 : lp_game.mode][i];   // the mode's tint (Great Wall's is the night)
@@ -3474,7 +3473,7 @@ int LP_SceneClassic(void)
 			DemoFrame();
 		if (game.mode == 1) {
 			// the board's bounce (sub_0604288C: the tiles' y): the display
-			// shifted instead of the wall recomposed (RE notes assets 1)
+			// shifted instead of the wall recomposed
 			static int last_bounce;
 			int dy = game.gw_bounce >> 16;
 
@@ -3501,7 +3500,7 @@ int LP_SceneClassic(void)
 				ScoreFxStart(game.events[i].arg, x + CROP_X, y);
 			} else if (game.events[i].type == SH_EV_SCOREFX10) {
 				// Beijing's ScoreEffect(player, tens * 10, a, b): the value
-				// and its multipliers (RE notes hud_score)
+				// and its multipliers
 				int x, y;
 
 				CellPos((unsigned) game.events[i].cell, &x, &y);
@@ -3621,8 +3620,8 @@ int LP_SceneClassic(void)
 		// What changed on the board this frame, and the rectangles it
 		// touches: a tile placed (the build-up) or removed (a match's
 		// 12-frame death ended) is a tile whose cell changed; a selection
-		// made or cleared is that tile. A dying tile is drawn unchanged
-		// (RE notes rules), so nothing happens until its removal.
+		// made or cleared is that tile. A dying tile is drawn unchanged, so
+		// nothing happens until its removal.
 		if (restarted) {
 			// The board emptied for the rebuild (TryAgain): the image
 			// recomposed once, the change tracking resynchronised.

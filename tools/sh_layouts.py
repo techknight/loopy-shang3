@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The four layout tables (RE notes layouts), decoded from A00.BIN.
+"""The four layout tables, decoded from A00.BIN.
 
     python3 tools/sh_layouts.py --counts             # tiles per entry, per table
     python3 tools/sh_layouts.py --show classic 0      # ASCII picture of an entry

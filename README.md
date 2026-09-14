@@ -22,10 +22,9 @@ animation and table is traced to the SH-2 routine or data structure it came
 from, cited in the source comment (as `sub_06XXXXXX` addresses) and the
 commit that introduced it. Emulator observation only ever verifies a result
 derived from the disassembly; it is never the source. Whatever cannot be
-traced stays unported. A comment's "RE notes <name>" cites a section of the
-author's reverse-engineering notes, working notes kept outside this
-repository; what a player sees differently from the Saturn is listed in
-`docs/Saturn-changes.md`.
+traced stays unported. The author's reverse-engineering notes are working
+notes kept outside this repository; what a player sees differently from the
+Saturn is listed in `docs/Saturn-changes.md`.
 
 Where the Loopy forces a deviation it is a build switch that ships at the
 chosen default (the two-player modes, all simultaneous on the Saturn, are

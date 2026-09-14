@@ -1,10 +1,10 @@
 // Shanghai: Triple Threat for the Casio Loopy
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The bonus game (BonusGame 0x0604D5DC, RE notes bonus): twelve cards in
+// The bonus game (BonusGame 0x0604D5DC): twelve cards in
 // two rows, six kinds twice, turned two at a time; a match credits its
 // kind's reward, a miss counts, three misses put the player out. One
-// player here (RE notes assets 2). The cards' states and the players'
+// player here. The cards' states and the players'
 // tallies live here; the platform draws them and reads the events.
 
 #ifndef SH_BONUS_H

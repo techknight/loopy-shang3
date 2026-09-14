@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The bonus stage's sprites (CG_BNS.BIN, RE notes bonus) -> src/sh_gen/sh_bonus.h.
+"""The bonus stage's sprites (CG_BNS.BIN) -> src/sh_gen/sh_bonus.h.
 
-CG_BNS.BIN (RE notes gfx_engine section 5, the Bonus rows):
+CG_BNS.BIN (the Bonus rows):
   +0x00000  25 definitions of the 16-colour set (0x0606DF84): 4bpp, CMDCOLR
             bank -> a 16-colour palette
   +0x04AE0  14 definitions of the 32k_16 set (0x0606E114): 4bpp with a
@@ -11,7 +11,7 @@ CG_BNS.BIN (RE notes gfx_engine section 5, the Bonus rows):
   +0x19760  the 16-colour palettes, bank k at +k*0x20
 
 The bonus game runs after the board is cleared, when the tile region of
-the game palette (SH_PAL_TILE_BASE.., RE notes gfx) shows nothing, so its
+the game palette (SH_PAL_TILE_BASE..) shows nothing, so its
 sprites are remapped into that region: sh_bonus_pal lists their colours
 (the union of the banks' 16-colour palettes, a few dozen) and the pixels
 index it from 1 (0 transparent); the scene writes the colours into the
@@ -78,14 +78,14 @@ def extract(store):
                     px.append(index_of(bank, v) if v else 0)
             defs.append((w, h, hx, hy, len(blob)))
             blob += px[:w * h]
-    # The gouraud shading baked in (RE notes bonus 4, RE notes assets 11):
+    # The gouraud shading baked in:
     # BonusBoard draws 32k 1 (BONUS) and 2 (STAGE) with CMDPMOD gouraud
     # through table 4 (its registration's +0x3C; the ColorGour descriptors
     # 0x060671DC, four {r, g, b} keys at the corners A B C D), and the
     # claimed card's white body 32k 5 through table 0 (P1). VDP1 adds
     # (key - 16) per channel, interpolated down the edges A->D and B->C and
     # across each row; the shaded colours are quantised into what the tile
-    # region has left (SH_PAL_TILE_N slots, RE notes gfx).
+    # region has left (SH_PAL_TILE_N slots).
     def keys(table):
         return [[prog.s16(GOURAUD + 24 * table + 6 * v + 2 * j) for j in range(3)] for v in range(4)]
 
@@ -132,7 +132,7 @@ def extract(store):
 
 def header(m, lz_ref):
     h = ['#ifndef SH_BONUS_HEADER_H', '#define SH_BONUS_HEADER_H', '',
-         '// The bonus game (BonusGame, RE notes bonus): the 16-colour set (definitions',
+         '// The bonus game (BonusGame): the 16-colour set (definitions',
          '// 0..24) and the 32k_16 set (25..38) of CG_BNS as one 8bpp blob whose',
          '// pixels index sh_bonus_pal from 1; the reward and glyph tables.', '',
          f'#define SH_BONUS_DEFS {len(m["defs"])}', f'#define SH_BONUS_DEFS16 {m["n16"]}',

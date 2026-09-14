@@ -21,7 +21,7 @@ content) is checked on every open once it exists.
 Formats handled: a cue sheet naming one or more .bin files, with the data
 track MODE1/2352 (raw sectors: 16 bytes of sync and header, then 2048
 bytes of user data, then EDC/ECC) or MODE1/2048 (cooked).  The audio track
-is never read; the game does not reference it (RE notes disc).
+is never read; the game does not reference it.
 """
 import glob
 import hashlib
@@ -43,7 +43,7 @@ KNOWN = {
 }
 
 # Where the IPL loads the first file of the root directory (IP.BIN
-# offset 0xF0, "1st read address"); RE notes disasm.
+# offset 0xF0, "1st read address").
 LOAD_BASE = 0x06010000
 
 SECTOR_USER = 2048

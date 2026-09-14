@@ -10,7 +10,7 @@
  * almost nothing.
  *
  * The design follows what commercial Loopy games actually do, which was recovered
- * by driving seven of them and decoding the MIDI (RE notes retail-sfx). Three
+ * by driving seven of them and decoding the MIDI. Three
  * findings shape it:
  *
  *   1. **Reserve a channel; never borrow one.** Not one commercial game steals a

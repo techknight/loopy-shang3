@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The ranking screen after a game over: RankMain (sub_0602D9EC(1), body
-// 0x0602DBBC, scene 4, RE notes rank) showing the mode's five entries over
+// 0x0602DBBC, scene 4) showing the mode's five entries over
 // CG_RANK's picture, and RankNaming (sub_0602E13C, body 0x0602E248) when
 // the game's score entered the table: the name typed with Left / Right
 // through the character list, A to set a letter, the fourth slot's < and
@@ -36,7 +36,7 @@ int LP_SoundUp(void);
 #define CROP_X 32
 #define PIC_Y 8
 // The seconds left sit at x 280..292 of 320: 8 px further left here so
-// the last digit shows (RE notes assets 1).
+// the last digit shows.
 #define TIMER_DX (-8)
 
 enum { DEF_TITLE_BEIJING = 0, DEF_TITLE_CLASSIC = 1, DEF_TITLE_GREATWALL = 2, DEF_DIGIT_FIRST = 3,
