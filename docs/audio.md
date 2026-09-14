@@ -43,7 +43,7 @@ already compiles either way through `__has_include("sh_audio.h")` and
 
 ## The constraints that shape everything
 
-The synth (third_party/loopy-soundlib/README.md, lps_inst.h): four MIDI
+The synth (platform/lps_inst.h): four MIDI
 channels with 6/4/2/4-note polyphony, halved for the twelve layered
 presets; notes 36..96, folded by octaves outside; binary velocity; no
 volume, pan or expression; a program change silences its channel; about
@@ -116,7 +116,7 @@ Each of the 29 sequences becomes one `lps_song_t`:
 `--check` pairs every on with its off statically (a retrigger without a
 release, an off without an on, a note held over 12 s are failures), then
 plays every song through the library's byte-exact driver model
-(`third_party/loopy-soundlib/tools/lps_model.py`, one pass and most of a
+(`tools/lps_model.py`, one pass and most of a
 second so the loop's rewind is exercised) and fails on a dropped note-off
 or anything left sounding after a stop.  Result: no drops, queue high-water
 34 of 64 (seq 10), the busiest song 160 bytes/s of the 500 the wire

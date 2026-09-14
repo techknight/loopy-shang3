@@ -1,7 +1,7 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// Sound backend: thin glue over the vendored loopy-soundlib.
+// Sound backend: thin glue over the sound library (lps_*, docs/audio.md).
 //
 // The library owns the synth (channel plan, MIDI queue, sequencer, effects);
 // this file only brings it up and feeds it time. The clock is ours, not the

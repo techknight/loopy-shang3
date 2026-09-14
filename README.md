@@ -55,13 +55,13 @@ check`; `scripts/check.sh` runs everything a commit must pass.
 ```
 boot/        SH-1 startup + vector table (Kasami's loopy-homebrew-template lineage)
 include/     Loopy hardware and BIOS headers (template lineage)
-platform/    Casio Loopy backend (video, input, clock, sound, save, ...)
+platform/    Casio Loopy backend (video, input, clock, save, ...) and the sound
+             library (lps_*: MIDI driver, sequencer, effect engine)
 src/         the game core -- hardware-free, host-buildable
 host/        native harness for the core (sanitisers, replay tests)
 tools/       disc reader, extractor, SH-2 disassembler, linker scripts
 bizhawk/     verification-only Lua scripts for the original under BizHawk's Saturn core
 assets/      our own data: the instrument map, HUD layout, crop windows
-third_party/ loopy-soundlib (vendored)
 test/        goldens (hashes only) and replay inputs
 docs/        the reverse-engineering notes and the fidelity register
 ```

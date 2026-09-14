@@ -39,20 +39,17 @@ ELF    = ./LoopyShanghai.elf
 LDSCRIPT = ./tools/loopy.ld
 
 SRCS_S = $(wildcard boot/*.s) src/sh_gen/sh_assets.s
-# ---- loopy-soundlib (vendored; third_party/loopy-soundlib/VENDORED.md) ----
-LPSDIR   = third_party/loopy-soundlib
-SRCS_LPS = $(wildcard $(LPSDIR)/lps/*.c)
-INC_LPS  = -I$(LPSDIR)/lps
-# ---------------------------------------------------------------------------
 
-SRCS_C = $(wildcard boot/*.c) $(wildcard platform/*.c) $(wildcard src/*.c) $(SRCS_LPS)
+# platform/ holds the Loopy backend and the sound library (lps_*: the MIDI
+# driver, sequencer and effect engine; docs/audio.md).
+SRCS_C = $(wildcard boot/*.c) $(wildcard platform/*.c) $(wildcard src/*.c)
 
 OBJS = $(patsubst %.s,$(OBJDIR)/%.o,$(SRCS_S)) \
        $(patsubst %.c,$(OBJDIR)/%.o,$(SRCS_C))
 
 OPTIMIZE = -O2
 
-INCLUDES = -Iinclude -Iplatform -Isrc -Isrc/sh_gen $(INC_LPS)
+INCLUDES = -Iinclude -Iplatform -Isrc -Isrc/sh_gen
 
 CFLAGS  = $(OPTIMIZE) -g -gdwarf-4
 # Extra flags from the command line, e.g. CFLAGS_EXTRA=-DLP_DEBUG_PICK for a

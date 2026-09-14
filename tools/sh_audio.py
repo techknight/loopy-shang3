@@ -59,7 +59,7 @@ OUT = os.path.join(GEN_DIR, 'sh_audio.h')
 GOLDEN = os.path.join(REPO, 'test', 'golden', 'audio_bake_sha1.txt')
 INST_TOML = os.path.join(REPO, 'assets', 'audio', 'instruments.toml')
 SFX_TOML = os.path.join(REPO, 'assets', 'audio', 'sfx.toml')
-LPS_TOOLS = os.path.join(REPO, 'third_party', 'loopy-soundlib', 'tools')
+LPS_TOOLS = os.path.join(REPO, 'tools')      # lps_model.py and programs.json live here
 PROGRAMS_JSON = os.path.join(LPS_TOOLS, 'programs.json')
 
 # The stamp the pre-commit hook refuses; spelt in two pieces here so this
@@ -594,7 +594,7 @@ def sha1_of(text):
 def check(songs, gestures, tick_ms=2):
     """--check: the static note-off pairing, the gesture limits, and every
     song through the library's byte-exact driver model when it is there
-    (third_party/loopy-soundlib/tools/lps_model.py): dropped note-offs,
+    (tools/lps_model.py): dropped note-offs,
     queue high-water, bytes per second."""
     bad = []
     for s in songs:
@@ -605,7 +605,7 @@ def check(songs, gestures, tick_ms=2):
     try:
         import lps_model as M
     except ImportError:
-        print('lps_model.py not vendored: the wire budget is not simulated')
+        print('tools/lps_model.py missing: the wire budget is not simulated')
         M = None
     if M is not None:
         worst = 0.0
