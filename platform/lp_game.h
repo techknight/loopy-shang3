@@ -1,4 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The game's globals that outlive a scene (the original's 0x0609E5xx /

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Diff the port's Great Wall simulation against the original's grid dumps.
 
     python3 tools/gw_compare.py build/port_sim.txt bizhawk/out gw2_grid [OFFSET]

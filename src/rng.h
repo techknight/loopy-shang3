@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The original's random number generator: Knuth's 55-element subtractive
 // generator, seeded and drawn exactly as sub_060240B4 / sub_06024188 do.

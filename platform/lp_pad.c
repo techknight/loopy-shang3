@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The hold counters of sub_0602374C over the Loopy's pad, and the mouse
 // delta the cursor reads (0x060A2348). The Loopy pad has A B C D, L, R,

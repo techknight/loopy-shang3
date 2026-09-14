@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The options screen's art and tables (CG_CONF.BIN) -> src/sh_gen/sh_conf.h.
 
 CG_CONF.BIN (the Conf rows):

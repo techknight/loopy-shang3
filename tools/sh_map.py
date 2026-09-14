@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The map scene's assets (CG_MAP.BIN) -> src/sh_gen/sh_map.h.
 
 CG_MAP.BIN (the Map row):

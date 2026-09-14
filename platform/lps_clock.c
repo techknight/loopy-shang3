@@ -1,7 +1,7 @@
 /* lps_clock.c -- ITU1 compare-match A at LPS_TICK_HZ.
  *
- * Copyright (C) 2026 loopy-soundlib contributors
- * Licensed under the GNU General Public License, version 2 or later.
+ * Copyright (C) 2026 Derek Quenneville
+ * SPDX-License-Identifier: GPL-2.0-or-later
  *
  *
  * This is the one file in lps/ that compiles to nothing on the host. There is no

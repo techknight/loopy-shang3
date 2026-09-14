@@ -1,7 +1,7 @@
 /* lps_midi.c -- MIDI byte queue and transmitter.
  *
- * Copyright (C) 2026 loopy-soundlib contributors
- * Licensed under the GNU General Public License, version 2 or later.
+ * Copyright (C) 2026 Derek Quenneville
+ * SPDX-License-Identifier: GPL-2.0-or-later
  *
  * The sounding-note bitmaps are adapted from LoopyDOOM's
  * platform/i_music_loopy.c (GPL-2.0-or-later). See NOTICE.md.

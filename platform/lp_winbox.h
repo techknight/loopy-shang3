@@ -1,4 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // WinBox(2), the free mode's in-game menu (task 0x0603A5E0, registration

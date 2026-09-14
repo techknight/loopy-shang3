@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Battery-backed save RAM. Blocks are tagged with a magic and a length so a
 // fresh or foreign cart reads as empty, and the header is written last

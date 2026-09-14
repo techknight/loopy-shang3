@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Tracing recursive-descent disassembler for A00.BIN (SH-2, big-endian).
 
     python tools/dis_sh2.py [--bin FILE --base 0x06010000] [--report]

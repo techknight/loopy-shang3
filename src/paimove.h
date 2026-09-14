@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // PaiMove (task 0x06039A00, registration sub_06039928(list, frames)):
 // a tile flight. Every entry glides from its

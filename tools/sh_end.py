@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The ending's art (CG_END.BIN) -> src/sh_gen/sh_end.h.
 
 CG_END.BIN (the End rows, and the three

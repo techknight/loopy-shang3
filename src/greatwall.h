@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The Great Wall mode task (Greatwall 0x06041CA4, registration
 // sub_06041AD0) as a second rule set over the Classic game record

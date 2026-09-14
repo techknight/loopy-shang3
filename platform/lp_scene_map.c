@@ -1,4 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // MapMain (sub_0602FA88 / 0x0602FBEC) and its tasks Point, Road, Flag,

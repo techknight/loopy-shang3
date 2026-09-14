@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Small numeric tables the program keeps in rodata and the port reads
 verbatim: the 32,768-entry sine table at 0x06010CD4
 behind sub_06010CA4 (sin) and sub_06010CB4 (cos), s16 entries scaled

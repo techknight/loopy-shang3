@@ -1,3 +1,7 @@
+// Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
 // Seed the analysis with the entry points the port's tracer knows.
 //
 // Ghidra's BinaryLoader sets no entry point, so without this the

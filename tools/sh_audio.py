@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Bake the Saturn sound driver's music and the effect designs into
 loopy-soundlib tables: src/sh_gen/sh_audio.h.
 

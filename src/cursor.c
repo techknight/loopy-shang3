@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // PlCur (0x0604F308), transcribed from the listing.
 // Player 1 only. Addresses in the comments are the original's.

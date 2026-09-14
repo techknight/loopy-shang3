@@ -1,4 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The select screen: SelMain (sub_0602E8D2 / body 0x0602EAE0, scene 5)

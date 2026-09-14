@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The original's sine helpers over its own table (0x06010CD4, extracted
 // into sh_tables.h by tools/sh_tables.py): sub_06010CA4 (sin) and

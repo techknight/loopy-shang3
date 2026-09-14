@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The program's sprite definitions, cut out of the disc's CG files.
 
 A00.BIN describes every sprite it draws in tables (sections 2 and 5): a *descriptor* names a block of pixels and a palette

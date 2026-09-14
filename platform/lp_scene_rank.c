@@ -1,4 +1,5 @@
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The ranking screen after a game over: RankMain (sub_0602D9EC(1), body

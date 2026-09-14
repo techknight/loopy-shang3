@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The Beijing mode task (Beijing 0x06044E68, registration sub_06044C88)
 // as a third rule set over the Classic game record (sh_classic_t): the

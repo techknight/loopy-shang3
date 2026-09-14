@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """lps_model.py -- a Python copy of the C driver, kept honest by a byte diff.
 
 The music baker has to decide whether a song fits: whether its notes reach the

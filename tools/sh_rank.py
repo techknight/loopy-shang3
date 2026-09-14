@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The ranking screen's art (CG_RANK.BIN) -> src/sh_gen/sh_rank.h.
 
 CG_RANK.BIN (the Demo/Rank rows):

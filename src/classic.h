@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The Classic mode task (0x0603EDB0; registration sub_0603EBC4) as a
 // hardware-free state machine over the board (src/board.c) and the cursor

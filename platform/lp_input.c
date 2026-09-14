@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Gamepad and XN-110 mouse backend (the pad path from loopy-shamus, the
 // mouse layer from loopy-maniac; the mouse is auto-detected and aims in

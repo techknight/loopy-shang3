@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Video backend interface: BG tile layers, OBJ sprites, palette -- all staged
 // in RAM and published to the VDP inside vertical blanking.

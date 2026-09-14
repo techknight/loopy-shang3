@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The original's CRAM colour-offset ramp, "AutoColRamOffsetSet"
 // (registration sub_06027990, task 0x06027AF8):

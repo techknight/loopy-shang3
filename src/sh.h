@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The game core's shared declarations. Everything in src/ is hardware-free
 // and builds on the host (Makefile.host) as well as the cartridge; the

@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // SCENE=classic: the Classic free-mode board on the Loopy with the
 // original's art (src/sh_gen/sh_game.h), driven by the core

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The title screen's art (CG_TITLE.BIN) -> src/sh_gen/sh_title.h.
 
 CG_TITLE.BIN (the Title rows):

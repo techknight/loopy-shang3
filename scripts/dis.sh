@@ -1,4 +1,7 @@
 #!/bin/bash
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Regenerate the disassembly (build/a00.lst, build/a00_routines.txt) and
 # diff its coverage against what the docs cite. The listing is derived

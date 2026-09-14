@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The select screen's art (CG_SEL.BIN) -> src/sh_gen/sh_sel.h.
 
 CG_SEL.BIN (the Select rows):

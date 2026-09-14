@@ -1,3 +1,7 @@
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
 # Launch LoopyMSE with a ROM, optionally drive it with the keyboard, and
 # screenshot the emulator window. Useful for checking rendering changes
 # without having to flash a cart.

@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // LZSS decoder for the cartridge's asset store (tools/sh_lz.py is the
 // encoder and the reference decoder).

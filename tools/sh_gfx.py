@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Decoders for the disc's CG_*.BIN graphics.
 
 Every CG file is headerless 8bpp indexed pixels with a 256-entry 15-bit

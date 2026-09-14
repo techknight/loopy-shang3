@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """LZSS for the cartridge's asset store.
 
 The Loopy's cartridge is capped at 4 MB by the linker script and the

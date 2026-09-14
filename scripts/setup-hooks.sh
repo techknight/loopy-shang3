@@ -1,4 +1,7 @@
 #!/bin/bash
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Point git at the repository's hooks (scripts/hooks/).
 set -e
 cd "$(dirname "$0")/.."

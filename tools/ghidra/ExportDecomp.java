@@ -1,3 +1,7 @@
+// Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
 // Export every function's decompiled C, a function index and a plain
 // disassembly listing into a directory (default build/decomp; gitignored:
 // all of it is derived from the game).

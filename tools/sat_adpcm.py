@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Decode SE.SND's 84 ADPCM effects the way the SH-2 does, and measure them.
 
 The decoder is sub_060214E6 of A00.BIN: a

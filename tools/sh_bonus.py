@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The bonus stage's sprites (CG_BNS.BIN) -> src/sh_gen/sh_bonus.h.
 
 CG_BNS.BIN (the Bonus rows):

@@ -1,7 +1,7 @@
 /* lps_voice.h -- who gets which channel.
  *
- * Copyright (C) 2026 loopy-soundlib contributors
- * Licensed under the GNU General Public License, version 2 or later.
+ * Copyright (C) 2026 Derek Quenneville
+ * SPDX-License-Identifier: GPL-2.0-or-later
  *
  *
  * This module is much smaller than it was going to be.

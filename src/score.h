@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The Score and TopScore tasks (0x06035618 / 0x06035814, APIs
 // sub_060356F8 / sub_060358A4) as hardware-free records.

@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Input backend interface. Pad state is sampled at 100 Hz from the ITU1
 // interrupt (see lp_clock.c), so presses are seen even while the main loop is

@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The original's per-button hold counters, kept from the Loopy pad and
 // the XN-110 mouse once a game frame (sub_0602374C's

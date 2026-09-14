@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Extract the port's assets from the user's disc into src/sh_gen/.
 
 Everything under src/sh_gen/ is generated, stamped DO NOT COMMIT, and

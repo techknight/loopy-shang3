@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """The four layout tables, decoded from A00.BIN.
 
     python3 tools/sh_layouts.py --counts             # tiles per entry, per table

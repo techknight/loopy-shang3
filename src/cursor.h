@@ -1,5 +1,6 @@
-//
 // Shanghai: Triple Threat for the Casio Loopy
+// Copyright (C) 2026 Derek Quenneville
+// SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The player cursor: the original's PlCur task (0x0604F308)
 // and the per-player input struct the mode tasks read. One player only.

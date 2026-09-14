@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Shanghai: Triple Threat for the Casio Loopy
+# Copyright (C) 2026 Derek Quenneville
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Decode the 29 sequences of BGM.SND into note lists.
 
 The format is the one the 68000 driver's parser (BGM.SND block 0, code at
