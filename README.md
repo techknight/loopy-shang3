@@ -41,8 +41,7 @@ not ported: one controller port):
 
 - **A host the toolchain supports.** Linux (x86-64 or AArch64), Windows 10/11
   through WSL2 (Ubuntu is what the port is developed on), or an Apple Silicon
-  Mac running macOS 26 or later. Windows without WSL is not supported yet;
-  see "Windows without WSL" below.
+  Mac running macOS 26 or later. On Windows the build runs in WSL2 only.
 - **Your own disc image** of Shanghai: Triple Threat (USA) as bin/cue, the
   one in the table at the top.
 - **GNU make 4.3 or newer, Python 3.11 or newer, curl, and a native C
@@ -125,12 +124,6 @@ natively under the sanitisers (`make -f Makefile.host check`), the goldens,
 the decoders against the disc, the audio bake and the tree guard.
 `scripts/setup-hooks.sh` installs the pre-commit hook that refuses
 disc-derived bytes and screenshots.
-
-### Windows without WSL
-
-Not supported today. Wonderful ships a Windows build of the toolchain that
-runs inside an MSYS2 shell, and the build is bash, GNU make and Python, so a
-port is feasible; it has not been done or tested. WSL2 is the supported route.
 
 ## Layout
 
