@@ -3,7 +3,7 @@
 //
 // The original's random number generator: Knuth's 55-element subtractive
 // generator, seeded and drawn exactly as sub_060240B4 / sub_06024188 do
-// (docs/disasm.md "Random numbers"). Every deal and random pick in the
+// (RE notes disasm "Random numbers"). Every deal and random pick in the
 // port goes through this so a seed reproduces the original's sequence.
 //
 

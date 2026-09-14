@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decoders for the disc's CG_*.BIN graphics (docs/disc.md, docs/gfx.md).
+"""Decoders for the disc's CG_*.BIN graphics (RE notes disc, RE notes gfx).
 
 Every CG file is headerless 8bpp indexed pixels with a 256-entry 15-bit
 palette in its last 512 bytes, big-endian words in the Saturn's own
@@ -34,7 +34,7 @@ PAL_BYTES = 512
 # (rendered as eight 320-byte rows it is a 20-px-periodic pattern; what
 # the program does with it is an M2 question), the 320x240 picture, a
 # gap, two 16-colour sub-palettes, a gap, the palette.  82,080 bytes
-# exactly (docs/disc.md).  st_image() returns the 240 picture rows.
+# exactly (RE notes disc).  st_image() returns the 240 picture rows.
 ST_W, ST_H = 320, 240
 ST_PREFIX = 160
 ST_BLOCK = 2560
@@ -137,7 +137,7 @@ def save_cells_png(path, cs, pal, per_row=16, scale=1):
 
 
 # Widths for the sheets whose sub-rectangles are not yet known from the
-# program: for looking at only (docs/disc.md).
+# program: for looking at only (RE notes disc).
 SHEET_WIDTHS = {
     'CG_MAP.BIN': 640, 'CG_RANK.BIN': 304, 'CG_TITLE.BIN': 640,
     'CG_TEST.BIN': 224, 'CG_SEL.BIN': 240, 'CG_GAME.BIN': 320,

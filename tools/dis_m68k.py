@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Disassemble the 68000 sound driver of BGM.SND (docs/audio_seq.md).
+"""Disassemble the 68000 sound driver of BGM.SND (RE notes audio_seq).
 
 The driver (BGM.SND block 0, Sega standard sound driver v1.29) is loaded
 at sound RAM 0, so blob offsets are the 68000 addresses.  Capstone
@@ -24,9 +24,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import capstone as cs  # noqa: E402
 
-A00_DRIVER_OFF = 0x458B8       # the v1.27 driver inside A00.BIN (docs/audio_engine.md)
+A00_DRIVER_OFF = 0x458B8       # the v1.27 driver inside A00.BIN (RE notes audio_engine)
 
-# Names for the v1.29 driver (BGM.SND block 0); the evidence is in docs/audio_seq.md.
+# Names for the v1.29 driver (BGM.SND block 0); the evidence is in RE notes audio_seq.
 NAMES_129 = {
     # core
     0x1000: 'reset',

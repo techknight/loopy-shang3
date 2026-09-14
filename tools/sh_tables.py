@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Small numeric tables the program keeps in rodata and the port reads
-verbatim (docs/cursor.md): the 32,768-entry sine table at 0x06010CD4
+verbatim (RE notes cursor): the 32,768-entry sine table at 0x06010CD4
 behind sub_06010CA4 (sin) and sub_06010CB4 (cos), s16 entries scaled
 0x4000, a full turn per 0x8000 entries; the helpers return entry * 4 for
 an angle whose full turn is 0x1000000 (entry = angle >> 9; cos adds a

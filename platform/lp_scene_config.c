@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The options screen: ConfMain (sub_0602C586, body 0x0602C73C, scene 1,
-// docs/config.md): thirteen items over CG_CONF's picture, the key config
+// RE notes config): thirteen items over CG_CONF's picture, the key config
 // page with the two pads' button assignments (ConfBoardShadow's blends
 // behind its panels), the BGM and SE tests, the reset gesture; Start or
 // EXIT MENU back to the title with the cursor on OPTIONS.
@@ -169,7 +169,7 @@ static void DrawOptions(void)
 
 // sub_0602D040(pad): the panel at (x0, 72), TYPE and the letter, the eight
 // rows from the configuration, the blinking arrows (the outer ones sit
-// outside the cropped columns: docs/assets.md 1).
+// outside the cropped columns: RE notes assets 1).
 static void DrawColumn(int pad)
 {
 	int x0 = pad == 0 ? 40 : 184;
@@ -224,7 +224,7 @@ static int Repeat(int16_t *counter, int a, int b)
 static void OptionsInput(const sh_cursor_in_t *in)
 {
 	// L + X + Y + Z on the Saturn pad; the Loopy has no X / Y / Z: L + R + D
-	// (D reaches the X counter, docs/assets.md 1)
+	// (D reaches the X counter, RE notes assets 1)
 	int16_t g1 = LP_PadHold(LP_HOLD_L), g2 = LP_PadHold(LP_HOLD_R), g3 = LP_PadHold(LP_HOLD_X);
 	int all = g1 >= 0 && g2 >= 0 && g3 >= 0;
 	int fresh = g1 == 0 || g2 == 0 || g3 == 0;

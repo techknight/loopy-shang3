@@ -82,7 +82,7 @@ int main(void)
 	LP_TRACE(3);
 
 	{
-		// The scene chain (docs/game.md: sub_06033270's transitions). The
+		// The scene chain (RE notes game: sub_06033270's transitions). The
 		// build's SCENE= picks the first; LP_STAGE the stage; the RNG is
 		// seeded once, as main does, advanced LP_SCENE_FROM draws (376
 		// reproduces the board verified under BizHawk).
@@ -90,7 +90,7 @@ int main(void)
 		int n;
 
 		// no SCENE=: power-on goes to the title, as main does after the
-		// backup-RAM message (docs/title.md; the message scene is not
+		// backup-RAM message (RE notes title; the message scene is not
 		// ported -- the Loopy has one save device)
 		next = LP_NEXT_TITLE;
 #ifdef LP_SCENE_gallery
@@ -108,7 +108,7 @@ int main(void)
 #endif
 		sh_rng_seed(&lp_game.rng, 0);
 		// sub_0602299C: the defaults, then the cartridge's record
-		// (docs/save.md)
+		// (RE notes save)
 		LP_GameSaveLoad();
 		for (n = 0; n < LP_SCENE_FROM; ++n)
 			(void) sh_rng_next(&lp_game.rng);
@@ -120,7 +120,7 @@ int main(void)
 			case LP_NEXT_TITLE: next = LP_SceneTitle(); break;
 			case LP_NEXT_RANK: next = LP_SceneRank(); break;
 			case LP_NEXT_END: next = LP_SceneEnd(); break;
-			// DemoMain_reg (sub_0602D4BC, docs/demo.md): the free mode off,
+			// DemoMain_reg (sub_0602D4BC, RE notes demo): the free mode off,
 			// the demo flag, the stage RNG * 9 >> 16, GameMain
 			case LP_NEXT_DEMO:
 				lp_game.free_mode = 0;

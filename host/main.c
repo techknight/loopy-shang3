@@ -393,7 +393,7 @@ static void ClassicTest(void)
 
 		// Teleport the cursor a few pixels inside each tile's top-left
 		// (screen x = originX + col*8 - layer*4, y = originY + row*10 -
-		// layer*4: docs/layouts.md), let PlCur publish the position (the
+		// layer*4: RE notes layouts), let PlCur publish the position (the
 		// mode reads what the cursor wrote last frame), then press.
 		l = (c1 - SH_GRID_ORIGIN) / SH_GRID_LAYER;
 		row = ((c1 - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS;
@@ -430,7 +430,7 @@ static void ClassicTest(void)
 
 // The stage game's HUD records on the synthetic layout: the timer's
 // refill sweep and count-down, the match's score and time bonus, the
-// pause and the time-up path (docs/hud_timer.md, docs/hud_score.md).
+// pause and the time-up path (RE notes hud_timer, RE notes hud_score).
 static void StageTest(void)
 {
 	static sh_classic_t g;
@@ -517,7 +517,7 @@ static void StageTest(void)
 			sh_classic_frame(&g, &in, frame++);
 		CHECK(g.animating == 0 && timer.running == 1);
 	}
-	// Hints and undo (docs/hints_undo.md): a HelpBox click lights the free
+	// Hints and undo (RE notes hints_undo): a HelpBox click lights the free
 	// pairs, a match clears them; a BackBox click after a match brings the
 	// pair back on the frame of the click, with the score.
 	{

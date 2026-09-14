@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""The ranking screen's art (CG_RANK.BIN, docs/rank.md) -> src/sh_gen/sh_rank.h.
+"""The ranking screen's art (CG_RANK.BIN, RE notes rank) -> src/sh_gen/sh_rank.h.
 
-CG_RANK.BIN (docs/gfx_engine.md section 5, the Demo/Rank rows):
+CG_RANK.BIN (RE notes gfx_engine section 5, the Demo/Rank rows):
   +0x00000  60 definitions of the 32k_256 set (0x06070A64): 8bpp through the
             palette at +0x18D00, converted to RGB by the original's loader
   +0x08300  the NBG0 picture, 304 x 224 8bpp, palette +0x18F00
 
 The port's screen is 256 wide, so the picture is cropped to columns
-24..279 (docs/assets.md 1). The letters (definitions 13..53) are drawn
+24..279 (RE notes assets 1). The letters (definitions 13..53) are drawn
 through VDP1 gouraud tables in the original (the named row: player 1's
 table 0x0606660E, player 2's 0x06066616); the port carries tinted copies
 of the letters' colours and maps through them (sh_rank_tint).
@@ -123,7 +123,7 @@ def extract(store):
 def header(m, lz_ref):
     words = [0 if c is None else sh_pal.loopy_word(c) for c in m['pal']]
     h = ['#ifndef SH_RANK_H', '#define SH_RANK_H', '',
-         '// The ranking screen (RankMain / RankNaming, docs/rank.md): CG_RANK\'s 32k_256',
+         '// The ranking screen (RankMain / RankNaming, RE notes rank): CG_RANK\'s 32k_256',
          '// set as one 8bpp blob, the picture cropped to 256 columns and quantised, the',
          '// letters\' gouraud tints as palette copies, the text font and the name map.', '',
          f'#define SH_RANK_DEFS {len(m["defs"])}', f'#define SH_RANK_RAW {len(m["blob"])}',

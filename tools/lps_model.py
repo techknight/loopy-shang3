@@ -91,7 +91,7 @@ class Midi:
             self.dropped_on += 1
             return 0
         # The duplicate-note rule: release first, or the second copy can never
-        # be turned off. See lps_midi.c and docs/hardware.md.
+        # be turned off. See lps_midi.c and RE notes hardware.
         if note in self.sounding[ch]:
             self._emit_off(ch, note)
         self._status(0x90 | ch)

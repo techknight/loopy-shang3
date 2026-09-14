@@ -4,7 +4,7 @@
 // The hold counters of sub_0602374C over the Loopy's pad, and the mouse
 // delta the cursor reads (0x060A2348). The Loopy pad has A B C D, L, R,
 // Start and the d-pad; the Saturn's X/Y/Z stay released. Mapping
-// (docs/input.md, the original's configuration 0 = pick with A or C,
+// (RE notes input, the original's configuration 0 = pick with A or C,
 // cancel with B): Loopy A -> A, B -> B, C -> C, D -> unused (X), L -> L,
 // R -> R, Start -> Start.
 //
@@ -12,7 +12,7 @@
 // the XN-110's counters are read at 100 Hz by lp_input.c and summed
 // here per frame. The counts-per-pixel relation between the two mice is
 // not known; LP_MOUSE_GAIN scales the Loopy's delta before the cursor's
-// own / 3 -- a declared addition (docs/assets.md), 1 until measured.
+// own / 3 -- a declared addition (RE notes assets), 1 until measured.
 //
 
 #include "loopy.h"
@@ -61,7 +61,7 @@ static uint16_t RawFromLoopy(uint16_t pad, uint16_t mouse)
 	if (pad & GAMEPAD_BTN_D)     down |= 1u << 6;   // the Saturn's X: the options screen's reset gesture
 	if (pad & GAMEPAD_BTN_LTRIG) down |= 1u << 3;
 	// The Saturn mouse's buttons map to A (left), C (right), B (middle),
-	// Start (docs/input.md); the XN-110 has left and right.
+	// Start (RE notes input); the XN-110 has left and right.
 	if (mouse & MOUSE_BTN_LEFT)  down |= 1u << 10;
 	if (mouse & MOUSE_BTN_RIGHT) down |= 1u << 9;
 	return down;
@@ -79,7 +79,7 @@ void LP_PadHoldFrame(void)
 
 		LP_MouseTake(&dx, &dy, &edges);
 		mouse_dx = dx * LP_MOUSE_GAIN;
-		mouse_dy = -dy * LP_MOUSE_GAIN;   // the XN-110 counts up as positive; the Saturn's y is negated (docs/input.md)
+		mouse_dy = -dy * LP_MOUSE_GAIN;   // the XN-110 counts up as positive; the Saturn's y is negated (RE notes input)
 		mouse = LP_MouseHeld();
 	} else {
 		pad = LP_PadHeld();
@@ -117,7 +117,7 @@ int LP_PadMouse(void)
 
 void LP_PadCursorIn(sh_cursor_in_t *in)
 {
-	// The key configuration 0x060A0DA0 (the options screen, docs/config.md)
+	// The key configuration 0x060A0DA0 (the options screen, RE notes config)
 	// picks the counters the pick and cancel tests read (0x06065E4C:
 	// {pick1, pick2, alt1, alt2}; configuration 0 = A / C and B).
 	const uint8_t *fn = sh_conf_keyfn[lp_game.option[LP_OPT_KEYS_P1] < 6 ? lp_game.option[LP_OPT_KEYS_P1] : 0];

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // MapMain (sub_0602FA88 / 0x0602FBEC) and its tasks Point, Road, Flag,
-// Password and the map's Message (docs/map.md): the 640x208 map scrolled
+// Password and the map's Message (RE notes map): the 640x208 map scrolled
 // under the mode's frame between stages, the wall built along the road as
 // far as the player has come, the flag on the stage about to be played,
 // STAGE and PASSWORD in the glyph font. Every number below is the
-// original's; the port's crop is the one deviation (docs/assets.md 1).
+// original's; the port's crop is the one deviation (RE notes assets 1).
 
 #include <string.h>
 
@@ -33,7 +33,7 @@ int LP_SoundUp(void);
 // The port's window on the original's 320-wide view: the middle 256
 // columns (32 lost each side, under and beside the frame), the frame's
 // own columns 2..5 and 34..37 dropped so its ornament stays at the
-// edges (docs/assets.md 1). Map-anchored sprites lose MAP_CROP_X;
+// edges (RE notes assets 1). Map-anchored sprites lose MAP_CROP_X;
 // frame-anchored text keeps the original's x.
 #define MAP_CROP_X 32
 // NBG0's bitmap holds the map from row 24 (0x25E46000 at a 1024-byte
@@ -49,7 +49,7 @@ int LP_SoundUp(void);
 // The title row STAGE n / PASSWORD / code runs x 23..296 of 320, wider
 // than the port's window; the port keeps STAGE n where it is and puts
 // PASSWORD and the code on a second row 20 px lower, at the left
-// (docs/assets.md 10).
+// (RE notes assets 10).
 #define MAP_PASSWORD_X 23
 #define MAP_CODE_X 119
 #define MAP_PASSWORD_DY 20
@@ -142,7 +142,7 @@ LP_RAMFUNC static void SpriteAt(unsigned def, int sx, int sy)
 // alone draws through its hot spot (its banner top 44 rows above its
 // point); the dots, the wall pieces, the glyphs and the plate draw with
 // their top-left at the request's point -- seen, not explained
-// (docs/map.md).
+// (RE notes map).
 static void Sprite(unsigned def, int x, int y)
 {
 	const sh_def_t *d = &sh_map_def[def];
@@ -163,7 +163,7 @@ static void Text(int x, int y, int spacing, const char *s)
 }
 
 // The frame: the mode's pattern-name map (40 x 28 cells) composed once,
-// the port dropping columns 2..5 and 34..37 (docs/assets.md 10).
+// the port dropping columns 2..5 and 34..37 (RE notes assets 10).
 static void FrameCompose(void)
 {
 	const uint16_t *pn = sh_map_pn[sh_map_frame_of_mode[lp_game.mode]];
@@ -436,7 +436,7 @@ int LP_SceneMap(void)
 
 	// The original's frame is 1/60 s; the port's takes longer here (a
 	// 256x208 window copied and the whole screen sent every frame:
-	// docs/assets.md 10), so the logic runs as many 60 Hz steps as the
+	// RE notes assets 10), so the logic runs as many 60 Hz steps as the
 	// clock owes before each drawn frame -- the pan's timing is the
 	// original's, its frame rate what the console manages.
 	t_start = LP_ClockMS();

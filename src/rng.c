@@ -2,7 +2,7 @@
 // Shanghai: Triple Threat for the Casio Loopy
 //
 // sub_060240B4 (seed) and sub_06024188 (draw), transcribed from the
-// decompile and the listing (docs/disasm.md "Random numbers").
+// decompile and the listing (RE notes disasm "Random numbers").
 //
 // Seed: x[55] = seed; then for i = 1..54, at position p = (21 * i) mod 55
 // (the original computes it with the compiler's division helper

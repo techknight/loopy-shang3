@@ -1,7 +1,7 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// Score / TopScore, transcribed from docs/hud_score.md.
+// Score / TopScore, transcribed from RE notes hud_score.
 //
 
 #include "score.h"

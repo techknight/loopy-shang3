@@ -174,7 +174,7 @@ int LPS_SfxPlay(uint16_t id)
 	 * untouched: two bytes to reset the channel to nothing sounding.
 	 *
 	 * The retail games reach for exactly this, which is why they can double
-	 * notes freely and never send a note-off at all (docs/retail-sfx.md).
+	 * notes freely and never send a note-off at all (RE notes retail-sfx).
 	 */
 	/* The clear and the timbre select are the same two bytes.
 	 *

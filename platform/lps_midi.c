@@ -18,7 +18,7 @@
  *   - dropping note-ons before note-offs when the queue backs up
  *
  * Retail Loopy games use running status too -- five of the eight sampled in
- * docs/instruments.md, one of them for 88% of its messages -- so it is proven on
+ * RE notes instruments, one of them for 88% of its messages -- so it is proven on
  * this synth and not just on paper.
  *
  *
@@ -58,7 +58,7 @@
 #define QMASK (LPS_QUEUE_SIZE - 1)
 
 /* Programs at or above this are not patches. Sending one silences the channel and
- * leaves the instrument alone -- see docs/hardware.md. */
+ * leaves the instrument alone -- see RE notes hardware. */
 #define PROG_ALL_OFF 0x7F
 
 static uint8_t queue[LPS_QUEUE_SIZE];

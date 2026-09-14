@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bake the Saturn sound driver's music and the effect designs into
-loopy-soundlib tables: src/sh_gen/sh_audio.h (docs/audio.md).
+loopy-soundlib tables: src/sh_gen/sh_audio.h (RE notes audio).
 
     python3 tools/sh_audio.py                  # write src/sh_gen/sh_audio.h
     python3 tools/sh_audio.py --report         # ... and say what was dropped, per song and effect
@@ -563,7 +563,7 @@ def bake(report=None):
          '#include "lps_seq.h"', '#include "lps_sfx.h"', '',
          '#define SH_HAVE_AUDIO 1', '',
          '/* The channel plan every table assumes: music on 0, 1, 3; effects on 2\n'
-         ' * (docs/audio.md).  LPS_Init wants LPS_PLAN_CUSTOM with these masks. */',
+         ' * (RE notes audio).  LPS_Init wants LPS_PLAN_CUSTOM with these masks. */',
          f'#define SH_AUDIO_MUSIC_MASK 0x{MUSIC_MASK:02X}', f'#define SH_AUDIO_SFX_MASK 0x{SFX_MASK:02X}',
          f'#define SH_SONG_COUNT {SEQ_COUNT}', '']
     inits = []
@@ -661,7 +661,7 @@ def check(songs, gestures, tick_ms=2):
 
 
 def bank_report():
-    """--bank: the tone bank's programs and zones (docs/audio_seq.md section 6)
+    """--bank: the tone bank's programs and zones (RE notes audio_seq section 6)
     as the instrument map reads them."""
     import saturn_disc
     import sat_snd

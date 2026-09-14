@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Beijing (mode 2): the task 0x06044E68 / sub_06044C88 over the Classic
-// record (docs/beijing.md). The states, the HUD hooks, the boxes and
+// record (RE notes beijing). The states, the HUD hooks, the boxes and
 // the events are Classic's (src/greatwall.c is the model); the whole-tile
 // grid, its deal, the spiral build-up, the block slides, the collision
 // chains and the hint table are here.

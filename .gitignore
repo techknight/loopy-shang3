@@ -39,6 +39,5 @@ __pycache__/
 /shhost.exe
 /shhost.dSYM/
 
-# Dev screenshots (documentation images of the PORT are committed)
+# Dev screenshots (none are committed)
 *.png
-!docs/img/*.png

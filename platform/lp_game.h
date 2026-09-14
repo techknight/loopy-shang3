@@ -11,8 +11,8 @@
 #include <stdint.h>
 #include "rng.h"
 
-// A ranking entry (0x060A0DA4 + mode * 0x3C, five a mode: docs/hud_score.md,
-// docs/rank.md): the score, the stage reached + 1 (0x1F = all cleared),
+// A ranking entry (0x060A0DA4 + mode * 0x3C, five a mode: RE notes hud_score,
+// RE notes rank): the score, the stage reached + 1 (0x1F = all cleared),
 // the name (three characters, empty until RankNaming writes it).
 typedef struct {
 	uint32_t score;
@@ -22,7 +22,7 @@ typedef struct {
 } lp_rank_t;
 
 // The option bytes 0x060A0D95..A1 (sub_0602D45C's defaults; ConfMain and
-// the in-game boxes change them): see docs/save.md.
+// the in-game boxes change them): see RE notes save.
 enum {
 	LP_OPT_SHUFFLE = 0,    // 0x060A0D95 shuffle strength (2)
 	LP_OPT_TIME = 1,       // 0x060A0D96 time limit (2 = three minutes, 5 = none)
@@ -56,7 +56,7 @@ typedef struct {
 	uint8_t free_sel;      // 0x060A0E66: the free mode's mode (saved)
 	uint16_t save_crc;     // 0x060A24B0: the CRC of the record last loaded or stored
 	uint8_t conf_item;     // 0x060A0ED8: the options screen's item, kept across visits
-	uint8_t demo;          // 0x0609E59E: the attract demo is running (docs/demo.md)
+	uint8_t demo;          // 0x0609E59E: the attract demo is running (RE notes demo)
 	uint16_t demo_count;   // 0x0609E5A2: demos shown; picks the demo's tile set and cursor style
 } lp_game_t;
 

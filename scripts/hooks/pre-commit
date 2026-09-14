@@ -7,7 +7,7 @@
 # What it catches:
 #   - generated headers (src/sh_*.h) and their DO NOT COMMIT stamp anywhere
 #   - disc images, BIOS dumps, ROM builds, listings, decompiler output
-#   - screenshots outside docs/img/
+#   - screenshots
 #
 set -e
 cd "$(git rev-parse --show-toplevel)"
@@ -29,9 +29,8 @@ while IFS= read -r f; do
     case "$f" in
         src/sh_*.h|src/sh_gen/*|*.lz|*.cue|*.bin|*.iso|*.img|*.chd|*.lst|*_routines.txt|*.gpr|*.wav|*.mid)
             echo "refused: $f (disc-derived or build output)"; bad=1;;
-        docs/img/*.png) ;;
         *.png)
-            echo "refused: $f (screenshots live in docs/img/ only)"; bad=1;;
+            echo "refused: $f (screenshots are not committed)"; bad=1;;
     esac
     if grep -q "$stamp" "$f" 2>/dev/null; then
         echo "refused: $f (carries the generated-file stamp)"; bad=1

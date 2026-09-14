@@ -3,7 +3,7 @@
 //
 // Gamepad and XN-110 mouse backend (the pad path from loopy-shamus, the
 // mouse layer from loopy-maniac; the mouse is auto-detected and aims in
-// fine steps, a declared addition -- docs/assets.md).
+// fine steps, a declared addition -- RE notes assets).
 //
 // Sampled from the ITU1 interrupt rather than the main loop, so a press that
 // begins and ends inside a long redraw is still seen.

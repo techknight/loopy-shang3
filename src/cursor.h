@@ -1,9 +1,9 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// The player cursor: the original's PlCur task (0x0604F308, docs/cursor.md)
+// The player cursor: the original's PlCur task (0x0604F308, RE notes cursor)
 // and the per-player input struct the mode tasks read. One player only
-// (docs/assets.md 2). Positions are 16.16 fixed point as the original
+// (RE notes assets 2). Positions are 16.16 fixed point as the original
 // keeps them; the pad's hold counters and the mouse delta come in from
 // the platform each frame.
 //
@@ -26,7 +26,7 @@ typedef struct {
 	uint8_t sliding;       // +0x16
 } sh_input_t;
 
-// What the platform samples for the cursor each frame (docs/input.md:
+// What the platform samples for the cursor each frame (RE notes input:
 // hold counters 0 = pressed this frame, > 0 held, < 0 released).
 typedef struct {
 	int16_t up, down, left, right;   // direction hold counters
@@ -61,7 +61,7 @@ typedef struct {
 	int16_t scr_x0, scr_x1;   // the screen's first and last column for the box clamp (0, 319)
 } sh_cursor_t;
 
-// The box the draw clamps to the screen with +0x51 (docs/cursor.md: the
+// The box the draw clamps to the screen with +0x51 (RE notes cursor: the
 // style table's entries all read w 0x20, h 0x18, hot spot (-2, -2)).
 #define SH_CURSOR_BOX_W 0x20
 #define SH_CURSOR_BOX_H 0x18
@@ -78,14 +78,14 @@ int32_t sh_trig_sin(uint32_t a);
 void sh_cursor_init(sh_cursor_t *c, int style, int port_ok);
 
 // The screen columns the box clamp keeps the cursor within (0 and 319 on
-// the original; the port's crop passes its visible window, docs/assets.md 1).
+// the original; the port's crop passes its visible window, RE notes assets 1).
 void sh_cursor_screen(sh_cursor_t *c, int x0, int x1);
 
 // One frame (the PlCur run). `game_frame` is the game frame counter
 // 0x0609E5C8 (the idle animation's cadence).
 void sh_cursor_frame(sh_cursor_t *c, const sh_cursor_in_t *in, uint32_t game_frame);
 
-// The command API sub_0604FFEC (docs/cursor.md).
+// The command API sub_0604FFEC (RE notes cursor).
 void sh_cursor_slide_home(sh_cursor_t *c);                 // cmd 0
 void sh_cursor_teleport(sh_cursor_t *c, int x, int y);    // cmd 1
 void sh_cursor_slide_to(sh_cursor_t *c, int x, int y);    // cmd 3

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One 256-colour palette per scene (docs/assets.md, deviation 5).
+"""One 256-colour palette per scene (RE notes assets, deviation 5).
 
 The Saturn draws the game screen from several palettes at once: VDP1
 sprites converted to 15-bit RGB (the tile sheets, the 8x8 cells), 16-colour
@@ -32,7 +32,7 @@ then the remaining entries go one at a time to the colour farthest from
 every entry so far (the rare colours a weighted cut would strand); then a
 few Lloyd iterations; then nearest-colour remap over the photo entries
 only -- never a fixed or style slot, because the game tints the picture's
-CRAM bank by itself during play (docs/gfx_engine.md "The picture tint")
+CRAM bank by itself during play (RE notes gfx_engine "The picture tint")
 and the port tints the photo region of the palette the same way, so a
 photo pixel on a shared entry would escape the tint. One photo blob
 serves every style. Ties always go to the lower index / the smaller
@@ -209,7 +209,7 @@ class Layout:
         self.tile_slots = max(len(t) for t in tiles) if tiles else 0
         self.tile_base = 1 + len(self.fixed)
         # `reserve` entries the platform sets at run time (the selection
-        # tint's copies of a face's colours, docs/gfx.md), then the photo.
+        # tint's copies of a face's colours, RE notes gfx), then the photo.
         self.tint_base = self.tile_base + self.tile_slots
         self.tint_slots = reserve
         self.photo_base = self.tint_base + reserve
@@ -266,7 +266,7 @@ def photo_remap(layout, pix, pal):
     hist = histogram(pix, pal)
     # The photo maps onto its own entries only: the game tints the
     # picture's CRAM bank on its own (the AutoColRamOffsetSet ramp,
-    # docs/gfx_engine.md), and the port tints [photo_base, 256) the same
+    # RE notes gfx_engine), and the port tints [photo_base, 256) the same
     # way, so a photo pixel on a fixed entry would escape the tint (seen
     # as white speckles in a tinted sky, 2026-09-08).
     photo = quantise(hist, layout.photo_budget, [])
@@ -302,7 +302,7 @@ def photo_remap(layout, pix, pal):
     return photo, out, stats
 
 
-TINT_ENTRIES = 16   # the game screen's run-time tint reserve (docs/gfx.md)
+TINT_ENTRIES = 16   # the game screen's run-time tint reserve (RE notes gfx)
 FIXED_ENTRIES = 96  # the fixed region: the HUD art of every context, quantised
 
 
@@ -311,7 +311,7 @@ def game_layout(scene, reserve=TINT_ENTRIES, fixed_budget=FIXED_ENTRIES):
     CG_GAME sprites, the cursor frames (NBG0), the Classic NBG2 cells, the
     21 banners and the stage game's CG_GARC HUD, quantised to
     `fixed_budget` entries (their 150 distinct colours are 16-colour sets
-    full of near-duplicates: docs/gfx.md measures the loss); a style's
+    full of near-duplicates: RE notes gfx measures the loss); a style's
     tiles = its A and B sheets, exact; `reserve` entries for the
     platform's selection tint; the photo takes the rest."""
     fixed_surfaces = list(scene['game32']) + list(scene['game16']) + list(scene['nbg0']) + list(scene['nbg2'])

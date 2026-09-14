@@ -2,7 +2,7 @@
 // Shanghai: Triple Threat for the Casio Loopy
 //
 // LZSS decoder for the cartridge's asset store (tools/sh_lz.py is the
-// encoder and the reference decoder; docs/gfx.md "ROM budget").
+// encoder and the reference decoder; RE notes gfx "ROM budget").
 //
 //   flag byte: 8 tokens, MSB first; 1 = literal byte, 0 = match
 //   match:     dddddddd dddd llll -> distance d+1 (1..4096), length l+3 (3..18)

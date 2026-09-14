@@ -1,4 +1,4 @@
 # Byte ranges tools/dis_sh2.py never decodes: HEXSTART HEXEND label.
-# Data and .bss, used in place (docs/disasm.md "Boot"); the 68000 sound
+# Data and .bss, used in place (RE notes disasm "Boot"); the 68000 sound
 # driver copy lies inside it.
 0605483C 060A24DC data_bss

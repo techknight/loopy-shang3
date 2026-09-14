@@ -2,7 +2,7 @@
 // Shanghai: Triple Threat for the Casio Loopy
 //
 // The Classic board, transcribed from the original (addresses in the
-// comments; docs/game.md, docs/rules.md).
+// comments; RE notes game, RE notes rules).
 //
 
 #include <string.h>
@@ -395,7 +395,7 @@ void sh_board_visibility_near(sh_board_t *b, unsigned c)
 	VisibilityRange(b, row - 3, row + 4, col - 4, col + 5);
 }
 
-// sub_060408A0 (docs/hints_undo.md 1).
+// sub_060408A0 (RE notes hints_undo 1).
 void sh_board_hint_light(sh_board_t *b)
 {
 	uint8_t count[SH_KINDS];
@@ -423,7 +423,7 @@ void sh_board_hint_light(sh_board_t *b)
 	}
 }
 
-// sub_060409BC (docs/hints_undo.md 2).
+// sub_060409BC (RE notes hints_undo 2).
 void sh_board_hint_clear(sh_board_t *b)
 {
 	unsigned f;
@@ -446,7 +446,7 @@ void sh_board_hint_clear(sh_board_t *b)
 }
 
 // sub_06040A30's board part: a face's cell, or -1 when off the board or
-// dying (docs/hints_undo.md 5).
+// dying (RE notes hints_undo 5).
 void sh_board_snapshot(const sh_board_t *b, sh_snapshot_t *s)
 {
 	unsigned f;
@@ -458,7 +458,7 @@ void sh_board_snapshot(const sh_board_t *b, sh_snapshot_t *s)
 	}
 }
 
-// sub_06040AF4's board part (docs/hints_undo.md 6).
+// sub_06040AF4's board part (RE notes hints_undo 6).
 unsigned sh_board_restore(sh_board_t *b, const sh_snapshot_t *s)
 {
 	unsigned f, left = 0;

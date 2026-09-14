@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The select screen: SelMain (sub_0602E8D2 / body 0x0602EAE0, scene 5,
-// docs/select.md) -- the 2x2 mode grid, the mode's rules, the players,
+// RE notes select) -- the 2x2 mode grid, the mode's rules, the players,
 // START or PASSWORD, the password entry -- over CG_SEL's picture. The
 // static parts (plates, panels, texts, the lit picture) are composed into
 // a layer the framebuffer restores from; the blinking parts draw each
 // frame. One controller port: 2 PLAYERS and Golden Tile stay unavailable
-// (docs/assets.md 2), and only Classic is ported (the debt register).
+// (RE notes assets 2), and only Classic is ported (the debt register).
 
 #include <string.h>
 
@@ -34,7 +34,7 @@ int LP_SoundUp(void);
 
 #define CROP_X SH_SEL_CROP_X
 // The password panel (208 px from x 104) runs to x 311 of 320; it sits
-// 24 px further left here so its right border shows (docs/assets.md 1).
+// 24 px further left here so its right border shows (RE notes assets 1).
 #define PASS_DX (-24)
 
 enum {
@@ -50,7 +50,7 @@ static uint8_t text_pix[SH_SEL_TEXT_RAW];          // the confirmed mode's rules
 static uint8_t pic_pix[SH_SEL_PIC_W * SH_SEL_PIC_H];
 static uint8_t layer[LP_FB_W * LP_FB_H];           // the picture with the static sprites
 static uint16_t cur_pal[256];
-static uint8_t panel_lut[256];                     // the monitor layer's dark cells (docs/hud_boxes.md)
+static uint8_t panel_lut[256];                     // the monitor layer's dark cells (RE notes hud_boxes)
 static int off_a[3];
 static lp_colramp_t fade;
 static uint32_t frames;                            // 0x0609E5C8
@@ -181,7 +181,7 @@ static void LayerCompose(void)
 	int k;
 
 	memcpy(layer, pic_pix, sizeof layer);
-	LayerAt(DEF_GOLDEN_GREY, sh_sel_mode[3][1], sh_sel_mode[3][2]);       // no second pad (docs/assets.md 2)
+	LayerAt(DEF_GOLDEN_GREY, sh_sel_mode[3][1], sh_sel_mode[3][2]);       // no second pad (RE notes assets 2)
 	if (sm.confirmed || sm.players_up)
 		LayerAt((unsigned) md[0], md[1], md[2]);
 	if (sm.confirmed) {

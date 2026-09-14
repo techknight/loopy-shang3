@@ -4,11 +4,11 @@
 // Video backend interface: BG tile layers, OBJ sprites, palette -- all staged
 // in RAM and published to the VDP inside vertical blanking.
 //
-// Layers as used (docs/vram.md):
+// Layers as used (RE notes vram):
 //   BM0  8bpp bitmap                  - everything: the field, HUD, launcher,
 //                                       crews, cards and effects are composed
 //                                       into this framebuffer over a cached
-//                                       playfield image (docs/perf.md)
+//                                       playfield image (RE notes perf)
 //   BG1   8x8 4bpp tiles, 32x32 map   - the playfield border cells; the
 //                                       ending's chest and grass
 //   BG0   8x8 4bpp tiles, 32x32 map   - the ending's starfield, scrolled by
@@ -148,7 +148,7 @@ void LP_OamSet(unsigned slot, uint32_t entry);
 void LP_OamHide(unsigned slot);
 void LP_OamHideAll(void);
 
-// The two OBJ engines (docs/vram.md). OAM ids [0, split) belong to OBJ1
+// The two OBJ engines (RE notes vram). OAM ids [0, split) belong to OBJ1
 // and [split, 128) to OBJ0; OBJ0 draws above OBJ1, both above the bitmap,
 // and the per-scanline fetch budget is awarded in id order, so OBJ1's
 // sprites always win it. Each engine's 8-bit OAM tile field addresses the

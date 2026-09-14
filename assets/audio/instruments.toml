@@ -1,5 +1,5 @@
 # Which uPD937 preset stands in for each program of the Saturn tone bank
-# (docs/audio.md "Instruments").  Every note, its time and its length come
+# (RE notes audio "Instruments").  Every note, its time and its length come
 # off the disc through tools/sat_seq.py; this file only says what timbre
 # plays it, because the Loopy's synth cannot play the bank's PCM samples.
 #

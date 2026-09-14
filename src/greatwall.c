@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Great Wall (mode 1): the task 0x06041CA4 / sub_06041AD0 over the Classic
-// record (docs/greatwall.md). The states, the HUD hooks, the boxes and
+// record (RE notes greatwall). The states, the HUD hooks, the boxes and
 // the events are Classic's (src/classic.c is the model; the two bodies
 // differ in the board they run); the wall, its deal with gravity, the
 // collapse and the slides are here.

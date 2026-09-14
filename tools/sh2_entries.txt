@@ -1,5 +1,5 @@
 # Entry points for tools/dis_sh2.py: HEXADDR [name]. The task functions come from
-# the 76 EveEntry registration sites (docs/eve.md), read off the decompile.
+# the 76 EveEntry registration sites (RE notes eve), read off the decompile.
 06010014 start
 0601002A crt_init
 060219B4 main

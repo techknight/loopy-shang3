@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decode SE.SND's 84 ADPCM effects the way the SH-2 does, and measure them.
 
-The decoder is sub_060214E6 of A00.BIN (docs/audio_engine.md section 3): a
+The decoder is sub_060214E6 of A00.BIN (RE notes audio_engine section 3): a
 15-byte frame is one header byte followed by 14 bytes = 28 nibbles, high
 nibble first.  Header bits 3-0 are the shift (the nibble, sign-extended
 from bit 3 and placed at bits 15-12, is shifted right by that amount);
@@ -17,7 +17,7 @@ SE 83.  The stream pump (sub_060212FE) decodes `field / 26880` frames of
 programs the SCSP at `field / 16` Hz (base 0xAC440 = 44,100 x 16, OCT -2,
 FNS 90 for 192,000); the ring only ever holds two ticks of audio, so the
 SCSP must consume at the pump's rate.  The game therefore plays the
-effects at **12,000 Hz** (SE 83 at 22,050 Hz); docs/disc.md's "rate x 8"
+effects at **12,000 Hz** (SE 83 at 22,050 Hz); RE notes disc's "rate x 8"
 reading (24 kHz) is not what the code does.  `--field-rate` uses the
 other reading for comparison.
 
@@ -62,7 +62,7 @@ FEATURE_STEP_MS = 8     # the effect engine's tick (LPS_SFX_TICK_MS)
 
 def rate_hz(rec, field_rate=False):
     """The playback rate of a record: what the code does (field / 16) unless
-    `field_rate` asks for docs/disc.md's field / 8 reading."""
+    `field_rate` asks for RE notes disc's field / 8 reading."""
     field = rec['rate'] * 8
     return field // 8 if field_rate else field >> RATE_SHIFT
 

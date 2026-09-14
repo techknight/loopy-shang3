@@ -2,7 +2,7 @@
 // Shanghai: Triple Threat for the Casio Loopy
 //
 // The original's CRAM colour-offset ramp, "AutoColRamOffsetSet"
-// (registration sub_06027990, task 0x06027AF8, docs/gfx_engine.md
+// (registration sub_06027990, task 0x06027AF8, RE notes gfx_engine
 // "Fades"): a per-channel 5-bit offset added to every entry of a CRAM
 // bank with clamping (sub_06027844), stepped in 6.10 fixed point from
 // `from` to `to` over `frames` V-blanks. The game tints the stage
@@ -10,7 +10,7 @@
 // ramps the tint away as the reveal on a clear.
 //
 // The port keeps the ramp's arithmetic and applies the offsets to the
-// photograph's entries of the merged palette (docs/assets.md 5).
+// photograph's entries of the merged palette (RE notes assets 5).
 //
 
 #ifndef LP_PALFX_H

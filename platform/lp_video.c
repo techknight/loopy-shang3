@@ -218,7 +218,7 @@ uint8_t LP_Entropy(void)
 // re-reads it every scanline, nothing latches). All per loopy-shamus.
 
 // Longword-aligned so the clear can copy 32 bits at a time; see
-// FbRestore() and docs/perf.md.
+// FbRestore() and RE notes perf.
 static uint8_t framebuffer[LP_FB_W * LP_FB_H] __attribute__((aligned(4)));
 static int back_page;
 // A whole-screen vertical offset applied at the flip (the bitmap's scroll
@@ -235,7 +235,7 @@ void LP_FbDisplayShift(int dy)
 // per band of eight scanlines.
 //
 // A whole-screen restore cost 7.8 ms of a 24 ms frame once the playfield
-// cache stopped redrawing the field (docs/perf.md pass 5); what is
+// cache stopped redrawing the field (RE notes perf pass 5); what is
 // actually overdrawn is the wheel, the score, a few sprites and the aim
 // tracer's dots.
 //
@@ -258,7 +258,7 @@ static int dirty_all = 1;
 // holds drew. A band neither frame touched is the backdrop in both
 // and is not sent; anything that changes the backdrop under
 // everything (a new one, a scroll, a whole-surface clear) marks them
-// all. Measured on a Floopy Drive (docs/perf.md "Real hardware"):
+// all. Measured on a Floopy Drive (RE notes perf "Real hardware"):
 // the whole 57 KB blit is 8.1 ms there, half a display field, and
 // LoopyMSE completes it in no time at all -- which is how it went
 // unnoticed. BLITALL=1 builds send every band, for an A/B on the
@@ -375,7 +375,7 @@ static uint8_t page_fault_val;
 #endif
 // Rectangles the caller promises to overwrite whole right after the next
 // clear -- a cached strip about to be copied back (lp_main.c
-// ClearSkipStrips, docs/perf.md pass 13). A dirty band lying entirely
+// ClearSkipStrips, RE notes perf pass 13). A dirty band lying entirely
 // inside one is not restored: every pixel the clear would put back is
 // about to be covered. The promise is good for one clear.
 #define FB_SKIPS 8
@@ -884,7 +884,7 @@ LP_RAMFUNC static void FbRestoreAll(void)
 		// Both buffers are aligned, so move it a longword at a
 		// time rather than leave it to whatever the libc memcpy
 		// decides -- that was worth 13.7 -> 6.7 ms when this ran
-		// every frame (docs/perf.md pass 3); grouped in eights
+		// every frame (RE notes perf pass 3); grouped in eights
 		// since pass 20 (LP_CopyEq, lp_video.h).
 		if (((unsigned long) fb_backdrop & 3ul) != 0) {
 			memcpy(framebuffer, fb_backdrop, sizeof framebuffer);
@@ -1048,7 +1048,7 @@ LP_RAMFUNC void LP_FbClear(void)
 //
 // Every blitter below starts here rather than testing each pixel: two
 // compares a pixel was the single largest line item in the frame (see
-// docs/perf.md), and they answer the same question for a whole row.
+// RE notes perf), and they answer the same question for a whole row.
 LP_RAMFUNC static int FbClip(int x, int y, int w, int h, int *px0, int *px1,
                   int *py0, int *py1)
 {
@@ -1113,7 +1113,7 @@ LP_RAMFUNC void LP_FbSpriteF(const uint8_t (*cells)[32], int size16, int x, int 
 		// Nothing clipped horizontally, which is nearly always:
 		// take the nibbles straight to the destination instead of
 		// unpacking a row and reading it back, and let an h-flip
-		// be a backwards walk. See BakeCellTo() and docs/perf.md
+		// be a backwards walk. See BakeCellTo() and RE notes perf
 		// pass 7 -- same loop, same reason.
 		//
 		// Pass 10 hoisted the per-ROW work out of it as well. Down
@@ -1505,7 +1505,7 @@ void LP_VideoInit(void)
 	// tile parked at cell 1 gets stamped, invisibly black, over the
 	// top-right quadrant of every empty BG0 cell on screen, covering
 	// whatever sits on lower-priority layers. (Found the hard way; see
-	// docs/vram.md.)
+	// RE notes vram.)
 	for (i = 0; i < (0x8000 - CHAR_BASE_W); ++i)
 		VDP.TILE_VRAM[CHAR_BASE_W + i] = 0;
 

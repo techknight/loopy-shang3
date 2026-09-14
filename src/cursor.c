@@ -1,7 +1,7 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// PlCur (0x0604F308), transcribed from docs/cursor.md's reading of the
+// PlCur (0x0604F308), transcribed from RE notes cursor's reading of the
 // listing. Player 1 only. Addresses in the comments are the original's.
 //
 
@@ -16,7 +16,7 @@ static void IdleInit(sh_cursor_t *c)
 	c->counter = 0;
 	c->in.pick = -1;
 	// The hotspot (0x0604FB70): the box's offset from the position.
-	// To read from the drawer; 0 until then (docs/cursor.md Open).
+	// To read from the drawer; 0 until then (RE notes cursor Open).
 	c->hot_x = 0;
 	c->hot_y = 0;
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The ending's art (CG_END.BIN, docs/ending.md) -> src/sh_gen/sh_end.h.
+"""The ending's art (CG_END.BIN, RE notes ending) -> src/sh_gen/sh_end.h.
 
-CG_END.BIN (docs/gfx_engine.md section 5, the End rows, and the three
+CG_END.BIN (RE notes gfx_engine section 5, the End rows, and the three
 descriptors 0x06071D54 / 0x06071D94 / 0x06071DD4 EndMain loads itself):
   +0x00000  7 definitions of the 256-colour set (0x060718A4): the candle
             frames, the door leaf, the FIN mark; palette +0x306B4
@@ -17,7 +17,7 @@ descriptors 0x06071D54 / 0x06071D94 / 0x06071DD4 EndMain loads itself):
 The port's screen is 256 wide: the hall is cropped to columns 32..287;
 the congratulation (a certificate whose text runs edge to edge) and the
 credits lines (296 px at x 16 of 320, so 16..311) are scaled to 256
-columns by nearest sampling -- a crop would cut the text (docs/assets.md 1). Each line is its own blob, unpacked as
+columns by nearest sampling -- a crop would cut the text (RE notes assets 1). Each line is its own blob, unpacked as
 it enters the crawl (the scene's RAM). The palette: entries 191..255 stay the last
 stage's photograph (the game palette's photo region -- the stage 30
 picture is shown under the congratulation); the sprites' colours, the
@@ -183,7 +183,7 @@ def extract(store):
 def header(m, lz_ref):
     words = [0 if c is None else sh_pal.loopy_word(c) for c in m['pal']]
     h = ['#ifndef SH_END_H', '#define SH_END_H', '',
-         '// The ending (EndMain, docs/ending.md): CG_END\'s sprites, the congratulation',
+         '// The ending (EndMain, RE notes ending): CG_END\'s sprites, the congratulation',
          '// (scaled to 256 columns) and the hall (cropped), one quantised palette, the 61 credits lines',
          '// (scaled to 256 x 16 8bpp, index 0 clear, one blob each), the crawl tables', '// and the candle sequence.', '',
          f'#define SH_END_DEFS {len(m["defs"])}', f'#define SH_END_RAW {len(m["blob"])}',

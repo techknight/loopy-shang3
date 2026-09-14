@@ -3,7 +3,7 @@
 //
 // The Score and TopScore tasks (0x06035618 / 0x06035814, APIs
 // sub_060356F8 / sub_060358A4) as hardware-free records, from
-// docs/hud_score.md. The values live here; the platform writes the NBG2
+// RE notes hud_score. The values live here; the platform writes the NBG2
 // text when `dirty` says the cells changed (there is no chase: the
 // display jumps to the value the frame it changes).
 //

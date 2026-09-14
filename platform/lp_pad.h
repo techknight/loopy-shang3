@@ -2,7 +2,7 @@
 // Shanghai: Triple Threat for the Casio Loopy
 //
 // The original's per-button hold counters, kept from the Loopy pad and
-// the XN-110 mouse once a game frame (docs/input.md: sub_0602374C's
+// the XN-110 mouse once a game frame (RE notes input: sub_0602374C's
 // counters, 0 = pressed this frame, n = held n frames beyond, -1 =
 // released this frame, -n = released n frames ago).
 //
@@ -14,7 +14,7 @@
 #include "cursor.h"
 
 // The Saturn buttons in the hold-counter order (bit 15 down to bit 3 of
-// the raw word: docs/input.md).
+// the raw word: RE notes input).
 enum {
 	LP_HOLD_RIGHT, LP_HOLD_LEFT, LP_HOLD_DOWN, LP_HOLD_UP, LP_HOLD_START,
 	LP_HOLD_A, LP_HOLD_C, LP_HOLD_B, LP_HOLD_R, LP_HOLD_X, LP_HOLD_Y, LP_HOLD_Z, LP_HOLD_L,
@@ -30,7 +30,7 @@ void LP_PadHoldFrame(void);
 // The counters.
 int16_t LP_PadHold(int button);
 
-// The cursor's sampling for this frame (docs/cursor.md: the direction and
+// The cursor's sampling for this frame (RE notes cursor: the direction and
 // shoulder counters, the raw mouse delta, the pick button = the better of
 // A and C, configuration 0 of sub_06023BE6).
 void LP_PadCursorIn(sh_cursor_in_t *in);

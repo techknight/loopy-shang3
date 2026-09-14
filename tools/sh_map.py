@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The map scene's assets (CG_MAP.BIN, docs/map.md) -> src/sh_gen/sh_map.h.
+"""The map scene's assets (CG_MAP.BIN, RE notes map) -> src/sh_gen/sh_map.h.
 
-CG_MAP.BIN (docs/gfx_engine.md section 5, the Map row):
+CG_MAP.BIN (RE notes gfx_engine section 5, the Map row):
   +0x00000  the 70 sprites, 8bpp, one after the other (definitions 0x06071334)
   +0x0BCC0  the map, 640x208 8bpp (NBG0's bitmap)
   +0x2C4C0  235 8x8 8bpp cells (NBG2; the pixels index the palette directly)
@@ -117,7 +117,7 @@ def map_hist_by_index(pix):
 def header(m, lz_ref):
     """The C header text. `lz_ref(name)` -> the lp_lz_t initialiser text."""
     h = ['#ifndef SH_MAP_HEADER_H', '#define SH_MAP_HEADER_H', '',
-         '// The map scene (MapMain, docs/map.md): one palette, the map bitmap, the',
+         '// The map scene (MapMain, RE notes map): one palette, the map bitmap, the',
          '// sprites, the frame cells and the program tables.', '',
          f'#define SH_MAP_W {MAP_W}', f'#define SH_MAP_H {MAP_H}',
          f'#define SH_MAP_SPRITES {N_SPRITES}', f'#define SH_MAP_CELLS {N_CELLS}',

@@ -30,7 +30,7 @@ public class SeedEntries extends GhidraScript {
 		// 0x060A40A8), then .bss 0x0607CFCC..0x060A24DC and more variables
 		// beyond it; all of that must stay writable or the decompiler folds
 		// every global into the constant the file happens to hold
-		// (docs/disasm.md "Boot"). The bound is the first linker symbol the
+		// (RE notes disasm "Boot"). The bound is the first linker symbol the
 		// stub reads, at 0x06053494.
 		Address dataStart = toAddr(0x0605483CL);
 		MemoryBlock code = currentProgram.getMemory().getBlock(toAddr(0x06010000L));

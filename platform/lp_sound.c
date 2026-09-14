@@ -1,7 +1,7 @@
 //
 // Shanghai: Triple Threat for the Casio Loopy
 //
-// Sound backend: thin glue over the sound library (lps_*, docs/audio.md).
+// Sound backend: thin glue over the sound library (lps_*, RE notes audio).
 //
 // The library owns the synth (channel plan, MIDI queue, sequencer, effects);
 // this file only brings it up and feeds it time. The clock is ours, not the
@@ -10,7 +10,7 @@
 // it the elapsed 2 ms from there.
 //
 // The music and effects will be the disc's own, decoded from the Saturn
-// sound driver's sequence bank at build time (M6, docs/audio.md). Until
+// sound driver's sequence bank at build time (M6, RE notes audio). Until
 // then the plan is the library's default: music on channels 0 and 3,
 // effects on 1 and 2.
 //
@@ -32,7 +32,7 @@ void LP_SoundInit(void)
 
 	cfg.use_internal_clock = 0;
 #ifdef SH_HAVE_AUDIO
-	// The bake's plan (docs/audio.md): music on the channels its mask
+	// The bake's plan (RE notes audio): music on the channels its mask
 	// names, effects on theirs.
 	cfg.plan = LPS_PLAN_CUSTOM;
 	cfg.music_chmask = SH_AUDIO_MUSIC_MASK;

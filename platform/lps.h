@@ -16,7 +16,7 @@
  * a strange MIDI device: four channels, binary velocity, one working controller,
  * and a program change that silences whatever the channel was playing. This
  * library's job is to make those constraints someone else's problem. Read
- * docs/hardware.md if you want to know why an API looks the way it does.
+ * RE notes hardware if you want to know why an API looks the way it does.
  */
 
 #ifndef LPS_H
@@ -58,7 +58,7 @@
 #define LPS_TICK_HZ 500
 #endif
 #if LPS_TICK_HZ < 500
-#error "LPS_TICK_HZ below 500 cannot sustain a usable byte rate; see docs/hardware.md"
+#error "LPS_TICK_HZ below 500 cannot sustain a usable byte rate; see RE notes hardware"
 #endif
 
 /* Channel modes, matching SOUND_CHANS_*. Polyphony per channel is 6/4/2/4 in
@@ -80,7 +80,7 @@ typedef enum {
  *
  * Channel 2 is worth a note of its own. It has two voices -- one, on a layered
  * preset -- and Casio's own games barely use it (0.1% of events across the eight
- * retail titles sampled in docs/instruments.md). It is a poor place for a melody
+ * retail titles sampled in RE notes instruments). It is a poor place for a melody
  * and a good place for a single effect that must never be interrupted.
  */
 typedef enum {

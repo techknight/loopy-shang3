@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // WinBox(2), the free mode's in-game menu (task 0x0603A5E0, registration
-// sub_0603A470; docs/hud_boxes.md 7-8): three nested columns of plates and
+// sub_0603A470; RE notes hud_boxes 7-8): three nested columns of plates and
 // words opened and closed with the WinBox afterimage trails, driven by
 // the player's cursor. Runs inside the game scene (platform/lp_scene_
 // classic.c), which supplies the palette lookup, the effects the
@@ -39,7 +39,7 @@ uint8_t LP_WinBoxColour(uint16_t sat);
 
 // sub_0603A470: the record over the game's core (its cursor and counts),
 // with the window's crop (the menu's x is shifted LP_WINBOX_DX right and
-// the crop taken off: docs/assets.md 1).
+// the crop taken off: RE notes assets 1).
 void LP_WinBoxInit(sh_classic_t *game, int crop_x);
 
 // sub_0603E8A4(2, p): the open request.

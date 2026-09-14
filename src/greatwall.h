@@ -5,7 +5,7 @@
 // sub_06041AD0) as a second rule set over the Classic game record
 // (sh_classic_t): the same states, HUD hooks, boxes and events, on a
 // one-layer brick wall of 8 rows whose tiles fall and slide when the
-// tiles under them go (docs/greatwall.md, docs/rules.md "Greatwall").
+// tiles under them go (RE notes greatwall, RE notes rules "Greatwall").
 // Single player. Nothing here draws; the platform composes the wall
 // from the cells and the tile records.
 //
@@ -29,7 +29,7 @@
 #define GW_ROW(c) (((c) - GW_PAD) / GW_STRIDE)
 #define GW_COL(c) (((c) - GW_PAD) % GW_STRIDE)
 #define GW_WALL 0x93           // the fixed wall tiles' face (record 147, the back)
-#define GW_LAYOUT_WORDS 8      // one u32 bit stream per row (docs/layouts.md)
+#define GW_LAYOUT_WORDS 8      // one u32 bit stream per row (RE notes layouts)
 
 // Cell states beyond Classic's (bits 3..5): falling 0x28, sliding left
 // 0x30, sliding right 0x38, each with the sub-step in bits 0..1 (four a
@@ -61,7 +61,7 @@ int sh_greatwall_is_free(const sh_classic_t *g, unsigned c);
 void sh_greatwall_debug_stuck(sh_classic_t *g);
 
 // A tile in the middle of a fall (state 0x28 with a sub-step), which the
-// drawer paints one step later in its order (docs/greatwall.md 4).
+// drawer paints one step later in its order (RE notes greatwall 4).
 static inline int gw_falling_moving(uint8_t state)
 {
 	return (state & 0x38) == GW_ST_FALL && (state & 0x3F) != GW_ST_FALL;

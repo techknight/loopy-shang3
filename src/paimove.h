@@ -2,7 +2,7 @@
 // Shanghai: Triple Threat for the Casio Loopy
 //
 // PaiMove (task 0x06039A00, registration sub_06039928(list, frames),
-// docs/game.md "PaiMove"): a tile flight. Every entry glides from its
+// RE notes game "PaiMove"): a tile flight. Every entry glides from its
 // start to its target over `duration` frames with the eased step
 // sin((counter << 22) / duration) (sub_06010CA4: a quarter turn is
 // 0x400000), and the platform draws the entries depth-sorted with the

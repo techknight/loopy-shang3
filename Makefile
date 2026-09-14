@@ -41,7 +41,7 @@ LDSCRIPT = ./tools/loopy.ld
 SRCS_S = $(wildcard boot/*.s) src/sh_gen/sh_assets.s
 
 # platform/ holds the Loopy backend and the sound library (lps_*: the MIDI
-# driver, sequencer and effect engine; docs/audio.md).
+# driver, sequencer and effect engine; RE notes audio).
 SRCS_C = $(wildcard boot/*.c) $(wildcard platform/*.c) $(wildcard src/*.c)
 
 OBJS = $(patsubst %.s,$(OBJDIR)/%.o,$(SRCS_S)) \
@@ -71,11 +71,11 @@ CFLAGS += -DCASIO_LOOPY
 #
 # HFIT: the Saturn draws 320 px wide and the Loopy 256. `crop` keeps every
 # pixel of art at its original size and re-lays out the HUD and background
-# margins (docs/assets.md); `scale` resamples 320 -> 256 instead.
+# margins (RE notes assets); `scale` resamples 320 -> 256 instead.
 HFIT ?= crop
 # Players: the Loopy has one controller port and every two-player mode of
 # the original is simultaneous, so the port is single-player only (user
-# decision 2026-09-08, docs/assets.md); there is no switch for it.
+# decision 2026-09-08, RE notes assets); there is no switch for it.
 # SFX: the synth has no PCM, so the disc's ADPCM effects become MIDI
 # gestures (`gestures`) or are dropped (`none`).
 SFX ?= gestures
@@ -113,7 +113,7 @@ CFLAGS += -DLP_MODE_$(MODE) -DLP_STAGE=$(STAGE) -DLP_GAME=$(GAME)
 VRES ?= 240
 CFLAGS += -DLP_VRES=$(VRES)
 
-# PROFILE=1: on-screen frame-time breakdown (docs/perf.md).
+# PROFILE=1: on-screen frame-time breakdown (RE notes perf).
 PROFILE ?= 0
 ifeq ($(PROFILE),1)
 CFLAGS += -DLP_PROFILE -DLP_TRACE_BOOT
@@ -193,7 +193,7 @@ $(GEN_HEADERS) $(GEN_ASM) &: tools/extract_sh.py tools/saturn_disc.py tools/sh_g
 src/sh_gen/sh_tables.h: tools/sh_tables.py tools/saturn_disc.py tools/disc_manifest.json $(OBJDIR)/.flags
 	python3 tools/sh_tables.py --emit $@
 
-# The audio bake (docs/audio.md): the driver's sequences and the effects'
+# The audio bake (RE notes audio): the driver's sequences and the effects'
 # gestures through the hand-made maps in assets/audio/.
 src/sh_gen/sh_audio.h: tools/sh_audio.py tools/sat_seq.py tools/sat_snd.py tools/sat_adpcm.py tools/saturn_disc.py assets/audio/instruments.toml assets/audio/sfx.toml $(OBJDIR)/.flags
 	python3 tools/sh_audio.py -o $@

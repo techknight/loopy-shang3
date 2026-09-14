@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The program's sprite definitions, cut out of the disc's CG files.
 
-A00.BIN describes every sprite it draws in tables (docs/gfx_engine.md,
+A00.BIN describes every sprite it draws in tables (RE notes gfx_engine,
 sections 2 and 5): a *descriptor* names a block of pixels and a palette
 block in a file, by virtual address, and points at `count` *definitions*,
 each a rectangle inside that block.  This module walks those tables and
@@ -62,7 +62,7 @@ address; CG_GORG's extent runs past CG_GKEEP's base, so containment, not
 against the stage table 0x06066C6C (the ST files) and against the
 catalogued descriptors' source and palette ranges (everything else).
 
-Tile-kind records ("ChrPai", docs/game.md): PTR_DAT_0606893C[style] ->
+Tile-kind records ("ChrPai", RE notes game): PTR_DAT_0606893C[style] ->
 0x0606746C / 0x06067B5C / 0x0606824C, 148 records of 12 bytes indexed by
 FACE (0 = empty, 1..144 the tiles, 145/146 Qingdao goals, 147 the wall /
 face-down back):
@@ -70,7 +70,7 @@ face-down back):
     +6 u8 points (1 or 3)          +7 u8 time (12, 24, 48)
     +8 s8 se (-1 = none)           +9..+B zero
 Record 0 is all zero.  The drawer 0x0603F962 reads the face-down back as
-the s16 at +0x6E8 = record 147's cell (docs/game.md calls it "entry
+the s16 at +0x6E8 = record 147's cell (RE notes game calls it "entry
 148"; it is record 147, face 147, the wall).
 
 Edge tables, from the Classic tile drawer 0x0603F962 (vis = the tile
@@ -93,7 +93,7 @@ record's visibility bits: 0x0C right edge halves, 0x03 bottom halves):
                 colour 0x210 plus the sprite bank's offset, which this
                 module cannot settle without the CRAM mode; the pieces
                 are cut with their definition's own bank (1) here, and
-                the port's drawer must decide (docs/gfx.md).
+                the port's drawer must decide (RE notes gfx).
 """
 import os
 import struct
@@ -103,7 +103,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from saturn_disc import Disc, DiscError  # noqa: E402
 
-# --- section 1: the virtual address map (docs/gfx_engine.md, load call sites) ---
+# --- section 1: the virtual address map (RE notes gfx_engine, load call sites) ---
 FILE_BASES = {
     'CG_TITLE.BIN': 0x02100000,   # 0602B1FC
     'CG_CONF.BIN': 0x02180000,    # 0602C56C
@@ -147,7 +147,7 @@ GARC_ID_BASE = 367
 GORG32_CHAIN = 0x0606EB24         # CG_GORG's 19 256-colour plates and panels (the free-mode menu)
 GORG16_CHAIN = 0x0606EB64         # CG_GORG's 124 16-colour words
 GORG_BASE = 0x02300000            # loaded there (0x060322FC)
-WINBOX_LISTS = 0x06068CD8         # WinBox(2)'s sprite lists, 9 u32 per column x 3 (docs/hud_boxes.md 8)
+WINBOX_LISTS = 0x06068CD8         # WinBox(2)'s sprite lists, 9 u32 per column x 3 (RE notes hud_boxes 8)
 FREE_TABLE = 0x06066A20           # the free mode's picture table (index 0x060A0E61), 21 entries
 FREE_TABLE_N = 21
 TINT_TABLE = 0x060671BE           # sub_06033B60's picture tint: 6 x {r, g, b} s16
@@ -159,7 +159,7 @@ STAGE_WORDS = 0x060672CC          # StageBoard's glyph table, 5 u16 per stage
 STAGE_SONGS = 0x060671AC          # sub_06033D20's scene -> song table, 17 bytes
 MON_FONT = 0x06053560             # the debug monitor's 1bpp 8x8 font, 128 glyphs (FUN_06026CD4 -> NBG3 cells 0xB80..)
 NBG2_CLASSIC_LAST = 20            # defs 0..17 the frame (0x0603948A), 18..20 the fonts (0x06028978)
-KINDS_TABLE = 0x060689F8          # 36 bytes, docs/game.md (follows the edge tables)
+KINDS_TABLE = 0x060689F8          # 36 bytes, RE notes game (follows the edge tables)
 
 # The game scene's chains (section 5) and the definer each is registered with
 # (0x06031F28, 0x060320F2/0x060321AE, 0x06032378).
@@ -182,8 +182,8 @@ GAME_CHAINS = [
 # Rendered, the 82 cells are the two players' CURSOR animation frames (the
 # hand, the hand with a 1/2, an arrow, a wand: 11/11/11/8 frames each), so
 # NBG0 and NBG1 -- one bitmap, two scrolls, priority 5 above the tiles --
-# are the cursor layers, not "back-BG strips" as docs/gfx_engine.md has it
-# (that is how PlCur draws without a sprite id: docs/gfx_engine.md Open).
+# are the cursor layers, not "back-BG strips" as RE notes gfx_engine has it
+# (that is how PlCur draws without a sprite id: RE notes gfx_engine Open).
 NBG0_STRIPS = [(0, 10), (0x16, 0x20), (0x2C, 0x36), (0x42, 0x49),
                (0xB, 0x15), (0x21, 0x2B), (0x37, 0x41), (0x4A, 0x51)]
 
@@ -440,7 +440,7 @@ class Store:
         for label, addr, definer in GAME_CHAINS:
             out[label] = self.cut_chain(addr, definer, label)
         out['garc'] = self.cut_chain(GARC_CHAIN, '16', 'garc', base=GARC_BASE)
-        # the free-mode menu WinBox(2) (docs/hud_boxes.md 8): CG_GORG's
+        # the free-mode menu WinBox(2) (RE notes hud_boxes 8): CG_GORG's
         # 256-colour plates and panels and its 16-colour words (0x060322FC)
         out['gorg32'] = self.cut_chain(GORG32_CHAIN, '32k_256', 'gorg32', base=GORG_BASE)
         out['gorg16'] = self.cut_chain(GORG16_CHAIN, '16', 'gorg16', base=GORG_BASE)
@@ -585,7 +585,7 @@ def selftest(disc):
     g32, g16 = scene['game32'], scene['game16']
     check(all(s.h == s.h_full - 4 for s in g32[0x17:0x1A]), 'game32 defs 0x17..0x19 not trimmed')
     check(all(s.h == s.h_full - 4 for s in g16[0x63:0x66]), 'game16 defs 0x63..0x65 not trimmed')
-    # (docs/gfx_engine.md says cells 0..171: it is 0..163 -- 164..172 are the
+    # (RE notes gfx_engine says cells 0..171: it is 0..163 -- 164..172 are the
     # 16x8/24x8 bottom edges, packed inside the cell area)
     for lab in ('paia1', 'paia2', 'paia3'):
         check(all(s.w == 16 and s.h == 20 for s in scene[lab][:164]), f'{lab}: cells 0..163 not 16x20')
