@@ -286,6 +286,26 @@ void LP_FbBackdropWrap(const uint8_t *image, unsigned rows);
 // the page's end wrap into the other page.
 void LP_FbDisplayShift(int dy);
 
+// An auxiliary bitmap layer (BM1) UNDER the framebuffer, for a scene that
+// pans an image wider than the screen: the map. The 8bpp canvas is 256
+// columns wide and BM1's horizontal scroll wraps at 256, so the layer is a
+// ring of 256 columns the scene refills as the view moves (a column a
+// frame at the pan's speed); its rows live where the second framebuffer
+// page would be, so the framebuffer runs single-paged meanwhile (the
+// showing page is written during display: a sprite may tear). Index 0 of
+// the framebuffer is transparent on the VDP, so BM1 shows wherever the
+// framebuffer's backdrop leaves 0.
+//   LP_VideoAuxOpen(y, rows)     BM1 at screen rows y .. y + rows - 1
+//   LP_VideoAuxColumn(x, src, stride, rows)   ring column x (0..255) from
+//                                src[0], src[stride], ...
+//   LP_VideoAuxScroll(x)         the ring column shown at the screen's left
+//                                edge, applied at the next flip
+//   LP_VideoAuxClose()           BM1 off, both pages back in use
+void LP_VideoAuxOpen(int screen_y, int rows);
+void LP_VideoAuxColumn(unsigned x, const uint8_t *src, unsigned stride, unsigned rows);
+void LP_VideoAuxScroll(unsigned x);
+void LP_VideoAuxClose(void);
+
 // Shift the restored backdrop (wrapping): destination (x,y) reads
 // source ((x+ox) mod W, (y+oy) mod rows). Reset by LP_FbBackdrop().
 void LP_FbBackdropScroll(unsigned ox, unsigned oy);

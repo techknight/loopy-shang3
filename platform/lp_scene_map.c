@@ -79,9 +79,12 @@ static struct {
 	int leave_next;        // what the fade leads to
 } mm;
 static uint16_t flag_frame, flag_left;           // the flag's animation (sub_060293CC over 0x06072118)
-static int32_t pan_prev_x;                       // the scroll last frame
-static uint8_t panning;                          // the map moved this frame: the animations hold (2026-09-13)
-static uint8_t pan_hide;                         // the opening pan, its pause at the west edge included: no frame, texts or message
+// The map on the VDP's second bitmap layer (lp_video.h LP_VideoAux*): a
+// ring of 256 columns refilled as the view moves, scrolled by the
+// hardware; the framebuffer over it holds the frame (its backdrop, drawn
+// once) and the sprites. aux_s is the map column at the ring's left edge,
+// -1 before the first fill.
+static int aux_s = -1;
 static uint32_t frames;                          // 0x0609E5C8: the frame counter the blinks read
 
 static void PalSet(unsigned i, uint16_t c)
@@ -122,6 +125,7 @@ LP_RAMFUNC static void SpriteAt(unsigned def, int sx, int sy)
 			if (*s)
 				*dst = *s;
 	}
+	LP_FbTouch(sx + x0, sy + y0, x1 - x0, y1 - y0);   // declared: only the sprites' bands go to VRAM now
 }
 
 // The same through the definition's hot spot. Under BizHawk the flag
@@ -184,47 +188,13 @@ static void FrameCompose(void)
 		}
 }
 
-// The frame's ring over the framebuffer: rows 0..15 and 208..223 across,
-// columns 0..15 and 240..255 between (the cells beyond the ring are open).
-LP_RAMFUNC static void FrameDraw(void)
+// The map's window at the scroll: map columns s = scroll + MAP_CROP_X ..
+// s + 255 on the screen's rows MAP_Y... The ring holds them at columns
+// m & 255; a move writes the columns that entered (all 256 the first time
+// or after a jump) and the scroll register follows.
+static void MapScroll(void)
 {
-	uint8_t *fb = LP_Fb();
-	int y, x;
-
-	// the rows above and below the map: composed whole, row copies
-	LP_FbCopy2D(fb + FRAME_Y * LP_FB_W, frame_img + FRAME_Y * LP_FB_W, LP_FB_W, MAP_Y - FRAME_Y, LP_FB_W, LP_FB_W);
-	LP_FbCopy2D(fb + (MAP_Y + SH_MAP_H) * LP_FB_W, frame_img + (MAP_Y + SH_MAP_H) * LP_FB_W, LP_FB_W,
-	            FRAME_Y + SH_MAP_FRAME_ROWS * 8 - MAP_Y - SH_MAP_H, LP_FB_W, LP_FB_W);
-	// the ring's bottom rows lie over the map's last rows (NBG2 above NBG0:
-	// the frame's rows 208..223 at screen 216..231), its opaque cells only
-	for (y = FRAME_Y + SH_MAP_FRAME_ROWS * 8 - 16; y < FRAME_Y + SH_MAP_FRAME_ROWS * 8 && y < LP_FB_H; ++y) {
-		const uint8_t *s = frame_img + y * LP_FB_W;
-		uint8_t *d = fb + y * LP_FB_W;
-
-		for (x = 0; x < LP_FB_W; ++x)
-			if (s[x])
-				d[x] = s[x];
-	}
-	// the side columns over the map: the open cells show it
-	for (y = MAP_Y; y < MAP_Y + SH_MAP_H; ++y) {
-		const uint8_t *s = frame_img + y * LP_FB_W;
-		uint8_t *d = fb + y * LP_FB_W;
-
-		for (x = 0; x < 16; ++x)
-			if (s[x])
-				d[x] = s[x];
-		for (x = LP_FB_W - 16; x < LP_FB_W; ++x)
-			if (s[x])
-				d[x] = s[x];
-	}
-}
-
-// The map's window at the scroll: map columns scroll + MAP_CROP_X.. onto
-// the screen's rows MAP_Y.., a row copy each (LP_FbCopy2D).
-LP_RAMFUNC static void MapDraw(void)
-{
-	int s = (mm.x >> 16) + MAP_CROP_X;
-	int rows = SH_MAP_H;
+	int s = (mm.x >> 16) + MAP_CROP_X, rows = SH_MAP_H, m;
 
 	if (s < 0)
 		s = 0;
@@ -232,7 +202,18 @@ LP_RAMFUNC static void MapDraw(void)
 		s = SH_MAP_W - LP_FB_W;
 	if (MAP_Y + rows > LP_FB_H)
 		rows = LP_FB_H - MAP_Y;
-	LP_FbCopy2D(LP_Fb() + MAP_Y * LP_FB_W, map_pix + s, LP_FB_W, (unsigned) rows, LP_FB_W, SH_MAP_W);
+	if (aux_s < 0 || s - aux_s >= LP_FB_W || aux_s - s >= LP_FB_W) {
+		for (m = s; m < s + LP_FB_W; ++m)
+			LP_VideoAuxColumn((unsigned) m & 255, map_pix + m, SH_MAP_W, (unsigned) rows);
+	} else if (s > aux_s) {
+		for (m = aux_s + LP_FB_W; m < s + LP_FB_W; ++m)
+			LP_VideoAuxColumn((unsigned) m & 255, map_pix + m, SH_MAP_W, (unsigned) rows);
+	} else {
+		for (m = s; m < aux_s; ++m)
+			LP_VideoAuxColumn((unsigned) m & 255, map_pix + m, SH_MAP_W, (unsigned) rows);
+	}
+	aux_s = s;
+	LP_VideoAuxScroll((unsigned) s & 255);
 }
 
 // --- the tasks' draws -----------------------------------------------------------
@@ -268,9 +249,9 @@ static void PointDraw(void)
 		for (k = 0; k <= last; ++k) {
 			unsigned def = 9;
 
-			if (pass == 0 && (k == stage / 3 && stage % 3 == 0) && (panning || !(frames & 0x10)))
+			if (pass == 0 && (k == stage / 3 && stage % 3 == 0) && !(frames & 0x10))
 				def = 10;
-			if (pass == 0 && stage == 0x1D && k == 10 && (panning || !(frames & 0x10)))
+			if (pass == 0 && stage == 0x1D && k == 10 && !(frames & 0x10))
 				def = 10;
 			SpriteAt(def, sh_map_city[k][0] - sx - MAP_CROP_X, sh_map_city[k][1] - 8);
 		}
@@ -293,7 +274,7 @@ static void RoadDraw(void)
 		if (n < 0)
 			continue;
 		for (i = 0; i <= n; ++i) {
-			int lit = pass == 0 && i == n && stage % 3 != 0 && (panning || (frames & 0x10));
+			int lit = pass == 0 && i == n && stage % 3 != 0 && (frames & 0x10);
 
 			if (i == n && pass == 0 && stage % 3 != 0 && !lit)
 				continue;              // the current piece blinks
@@ -433,8 +414,12 @@ int LP_SceneMap(void)
 	PalSet(0, 0);
 	Palette();
 	LP_ColRampStart(&fade, 0x1E, -1, -1, black, zero);
-	LP_FbBackdrop(0);
-	pan_prev_x = mm.x;
+	// the frame is the framebuffer's restore image; the map shows through
+	// its open cells (index 0) from the layer beneath
+	LP_FbBackdrop(frame_img);
+	LP_VideoAuxOpen(MAP_Y, SH_MAP_H);
+	aux_s = -1;
+	MapScroll();
 	LP_PadHoldInit();
 	LP_SfxInit();
 	LP_SfxPlayBgm(0x15);
@@ -546,10 +531,7 @@ int LP_SceneMap(void)
 		// the flag's animation: seven frames of six -- held while the map
 		// pans (2026-09-13: the console's pan is the copy's cost; the flag
 		// redraw on top of it is spared)
-		panning = (uint8_t) (mm.x != pan_prev_x);
-		pan_prev_x = mm.x;
-		pan_hide = (uint8_t) (mm.phase != 2 && !mm.selecting);
-		if (!panning && --flag_left == 0) {
+		if (--flag_left == 0) {
 			flag_left = 6;
 			flag_frame = (uint16_t) (flag_frame + 1 == 7 ? 0 : flag_frame + 1);
 		}
@@ -567,9 +549,7 @@ int LP_SceneMap(void)
 			uint8_t *fb;
 			int k, n;
 
-			LP_FbClearSkip(0, MAP_Y, LP_FB_W, SH_MAP_H);
 			LP_FbClear();
-			LP_FbTouchAll();
 			fb = LP_Fb();
 			n = last_ms ? (int) (now - last_ms) * 4 : 0;
 			for (k = 0; k < n && k < LP_FB_W; ++k) fb[2 * LP_FB_W + k] = MAP_BACK_ENTRY;
@@ -580,12 +560,11 @@ int LP_SceneMap(void)
 			for (k = 0; k < (int) t_dmas * 4 && k < LP_FB_W; ++k) fb[12 * LP_FB_W + k] = MAP_BACK_ENTRY;
 			last_ms = now;
 			t0 = LP_ClockMS();
-			MapDraw();
+			MapScroll();
 			t1 = LP_ClockMS();
 			RoadDraw();
 			PointDraw();
 			FlagDraw();
-			FrameDraw();
 			PasswordDraw();
 			MessageDraw();
 			t2 = LP_ClockMS();
@@ -604,29 +583,23 @@ int LP_SceneMap(void)
 			t_draw = t2 - t1 - t_present;
 		}
 #else
-		// the opening pan (its pause at the west edge included) shows the
-		// map, the road, the points and the flag alone, and only their
-		// rows are copied to VRAM; the frame, the texts and the message
-		// come once it has arrived (a 2026-09-13 console report)
-		LP_FbClearSkip(0, MAP_Y, LP_FB_W, SH_MAP_H);
+		// the map pans on its own layer (MapScroll: a column and a scroll
+		// register a frame); the framebuffer carries the frame as its
+		// backdrop and redraws the sprites and texts over it
 		LP_FbClear();
-		if (pan_hide)
-			LP_FbTouch(0, MAP_Y, LP_FB_W, SH_MAP_H);
-		else
-			LP_FbTouchAll();
-		MapDraw();
+		MapScroll();
 		RoadDraw();
 		PointDraw();
 		FlagDraw();
-		if (!pan_hide) {
-			FrameDraw();
-			PasswordDraw();
-			MessageDraw();
-		}
+		PasswordDraw();
+		MessageDraw();
 		LP_VideoPresent();
 #endif
 
-		if (mm.leaving && !fade.active)
+		if (mm.leaving && !fade.active) {
+			LP_VideoAuxClose();
+			LP_FbBackdrop(0);
 			return mm.leave_next;
+		}
 	}
 }

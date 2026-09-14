@@ -291,6 +291,48 @@ static uint16_t page_lo[2][FB_BANDS], page_hi[2][FB_BANDS];
 // within a second of play, at band 8 column 82, a backdrop colour
 // on the page under a bubble in the frame.
 static uint32_t page_pending[2] = { BLIT_ALL, BLIT_ALL };
+
+// The auxiliary layer (lp_video.h): BM1's ring at canvas rows AUX_ROW0..,
+// inside the second page's rows; its registers go out at the flip.
+#define AUX_ROW0 256
+static uint8_t aux_on, aux_dirty;
+static int aux_screen_y, aux_rows;
+static unsigned aux_scroll;
+
+void LP_VideoAuxOpen(int screen_y, int rows)
+{
+	aux_on = 1;
+	aux_dirty = 1;
+	aux_screen_y = screen_y;
+	aux_rows = rows;
+	aux_scroll = 0;
+	back_page = 0;                           // single-paged: the showing page is page 0
+}
+
+void LP_VideoAuxColumn(unsigned x, const uint8_t *src, unsigned stride, unsigned rows)
+{
+	volatile uint8_t *v = &VDP.BITMAP_VRAM_8BIT[AUX_ROW0 * LP_FB_W + (x & 255)];
+	unsigned r;
+
+	for (r = 0; r < rows; ++r, v += LP_FB_W, src += stride)
+		*v = *src;
+}
+
+void LP_VideoAuxScroll(unsigned x)
+{
+	aux_scroll = x & 255;
+	aux_dirty = 1;
+}
+
+void LP_VideoAuxClose(void)
+{
+	aux_on = 0;
+	aux_dirty = 1;
+	// the ring overwrote page 1: it owes a whole frame
+	page_pending[1] = BLIT_ALL;
+	page_mask[1] = BLIT_ALL;
+}
+
 // Bumped by BlitMarkAll: the whole surface is about to be rewritten
 // (pass 23's held strips compare against it; LP_FbGen).
 static uint32_t fb_gen;
@@ -1621,7 +1663,23 @@ void LP_VideoFlip(void)
 	// case is 2 KB of map rows + 512 B palette + 512 B OAM + one 16-bit
 	// page-flip store.
 	VDP.BM_SCROLLY[0] = (uint16_t) ((PAGE_SCROLLY(back_page) + fb_display_shift) & 511);
-	back_page ^= 1;
+	if (!aux_on)
+		back_page ^= 1;
+	if (aux_dirty) {
+		// BM1 under BM0 (the pair's lower index draws on top): the ring's
+		// rows at the screen rows asked, scrolled by the ring column
+		// data_y = y + scrolly - screeny: screen row screen_y reads canvas
+		// row AUX_ROW0
+		VDP.BM_SCROLLX[1] = (uint16_t) aux_scroll;
+		VDP.BM_SCROLLY[1] = (uint16_t) AUX_ROW0;
+		VDP.BM_SCREENX[1] = 0;
+		VDP.BM_SCREENY[1] = (uint16_t) aux_screen_y;
+		VDP.BM_WIDTH[1] = LP_FB_W - 1;
+		VDP.BM_HEIGHT[1] = (uint16_t) (aux_rows - 1);
+		VDP.LAYER_CTRL = (uint16_t) (aux_on ? (VDP.LAYER_CTRL | LAYER_ENABLE_BM1)
+		                                    : (VDP.LAYER_CTRL & ~LAYER_ENABLE_BM1));
+		aux_dirty = 0;
+	}
 
 	if (scroll_dirty) {
 		VDP.BG_SCROLL[0] = bg0_scrollx;

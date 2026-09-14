@@ -126,11 +126,14 @@ the port shows the view's middle 256 columns (map-anchored sprites lose
 frame's cell columns 2..5 and 34..37 (the plaques stay centred). The
 title row would run to x 296: STAGE n stays where it is, PASSWORD and
 the code go on a second row 20 px lower at the left (docs/assets.md 10).
-The map's window is copied from the unpacked 640x208 map each frame
-(LP_FbCopy2D), the frame's ring over it, the sprites over that; the
-opening pan draws the map, road, points and flag alone with the blinks
-and the flag held while it moves; the frame, the texts and the message
-come once it has arrived (docs/assets.md 10, 2026-09-13). The
+The map is the VDP's second bitmap layer (BM1, `LP_VideoAux*` in
+platform/lp_video.c): a ring of 256 columns in VRAM -- column m of the
+map at ring column m mod 256 -- refilled with the columns that enter
+the view as it moves (all 256 at the start or after a jump), scrolled by
+the layer's register; the framebuffer above it runs single-paged with the
+composed frame as its restore image (its open cells are index 0, which
+the VDP shows through) and redraws the road, points, flag, texts and
+message each frame (docs/assets.md 10, 2026-09-13). The
 select mode is coded; its strip shows on the map after a cleared stage
 (2026-09-13; the title sets the re-entry flag 0x0609E59D), the select
 itself is not yet exercised.

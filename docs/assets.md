@@ -181,12 +181,10 @@ below.
     second row 20 px lower at the left. The back screen's green behind
     the frame is a colour read from the BizHawk shot, not from the setup
     tables (open).
-    During the opening pan -- west to the edge, its pause there, east to
-    the stage -- the frame, the STAGE / PASSWORD texts and the message
-    strip are not drawn and only the map's rows go to VRAM; the flag,
-    point and road blinks hold (the point and piece lit) whenever the map
-    moves. Everything returns once the pan arrives (2026-09-13, a
-    console report of a choppy pan).
+    Since 2026-09-13 the map itself is the VDP's second bitmap layer,
+    scrolled by its register with a ring of columns refilled as the view
+    moves, as the original's NBG0 was; the frame, texts and sprites stay
+    on the framebuffer above it and draw throughout the pan.
 
 11. **The bonus game's gouraud and glow** (2026-09-09, docs/bonus.md): the
     title's BONUS / STAGE quads and a face-up card's white body carry VDP1
@@ -260,15 +258,14 @@ below.
   restart is read from the code (the registration parks nothing and the
   Eve work is zeroed), not seen under BizHawk: reaching a no-moves stop
   in the original is not scripted yet.
-- **The map's frame rate** (M8): a whole-screen frame (the 256x208
-  window copied, the ring, the sprites, 30 band DMAs to VRAM) costs
-  40-60 ms under LoopyMSE (a DMA there runs at about 0.3 us a byte; the
-  console's bench in lp_video.c says 0.135), so the pan shows at some
-  15 frames a second. The scene runs its logic at 60 Hz by the
-  millisecond clock, so the pan's duration and positions are the
-  original's; only the display lags. The fix is the VDP's bitmap scroll
-  (BM_SCROLLX with a ring of columns) and a second layer for the frame,
-  which the compositor does not offer yet.
+- **The map's frame rate** (M8, resolved 2026-09-13): the map now pans
+  on the VDP's second bitmap layer (BM1) under the framebuffer -- a ring
+  of 256 columns in VRAM refilled a column a frame as the view moves,
+  the layer's scroll register following (`LP_VideoAux*`, platform/
+  lp_video.c) -- while the framebuffer, single-paged meanwhile, carries
+  the frame as its restore image and redraws only the sprites and texts.
+  A frame costs a column's 208 bytes and the sprites' bands, not a
+  53 KB copy and a 61 KB blit.
 - **The map's Message strip and stage select** (M5, reachable
   2026-09-13): TitleMain sets the re-entry flag 0x0609E59D, so the strip
   shows on the map once a stage is reached (seen in LoopyMSE after a
