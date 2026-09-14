@@ -79,7 +79,8 @@ static struct {
 	int leave_next;        // what the fade leads to
 } mm;
 static uint16_t flag_frame, flag_left;           // the flag's animation (sub_060293CC over 0x06072118)
-static int32_t flag_prev_x;                      // the scroll last frame: the flag holds while it moves
+static int32_t pan_prev_x;                       // the scroll last frame
+static uint8_t panning;                          // the map moved this frame: the animations hold, the overlays hide (2026-09-13)
 static uint32_t frames;                          // 0x0609E5C8: the frame counter the blinks read
 
 static void PalSet(unsigned i, uint16_t c)
@@ -266,9 +267,9 @@ static void PointDraw(void)
 		for (k = 0; k <= last; ++k) {
 			unsigned def = 9;
 
-			if (pass == 0 && (k == stage / 3 && stage % 3 == 0) && !(frames & 0x10))
+			if (pass == 0 && (k == stage / 3 && stage % 3 == 0) && (panning || !(frames & 0x10)))
 				def = 10;
-			if (pass == 0 && stage == 0x1D && k == 10 && !(frames & 0x10))
+			if (pass == 0 && stage == 0x1D && k == 10 && (panning || !(frames & 0x10)))
 				def = 10;
 			SpriteAt(def, sh_map_city[k][0] - sx - MAP_CROP_X, sh_map_city[k][1] - 8);
 		}
@@ -291,7 +292,7 @@ static void RoadDraw(void)
 		if (n < 0)
 			continue;
 		for (i = 0; i <= n; ++i) {
-			int lit = pass == 0 && i == n && stage % 3 != 0 && (frames & 0x10);
+			int lit = pass == 0 && i == n && stage % 3 != 0 && (panning || (frames & 0x10));
 
 			if (i == n && pass == 0 && stage % 3 != 0 && !lit)
 				continue;              // the current piece blinks
@@ -431,7 +432,11 @@ int LP_SceneMap(void)
 	PalSet(0, 0);
 	Palette();
 	LP_ColRampStart(&fade, 0x1E, -1, -1, black, zero);
-	LP_FbBackdrop(0);
+	// the composed frame is the framebuffer's restore image: its rows
+	// above and below the map are drawn once and stay; the map rows are
+	// promised whole each frame (LP_FbClearSkip) and copied over
+	LP_FbBackdrop(frame_img);
+	pan_prev_x = mm.x;
 	LP_PadHoldInit();
 	LP_SfxInit();
 	LP_SfxPlayBgm(0x15);
@@ -543,11 +548,12 @@ int LP_SceneMap(void)
 		// the flag's animation: seven frames of six -- held while the map
 		// pans (2026-09-13: the console's pan is the copy's cost; the flag
 		// redraw on top of it is spared)
-		if (mm.x == flag_prev_x && --flag_left == 0) {
+		panning = (uint8_t) (mm.x != pan_prev_x);
+		pan_prev_x = mm.x;
+		if (!panning && --flag_left == 0) {
 			flag_left = 6;
 			flag_frame = (uint16_t) (flag_frame + 1 == 7 ? 0 : flag_frame + 1);
 		}
-		flag_prev_x = mm.x;
 		if (fade.active && LP_ColRampFrame(&fade, off_a))
 			Palette();
 		}
@@ -562,8 +568,9 @@ int LP_SceneMap(void)
 			uint8_t *fb;
 			int k, n;
 
+			LP_FbClearSkip(0, MAP_Y, LP_FB_W, SH_MAP_H);
 			LP_FbClear();
-			LP_FbTouchAll();
+			LP_FbTouch(0, MAP_Y, LP_FB_W, SH_MAP_H);
 			fb = LP_Fb();
 			n = last_ms ? (int) (now - last_ms) * 4 : 0;
 			for (k = 0; k < n && k < LP_FB_W; ++k) fb[2 * LP_FB_W + k] = MAP_BACK_ENTRY;
@@ -598,15 +605,21 @@ int LP_SceneMap(void)
 			t_draw = t2 - t1 - t_present;
 		}
 #else
+		LP_FbClearSkip(0, MAP_Y, LP_FB_W, SH_MAP_H);
 		LP_FbClear();
-		LP_FbTouchAll();
+		LP_FbTouch(0, MAP_Y, LP_FB_W, SH_MAP_H);
 		MapDraw();
 		RoadDraw();
 		PointDraw();
 		FlagDraw();
-		FrameDraw();
-		PasswordDraw();
-		MessageDraw();
+		// while the map pans, the frame's columns and bottom rows over it
+		// and the texts are not drawn (they return when it stops); the
+		// rows above and below the map are the backdrop's
+		if (!panning) {
+			FrameDraw();
+			PasswordDraw();
+			MessageDraw();
+		}
 		LP_VideoPresent();
 #endif
 

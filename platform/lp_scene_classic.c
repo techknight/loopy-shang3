@@ -416,11 +416,13 @@ static void BlitShadow(const sh_def_t *d, int x, int y)
 		const uint8_t *s = src + r * w + x0;
 		uint8_t *dst = board_img + (sy + r) * LP_FB_W + sx + x0;
 
-		// a checkerboard: every other pixel darkened, the rest left as they
-		// are -- the TV's composite output blends them (2026-09-13: the
-		// nearest-half entry alone read too dark on the console)
+		// every other column darkened, the rest left as they are -- the
+		// TV's composite output blends a pixel-rate alternation to the
+		// mean, and columns (unlike a checkerboard) do not alternate from
+		// row to row, which shimmered on a CRT (2026-09-13; the Genesis
+		// and Saturn games' vertical-line transparencies did the same)
 		for (c = x0; c < x1; ++c, ++s, ++dst)
-			if (*s && ((sx + c + sy + r) & 1))
+			if (*s && ((sx + c) & 1))
 				*dst = half_lut[*dst];
 	}
 }
@@ -2959,11 +2961,26 @@ static void MenuLeave(int next)
 #endif
 }
 
+// The face table's sequences and sounds for the current tile set
+// (0x0606893C[style]: the special kinds' removal sequences).
+static void FacesBuild(void)
+{
+	unsigned i;
+
+	for (i = 0; i < 148; ++i) {
+		int si = sh_tile_face[style][i].seq;
+
+		faces[i].se = sh_tile_face[style][i].se;
+		faces[i].seq = si >= 0 ? sh_tile_seq[style][si] : 0;
+	}
+}
+
 // sub_0603380A(1, s): the tile set switched (0x060A0D9E, 0x0609E5A0, the
 // sheet reloaded); the port rebuilds the palette and the board image.
 static void TileSetSwitch(int s)
 {
 	style = s;
+	FacesBuild();
 	LP_LzUnpack(tiles, &sh_tile_lz[lp_game.mode == 1 ? 3 + style : style]);
 	LP_LzUnpack(delfx_pix, &sh_delfx_lz[style]);
 	TintReset();
@@ -3275,18 +3292,15 @@ int LP_SceneClassic(void)
 	// last column's tiles stay in reach (docs/assets.md 1; a 2026-09-13
 	// hardware report).
 	sh_cursor_screen(&game.cursor, CROP_X, 319);
-	if (STAGE_MODE) {
-	sh_classic_hud(&game, &timer, &score, &top);
 	// every mode: the special kinds' removal sequences and sounds (the
-	// drawer's, whatever the mode); 0x0609E59F = the option, or on in the demo
-	for (i = 0; i < 148; ++i) {
-		int si = sh_tile_face[style][i].seq;
-
-		faces[i].se = sh_tile_face[style][i].se;
-		faces[i].seq = si >= 0 ? sh_tile_seq[style][si] : 0;
-	}
+	// drawer's, whatever the mode; the free mode's menu toggles the option
+	// 0x060A0D97); 0x0609E59F = the option, or on in the demo. Was inside
+	// the stage game's block until 2026-09-13 (a hardware report).
+	FacesBuild();
 	sh_classic_faces(&game, faces);
 	game.anim_on = (uint8_t) (lp_game.demo ? 1 : lp_game.option[LP_OPT_ANIM]);
+	if (STAGE_MODE) {
+	sh_classic_hud(&game, &timer, &score, &top);
 	{
 		// The cursor-over rectangles in the original's screen pixels: the
 		// boxes as the port lays them (x = 2 of the 256 screen = 36), the

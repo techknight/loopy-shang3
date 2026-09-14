@@ -127,7 +127,11 @@ frame's cell columns 2..5 and 34..37 (the plaques stay centred). The
 title row would run to x 296: STAGE n stays where it is, PASSWORD and
 the code go on a second row 20 px lower at the left (docs/assets.md 10).
 The map's window is copied from the unpacked 640x208 map each frame
-(LP_FbCopy2D), the frame's ring over it, the sprites over that. The
+(LP_FbCopy2D), the frame's ring over it, the sprites over that; the
+frame's rows above and below the map are the restore image (drawn
+once), and while the map moves the ring's parts over it, the texts and
+the message are skipped and the blinks and the flag hold (docs/assets.md
+10, 2026-09-13). The
 select mode is coded; its strip shows on the map after a cleared stage
 (2026-09-13; the title sets the re-entry flag 0x0609E59D), the select
 itself is not yet exercised.
