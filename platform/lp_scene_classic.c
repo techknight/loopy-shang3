@@ -135,6 +135,7 @@ extern uint32_t dbg_ms_dissolve, dbg_ms_rest;
 #endif
 static void HudCells(void);
 static void StageBoardFrame(void);
+static void MessageCompose(void);
 // The mode at run time (0x0609E5B0 == 0): the stage game from the title's
 // ARCADE MODE / SelMain, or the free game (ORIGINAL MODE). Both are
 // compiled into every build; MODE= only picks the SCENE=classic boot.
@@ -922,6 +923,7 @@ static void ComposeClip(void)
 	TilesLeft();
 	HudCells();
 	Board();
+	MessageCompose();                        // bucket 6, over the tiles
 	if (!STAGE_MODE && !lp_game.demo)
 		LP_WinBoxCompose(board_img, clip_x0, clip_y0, clip_x1, clip_y1);   // the free-mode menu, over the tiles
 	BonusCompose();                          // the bonus game: buckets 6 and 0
@@ -1983,40 +1985,52 @@ static void MessageSet(int msg, int mode)
 	message.time = (int16_t) mode;
 }
 
-static void MessageFrame(void)
+// The message is composed into the board image (bucket 6: over the
+// tiles, under the menu) and recomposed only when what shows changes:
+// the id, the 48-of-64 blink, the clear's hide -- a frame with it up costs
+// nothing (2026-09-13: drawing it every frame slowed the console's frame).
+static int MessageVisible(void)
+{
+	if (message.hidden || message.msg < 0 || over.active)
+		return 0;
+	return (message.counter & 0x30) != 0x30;
+}
+
+static void MessageCompose(void)
 {
 	const sh_def_t *d;
-	int sx, sy, r, c;
-	uint8_t *fb = LP_Fb();
 
-	// 0x06033EB0: nothing drawn once the clear (+0x66) or the game over
-	// (+0x67) is flagged.
-	if (message.hidden || message.msg < 0 || over.active)
+	if (!MessageVisible())
 		return;
-	if (message.time != -1 && (message.counter & 0x3F) == 0) {
-		if (--message.time < 0) {
-			message.msg = -1;
-			message.time = 0;
-			return;
-		}
-	}
-	if ((message.counter & 0x30) != 0x30) {
-		d = &sh_msg_def[message.msg];
-		sx = 160 - CROP_X + d->hx;
-		sy = (STAGE_MODE ? 226 : 220) + d->hy;
-		for (r = 0; r < d->h; ++r) {
-			if (sy + r < 0 || sy + r >= LP_FB_H)
-				continue;
-			for (c = 0; c < d->w; ++c) {
-				uint8_t v = msg_pix[d->off + r * d->w + c];
+	d = &sh_msg_def[message.msg];
+	Blit(msg_pix + d->off, d->w, d->h, 160 - CROP_X + d->hx, (STAGE_MODE ? 226 : 220) + d->hy);
+}
 
-				if (v && sx + c >= 0 && sx + c < LP_FB_W)
-					fb[(sy + r) * LP_FB_W + sx + c] = v;
+static void MessageFrame(void)
+{
+	static int8_t shown_vis = -1;
+	static int16_t shown_msg = -1;
+	int vis;
+
+	// 0x06033EB0: the counter runs only while the clear (+0x66) or the
+	// game over (+0x67) leave it drawn
+	if (!(message.hidden || message.msg < 0 || over.active)) {
+		if (message.time != -1 && (message.counter & 0x3F) == 0) {
+			if (--message.time < 0) {
+				message.msg = -1;
+				message.time = 0;
 			}
 		}
-		LP_FbTouch(sx, sy, d->w, d->h);
 	}
-	message.counter = (int16_t) ((message.counter + 1) & 0x7FFF);
+	vis = MessageVisible();
+	if (vis != shown_vis || (vis && message.msg != shown_msg)) {
+		shown_vis = (int8_t) vis;
+		shown_msg = message.msg;
+		// the widest message is 136 x 16 at (160 + hx, y + hy)
+		ComposeRect(160 - CROP_X - 72, (STAGE_MODE ? 226 : 220) - 12, 144, 24);
+	}
+	if (!(message.hidden || message.msg < 0 || over.active))
+		message.counter = (int16_t) ((message.counter + 1) & 0x7FFF);
 }
 
 // --- the stage clear (docs/stage_clear.md) --------------------------------------------
@@ -3766,7 +3780,7 @@ int LP_SceneClassic(void)
 		}
 #endif
 		FlightDraw();                        // PaiMove's tiles, in the tiles' place
-		// Bucket 6: above the tiles' buckets, under the cursor's NBG0.
+		// Bucket 6 (the Message) lives in the board image; its state runs here.
 		MessageFrame();
 		ClearDraw();
 		Cursor();

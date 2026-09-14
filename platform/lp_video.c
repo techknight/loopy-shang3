@@ -297,7 +297,7 @@ static uint32_t page_pending[2] = { BLIT_ALL, BLIT_ALL };
 #define AUX_ROW0 256
 static uint8_t aux_on, aux_dirty;
 static int aux_screen_y, aux_rows;
-static unsigned aux_scroll;
+static unsigned aux_scroll, aux_scroll_y;
 
 void LP_VideoAuxOpen(int screen_y, int rows)
 {
@@ -306,7 +306,23 @@ void LP_VideoAuxOpen(int screen_y, int rows)
 	aux_screen_y = screen_y;
 	aux_rows = rows;
 	aux_scroll = 0;
+	aux_scroll_y = 0;
 	back_page = 0;                           // single-paged: the showing page is page 0
+}
+
+void LP_VideoAuxRow(unsigned y, const uint8_t *src)
+{
+	volatile uint8_t *v = &VDP.BITMAP_VRAM_8BIT[(AUX_ROW0 + (y & 255)) * LP_FB_W];
+	unsigned c;
+
+	for (c = 0; c < LP_FB_W; ++c)
+		v[c] = src[c];
+}
+
+void LP_VideoAuxScrollY(unsigned y)
+{
+	aux_scroll_y = y & 255;
+	aux_dirty = 1;
 }
 
 void LP_VideoAuxColumn(unsigned x, const uint8_t *src, unsigned stride, unsigned rows)
@@ -1668,10 +1684,13 @@ void LP_VideoFlip(void)
 	if (aux_dirty) {
 		// BM1 under BM0 (the pair's lower index draws on top): the ring's
 		// rows at the screen rows asked, scrolled by the ring column
-		// data_y = y + scrolly - screeny: screen row screen_y reads canvas
-		// row AUX_ROW0
+		// the split canvas: data_y = ((y + scrolly - screeny) & 255) |
+		// (scrolly & 0x100), so screen row screen_y reads ring row
+		// aux_scroll_y and the ring wraps within the upper half; page 0
+		// (scrolly 0) wraps within the lower
+		VDP.BM_CTRL = (uint16_t) (aux_on ? BM_MODE_8BPP_VSPLIT : BM_MODE_8BPP_SHARED);
 		VDP.BM_SCROLLX[1] = (uint16_t) aux_scroll;
-		VDP.BM_SCROLLY[1] = (uint16_t) AUX_ROW0;
+		VDP.BM_SCROLLY[1] = (uint16_t) (AUX_ROW0 | aux_scroll_y);
 		VDP.BM_SCREENX[1] = 0;
 		VDP.BM_SCREENY[1] = (uint16_t) aux_screen_y;
 		VDP.BM_WIDTH[1] = LP_FB_W - 1;

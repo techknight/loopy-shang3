@@ -144,13 +144,46 @@ static void BakeInto(uint8_t *img, unsigned def, int x, int y)
 	}
 }
 
+// The photograph is the VDP's second bitmap layer (lp_video.h
+// LP_VideoAux*): a ring of 256 rows holding photograph rows s .. s + 255
+// at ring rows r & 255, refilled with the rows that enter as the pan
+// moves (all 256 at the start, after a jump, or once the logos are baked
+// into it), the layer's vertical scroll following. The framebuffer above
+// is transparent but for the sprites. Before 2026-09-13 the pan was a
+// whole-surface restore and blit a frame.
+static int ring_s = -1;
+
+static void PhotoRow(int r)
+{
+	LP_VideoAuxRow((unsigned) r & 255, bm_pix + ((unsigned) r % SH_TITLE_BM_H) * SH_TITLE_BM_W);
+}
+
+static void PhotoScroll(void)
+{
+	int s = tm.scroll, r;
+
+	if (ring_s < 0 || s - ring_s >= 256 || ring_s - s >= 256) {
+		for (r = s; r < s + 256; ++r)
+			PhotoRow(r);
+	} else if (s < ring_s) {
+		for (r = s; r < ring_s; ++r)
+			PhotoRow(r);
+	} else {
+		for (r = ring_s + 256; r < s + 256; ++r)
+			PhotoRow(r);
+	}
+	ring_s = s;
+	LP_VideoAuxScrollY((unsigned) s);
+}
+
 static void BakeLogos(void)
 {
 	BakeInto(bm_pix, DEF_ACTIVISION, 160, 151);
 	BakeInto(bm_pix, DEF_SHANGHAI, 160, 48);
 	BakeInto(bm_pix, DEF_TRIPLE, 160, 132);
 	tm.baked = 1;
-	LP_FbBackdropScroll(0, 0);              // the whole surface owed
+	ring_s = -1;                            // the ring refilled with the logos in the photograph
+	PhotoScroll();
 }
 
 // The same at the original's (x, y) through the definition's hot spot.
@@ -548,7 +581,10 @@ int LP_SceneTitle(void)
 	}
 	PalSet(0, 0);
 	Palette();
-	LP_FbBackdropWrap(bm_pix, SH_TITLE_BM_H);
+	LP_FbBackdrop(0);                        // the framebuffer: the sprites over transparency
+	LP_VideoAuxOpen(0, LP_FB_H);
+	ring_s = -1;
+	PhotoScroll();
 	LP_PadHoldInit();
 	LP_SfxInit();
 	LP_SfxPlayBgm(0x1B);
@@ -576,7 +612,7 @@ int LP_SceneTitle(void)
 		if (pal_dirty)
 			Palette();
 		if (tm.scroll != last_scroll) {
-			LP_FbBackdropScroll(0, (unsigned) tm.scroll);
+			PhotoScroll();
 			last_scroll = tm.scroll;
 		}
 		if (!tm.baked && tm.state != 0 && tm.scroll == 0 && tm.shan_on && tm.sun_on &&
@@ -601,6 +637,7 @@ int LP_SceneTitle(void)
 
 		if (tm.exiting && !fade_a.active) {
 			lp_game.title_from = 0;
+			LP_VideoAuxClose();
 			return tm.next;
 		}
 	}

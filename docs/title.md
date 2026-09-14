@@ -120,6 +120,13 @@ exiting: when the fade record 0x0609ECE0 is done: sub_0602BB70 (pools E550/E544 
 
 ## 5. The port
 
+- Since 2026-09-13 the photograph is the VDP's second bitmap layer
+  (`LP_VideoAux*`, platform/lp_video.c): a ring of 256 rows in the
+  canvas's upper half (the split mode wraps each half on its own),
+  refilled with the rows that enter as the pan moves and scrolled by the
+  layer's register; the framebuffer above it holds the sprites over
+  transparency, and the baked logos go into the photograph's rows and
+  the ring. The pan had been a whole-surface restore and blit a frame.
 - `LP_SceneTitle`: the photograph (cropped to 256 columns, quantised to
   209 entries after the sprites' 45; `tools/sh_title.py`) is the
   framebuffer's backdrop with the pan as `LP_FbBackdropScroll`; the

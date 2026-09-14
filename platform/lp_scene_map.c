@@ -125,6 +125,16 @@ LP_RAMFUNC static void SpriteAt(unsigned def, int sx, int sy)
 			if (*s)
 				*dst = *s;
 	}
+	// the frame lies above the map's sprites (the flag crossed its edge
+	// on the console, 2026-09-13): its opaque pixels back over them
+	for (r = y0; r < y1; ++r) {
+		const uint8_t *f = frame_img + (sy + r) * LP_FB_W + sx + x0;
+		uint8_t *dst = fb + (sy + r) * LP_FB_W + sx + x0;
+
+		for (c = x0; c < x1; ++c, ++f, ++dst)
+			if (*f)
+				*dst = *f;
+	}
 	LP_FbTouch(sx + x0, sy + y0, x1 - x0, y1 - y0);   // declared: only the sprites' bands go to VRAM now
 }
 

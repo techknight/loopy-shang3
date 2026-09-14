@@ -295,15 +295,23 @@ void LP_FbDisplayShift(int dy);
 // showing page is written during display: a sprite may tear). Index 0 of
 // the framebuffer is transparent on the VDP, so BM1 shows wherever the
 // framebuffer's backdrop leaves 0.
+// While it is open the bitmap canvas runs in its vertically split mode
+// (two 256-row halves that wrap on their own), so the ring also wraps
+// vertically within its half: a scene may pan an image taller than the
+// screen with a ring of 256 rows (the title's photograph).
 //   LP_VideoAuxOpen(y, rows)     BM1 at screen rows y .. y + rows - 1
 //   LP_VideoAuxColumn(x, src, stride, rows)   ring column x (0..255) from
 //                                src[0], src[stride], ...
+//   LP_VideoAuxRow(y, src)       ring row y (0..255): 256 bytes
 //   LP_VideoAuxScroll(x)         the ring column shown at the screen's left
 //                                edge, applied at the next flip
+//   LP_VideoAuxScrollY(y)        the ring row shown at screen row screen_y
 //   LP_VideoAuxClose()           BM1 off, both pages back in use
 void LP_VideoAuxOpen(int screen_y, int rows);
 void LP_VideoAuxColumn(unsigned x, const uint8_t *src, unsigned stride, unsigned rows);
+void LP_VideoAuxRow(unsigned y, const uint8_t *src);
 void LP_VideoAuxScroll(unsigned x);
+void LP_VideoAuxScrollY(unsigned y);
 void LP_VideoAuxClose(void);
 
 // Shift the restored backdrop (wrapping): destination (x,y) reads

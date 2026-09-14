@@ -78,6 +78,11 @@ at (160 + hx, y + hy):
 The script-font wording of 0, 2, 3, 5, 6 was not transcribed (Open); the port can show its own text
 of the same size at the same place.
 
+The port composes the message into the board image and recomposes its
+rectangle only when what shows changes (the id, the 48-of-64 blink, the
+clear's hide), so a frame with the message up costs nothing extra
+(2026-09-13: drawing it every frame slowed the console's frame).
+
 ## 2. HelpBox (`sub_06034CF6`, task 0x06034BE8, reg `sub_06034A74(p)`) and BackBox (`sub_06035272`, 0x06035164, `sub_06034FF0(p)`), work 0x1C
 
 Not sprites: **NBG2 cells** written with `sub_06026E1C(def, 0x0606FD64, 0, 1, vram, 0x02320000)`,

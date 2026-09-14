@@ -133,7 +133,9 @@ the view as it moves (all 256 at the start or after a jump), scrolled by
 the layer's register; the framebuffer above it runs single-paged with the
 composed frame as its restore image (its open cells are index 0, which
 the VDP shows through) and redraws the road, points, flag, texts and
-message each frame (docs/assets.md 10, 2026-09-13). The
+message each frame, the frame's opaque pixels put back over the
+map-anchored sprites (the frame lies above them) (docs/assets.md 10,
+2026-09-13). The
 select mode is coded; its strip shows on the map after a cleared stage
 (2026-09-13; the title sets the re-entry flag 0x0609E59D), the select
 itself is not yet exercised.
