@@ -1,5 +1,7 @@
 # Shanghai: Triple Threat for the Casio Loopy
 
+[![Part of Sticker Shock](docs/badge-event.svg)](https://loopystickershock.com/)
+
 A homebrew port of Sunsoft/Activision's **Shanghai: Triple Threat** (Sega
 Saturn, 1995) to the Casio Loopy.
 
@@ -149,7 +151,8 @@ host/        native harness for the core (sanitisers, replay tests)
 tools/       disc reader, extractor, SH-2 disassembler, linker scripts
 assets/      our own data: the instrument map, HUD layout, crop windows
 test/        goldens (hashes only) and replay inputs
-docs/        Saturn-changes.md: what differs from the Saturn original, for players
+docs/        Saturn-changes.md: what differs from the Saturn original, for players;
+             the Sticker Shock badge
 ```
 
 ## Licence
