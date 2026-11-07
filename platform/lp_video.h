@@ -141,6 +141,10 @@ void LP_PalSet(unsigned idx, uint16_t rgb555);
 // Reads the staged value back, for effects that walk the whole palette
 // a step at a time (the ending's flash and fade).
 uint16_t LP_PalGet(unsigned idx);
+// The colour behind everything, staged like the palette (the splash's navy;
+// black otherwise).
+void LP_BackdropSet(uint16_t rgb555);
+uint16_t LP_BackdropGet(void);
 void LP_Bg0Cell(unsigned cx, unsigned cy, uint16_t cell);
 void LP_Bg1Cell(unsigned cx, unsigned cy, uint16_t cell);
 void LP_Bg0Scroll(uint16_t x, uint16_t y);

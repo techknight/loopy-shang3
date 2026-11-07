@@ -20,6 +20,7 @@
 #include "lp_platform.h"
 #include "lp_clock.h"
 #include "lp_input.h"
+#include "lp_splash.h"
 #include "lp_video.h"
 
 #include "lps.h"
@@ -81,6 +82,14 @@ int main(void)
 	LP_SoundInit();
 	LP_ClockInit();
 	LP_TRACE(3);
+
+	// The Sticker Shock splash, before anything of the game's
+	// (platform/lp_splash.c). A SCENE= test build boots straight into its
+	// scene; SPLASH=0 leaves the splash out of the normal boot.
+#if !defined(LP_SCENE_gallery) && !defined(LP_SCENE_classic)
+	if (LP_SPLASH)
+		LP_Splash();
+#endif
 
 	{
 		// The scene chain (sub_06033270's transitions). The

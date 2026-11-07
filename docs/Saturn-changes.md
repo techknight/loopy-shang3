@@ -26,6 +26,15 @@ find something that differs, it is a bug and worth reporting.
 - The Saturn's backup-memory screen before the title is not shown; the
   Loopy has one save device.
 
+## Before the game
+
+- **A Sticker Shock screen at power-on.** This is the port's own: before the
+  title, the screen fades in to the Sticker Shock event's mark, its name and
+  its address (loopystickershock.com), with the build's version at the lower
+  right, holds two seconds and fades out. The version is the newest `vX.Y`
+  tag in the repository's history (v0.0 before the first). `SPLASH=0` at
+  build time leaves it out.
+
 ## Players and modes
 
 - **Single player only.** Every two-player mode on the Saturn is

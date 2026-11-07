@@ -43,6 +43,9 @@ static uint32_t bg_dirty[2]; // bit r = row r needs publishing
 static uint16_t pal_shadow[0x100];
 static uint8_t pal_dirty;
 
+static uint16_t backdrop_shadow;
+static uint8_t backdrop_dirty;
+
 static uint32_t oam_shadow[0x80];
 static uint8_t oam_dirty;
 
@@ -81,6 +84,17 @@ void LP_PalSet(unsigned idx, uint16_t rgb555)
 uint16_t LP_PalGet(unsigned idx)
 {
 	return pal_shadow[idx & 0xFF];
+}
+
+void LP_BackdropSet(uint16_t rgb555)
+{
+	backdrop_shadow = rgb555;
+	backdrop_dirty = 1;
+}
+
+uint16_t LP_BackdropGet(void)
+{
+	return backdrop_shadow;
 }
 
 static void BgCell(unsigned bg, unsigned cx, unsigned cy, uint16_t cell)
@@ -1715,6 +1729,11 @@ void LP_VideoFlip(void)
 		for (i = 0; i < 0x100; ++i)
 			VDP.PALETTE[i] = pal_shadow[i];
 		pal_dirty = 0;
+	}
+	if (backdrop_dirty) {
+		VDP.BACKDROP_A = backdrop_shadow;
+		VDP.BACKDROP_B = backdrop_shadow;
+		backdrop_dirty = 0;
 	}
 
 	if (obj_dirty) {

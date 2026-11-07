@@ -80,6 +80,10 @@ HFIT ?= crop
 # gestures (`gestures`) or are dropped (`none`).
 SFX ?= gestures
 CFLAGS += -DSH_HFIT_$(HFIT) -DSH_SFX_$(SFX)
+# SPLASH: the Sticker Shock screen before the title (platform/lp_splash.c);
+# 0 leaves it out.
+SPLASH ?= 1
+CFLAGS += -DLP_SPLASH=$(SPLASH)
 
 # ---- Test and debug builds. None of these is a build to ship.
 #
@@ -152,7 +156,7 @@ endif
 # a sentinel every object depends on; its mtime bumps only when the set
 # changes. (Pattern from LoopyDOOM.)
 .DEFAULT_GOAL := all
-FLAGSIG := HFIT=$(HFIT) VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) GAME=$(GAME) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
+FLAGSIG := HFIT=$(HFIT) SPLASH=$(SPLASH) VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) GAME=$(GAME) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
 .PHONY: force
 force:
 $(OBJDIR)/.flags: force
@@ -181,11 +185,22 @@ LIBS = -lc
 GEN_HEADERS = src/sh_gen/sh_assets.h src/sh_gen/sh_map.h src/sh_gen/sh_bonus.h src/sh_gen/sh_title.h src/sh_gen/sh_sel.h src/sh_gen/sh_rank.h src/sh_gen/sh_end.h src/sh_gen/sh_conf.h
 GEN_ASM     = src/sh_gen/sh_assets.s
 
-.PHONY: all clean rom dump gen
+.PHONY: all clean rom dump gen version
 
 all: rom
 
-gen: $(GEN_HEADERS)
+# The version the splash shows (platform/lp_splash.c): the newest v* tag in
+# the git history, by tools/sh_version.py, which rewrites the header only
+# when it changes. Taken in gen, in the source tree: the work copy
+# scripts/build.sh builds in has no .git, and there the header already
+# exists, so the rule below (for a tree that never ran gen) does not run.
+GEN_VERSION = src/sh_gen/sh_version.h
+version:
+	python3 tools/sh_version.py $(GEN_VERSION)
+$(GEN_VERSION):
+	python3 tools/sh_version.py $@
+
+gen: version $(GEN_HEADERS)
 
 $(GEN_HEADERS) $(GEN_ASM) &: tools/extract_sh.py tools/saturn_disc.py tools/sh_gfx.py tools/sh_lz.py tools/sh_sprites.py tools/sh_pal.py tools/sh_layouts.py tools/sh_map.py tools/sh_bonus.py tools/sh_title.py tools/sh_sel.py tools/sh_rank.py tools/sh_end.py tools/sh_conf.py tools/disc_manifest.json $(OBJDIR)/.flags
 	python3 tools/extract_sh.py
@@ -200,7 +215,7 @@ src/sh_gen/sh_audio.h: tools/sh_audio.py tools/sat_seq.py tools/sat_snd.py tools
 
 rom: $(ROM) $(ROMSWP)
 
-$(OBJS): $(GEN_HEADERS) src/sh_gen/sh_tables.h src/sh_gen/sh_audio.h
+$(OBJS): $(GEN_HEADERS) $(GEN_VERSION) src/sh_gen/sh_tables.h src/sh_gen/sh_audio.h
 
 $(ELF): $(OBJS)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
