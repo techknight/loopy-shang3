@@ -931,7 +931,8 @@ int main(int argc, char **argv)
 		for (k = 0; k < 56; ++k)
 			r.x[k] = ((uint32_t) d[2 + 4 * k] << 24) | ((uint32_t) d[3 + 4 * k] << 16) |
 			         ((uint32_t) d[4 + 4 * k] << 8) | d[5 + 4 * k];
-		sh_beijing_start(&g, sh_layout_beijing[atoi(argv[2])], &r, 2, 0);
+		// bjdeal ... scatter RNG2 deals in the free mode (bizhawk/bj_probe5.lua)
+		sh_beijing_start(&g, sh_layout_beijing[atoi(argv[2])], &r, 2, argc >= 7 && strcmp(argv[5], "scatter") == 0);
 		// faces=PATH (anywhere after the dumps): the original's ChrPai
 		// table as a probe dumped it (148 records of 12 bytes: +6 points,
 		// +7 time), so the score and the records' ScoreEffect bytes count
@@ -1041,6 +1042,44 @@ int main(int argc, char **argv)
 							       g.board.origin_x + (int) col * 16, g.board.origin_y + (int) row * 20, g.board.cell[c].face, dir, moved - 1, dying,
 							       h.score ? (long) h.score->value : 0L);
 					}
+			return 0;
+		}
+		// bjdeal ... scatter RNG2: the free mode's deal (GRIDDUMP is the
+		// original's grid at play, after the build-up's removals): play
+		// reached and compared, the RNG reloaded from RNG2 (dumped at the
+		// menu click), the menu's scatter asked (WaitExec 0x18), and the
+		// grid printed every frame for tools/gw_compare.py ... bj against
+		// the probe's bj5_grid_NNNN.bin
+		if (argc >= 7 && strcmp(argv[5], "scatter") == 0) {
+			uint8_t d2[2 + 56 * 4];
+			int t;
+
+			for (t = 0; t < 2000 && g.state != SH_CL_PLAY; ++t)
+				sh_beijing_frame(&g, &in, n + (unsigned) t);
+			for (bad = 0, k = 0; k < 10 * 17; ++k)
+				if (grid[k * 5 + 2] != g.board.cell[k].face || grid[k * 5] != g.board.cell[k].state)
+					++bad;
+			printf("play at frame %u, %u tiles, %u of %u cells differ from the original's at play\n",
+			       n + (unsigned) t, g.board.left, bad, 10 * 17);
+			f = fopen(argv[6], "rb");
+			if (!f || fread(d2, 1, sizeof d2, f) != sizeof d2) {
+				printf("cannot read %s\n", argv[6]);
+				return 1;
+			}
+			fclose(f);
+			r.i = (uint16_t) ((d2[0] << 8) | d2[1]);
+			for (k = 0; k < 56; ++k)
+				r.x[k] = ((uint32_t) d2[2 + 4 * k] << 24) | ((uint32_t) d2[3 + 4 * k] << 16) |
+				         ((uint32_t) d2[4 + 4 * k] << 8) | d2[5 + 4 * k];
+			sh_classic_menu_action(&g, SH_ACT_SCATTER, 0x18, NULL);
+			for (t = 0; t < 420; ++t) {
+				sh_beijing_frame(&g, &in, 9000 + (unsigned) t);
+				printf("F%d", t);
+				for (k = 0; k < 10 * 17; ++k)
+					printf(" %02X%02X", g.board.cell[k].state, g.board.cell[k].face);
+				printf("\n");
+				printf("t%d state=%u removing=%u left=%u snapshots=%u\n", t, g.state, g.bj.removing, g.board.left, g.snapshots);
+			}
 			return 0;
 		}
 		// bjdeal ... slide DIR PUSH HOLD: play reached, the first slidable
