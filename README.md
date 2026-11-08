@@ -106,7 +106,7 @@ scripts/build.sh
 The first build extracts and converts the disc's assets (about a minute);
 later builds are incremental. Switches go on the same line, for example
 `scripts/build.sh HFIT=scale`. On WSL with the tree on a Windows drive the
-compile runs in `~/.cache/loopy-shanghai-build` and copies the results back,
+compile runs in `~/.cache/loopy-shang3-build` and copies the results back,
 because the Windows filesystem is slow from Linux.
 
 Outputs: `LoopyShanghai.bin` (native byte order: LoopyMSE, Floopy Drive) and

@@ -44,7 +44,7 @@ export SHANGHAI_SATURN_DIR="$(realpath "${SHANGHAI_SATURN_DIR:-$SRC/../saturn}")
 
 case "$SRC" in
     /mnt/*)
-        WORK="$HOME/.cache/loopy-shanghai-build"
+        WORK="$HOME/.cache/loopy-shang3-build"
         mkdir -p "$WORK"
         # Deliberately not --delete: obj/ lives here and is what makes an
         # incremental build incremental.
