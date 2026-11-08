@@ -843,6 +843,13 @@ int sh_free_state(sh_classic_t *g, const sh_cursor_in_t *in)
 			if (++g->scatter_pass < 8) {
 				ScatterPass(g);
 				sh_flight_retarget(&g->flight, g->scatter_pass * 3 + 9);
+				// Beijing's passes (sub_06049F34) register a new PaiMove
+				// each instead of retargeting the running one, and the
+				// new task first runs the frame after: each pass a frame
+				// longer (BizHawk: passes 11, 14, 17 .. 29 frames apart,
+				// bizhawk/bj_probe5.lua)
+				if (g->mode == 2)
+					g->flight.counter = -1;
 			} else {
 				sh_flight_kill(&g->flight);
 				g->board_hidden = 0;
