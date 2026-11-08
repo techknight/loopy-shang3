@@ -1275,8 +1275,12 @@ static void HudCells(void)
 // restarting on a move). Frame 0 after the registration takes no input.
 // The cursors slide off-screen in 15 frames while a parking board is up
 // and back to where they were when the close restores them; TryAgain
-// registers with the cursors already parked by ContinueBoard and its
-// close slides them to its record's (zeroed) saved position, (0, 0).
+// registers with the cursors already parked by ContinueBoard and saves
+// nothing, and its close slides them to its record's +0x4C/+0x4E. EveEntry
+// does not clear a record's work, and TryAgain's lands on the
+// ContinueBoard just freed: the place it reads is ContinueBoard's saved
+// one, the hand's place before the stop (BizHawk: (200.59, 148) before,
+// a slide to (200, 148) after; bizhawk/tryagain_probe.lua).
 enum { MENU_NONE, MENU_PAUSE, MENU_RESET, MENU_CONTINUE, MENU_TRYAGAIN };
 static struct {
 	uint8_t kind, up, wide, nitems;
@@ -1386,10 +1390,8 @@ static void MenuOpen(int kind)
 		sh_cursor_enable(&game.cursor, 0);
 		sh_cursor_duration(&game.cursor, 15);
 		sh_cursor_slide_off(&game.cursor);
-	} else {
-		menu.saved_x = 0;
-		menu.saved_y = 0;
 	}
+	// (TryAgain keeps ContinueBoard's saved place: see above.)
 	if (kind == MENU_PAUSE) {
 		// sub_06033098: the music paused (sub_060212AC(1)); SFX 2
 		LP_SfxPlaySe(2);

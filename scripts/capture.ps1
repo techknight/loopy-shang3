@@ -26,7 +26,8 @@
 # script: rebind a pad button there and the $vk table below has to follow, or
 # the old letter is still accepted here and then does nothing in the
 # emulator.
-# Append ":milliseconds" to hold a key longer, e.g. "RIGHT:2000".
+# Append ":milliseconds" to hold a key longer, e.g. "RIGHT:2000";
+# "WAIT:milliseconds" presses nothing and lets the time pass.
 
 param(
     [Parameter(Mandatory = $true)]
@@ -217,6 +218,8 @@ if ($Keys -ne "") {
         $name = $k.Trim().ToUpper()
         $hold = 200
         if ($name -match '^(.*):(\d+)$') { $name = $Matches[1]; $hold = [int]$Matches[2] }
+        # "WAIT:ms": no key, just time passing (for a board to come up)
+        if ($name -eq 'WAIT') { Start-Sleep -Milliseconds $hold; continue }
         # "A+B:ms": A pressed, 300 ms later B too, both held ms, released
         # together (a drag with a button held: Beijing's slides). "A+B+:ms"
         # keeps both down through the shots (released after the last).
