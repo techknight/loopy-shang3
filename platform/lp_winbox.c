@@ -776,7 +776,6 @@ typedef struct {
 	int names_x;              // the rows' x
 	int current;              // the selection (-1 none)
 	int current_y;            // the current name's y (b3), 0 = none drawn
-	int lamps_words;          // 1: 24x16 arrow words 0x2E / 0x2F (the stage list), else 8x8 lamps 0x3E / 0x3F
 } scroll_list_t;
 
 // Returns the row to bar (0..4), 5 / 6 the lamp hovered, -1 none; the
@@ -820,7 +819,10 @@ static void ScrollDraw(const ctx_t *c, const scroll_list_t *sl, int hit)
 {
 	int scroll = wb.scroll[sl->s], rows = (scroll & 15) ? 6 : 5, i;
 
-	// the window's rows: the names scroll a row per 16 px
+	// the window's rows: the names scroll a row per 16 px. Nothing clips
+	// them here, as in the original: the sixth row while scrolling, and
+	// the parts of the first and last outside the window, lie under panel
+	// 14's border (bucket 3, in front of the rows' bucket 4).
 	for (i = 0; i < rows; ++i) {
 		int item = scroll / 16 + i;
 
@@ -829,13 +831,13 @@ static void ScrollDraw(const ctx_t *c, const scroll_list_t *sl, int hit)
 	}
 	if (sl->current >= 0 && sl->current_y)
 		Spr16(sl->base + sl->current, sl->names_x, sl->current_y, 3, sh_gorg16_bank[sl->base + sl->current]);
-	if (sl->lamps_words) {
-		Spr16(0x2E, 170, 184, 3, sh_gorg16_bank[scroll != 0 ? 0x3E : 0x2E]);
-		Spr16(0x2F, 214, 184, 3, sh_gorg16_bank[scroll == 0x50 ? 0x3F : 0x2F]);
-	} else {
-		Spr16(scroll != 0 ? 0x3E : 0x3F, 170, 184, 3, sh_gorg16_bank[scroll != 0 ? 0x3E : 0x3F]);
-		Spr16(scroll != 0x50 ? 0x3E : 0x3F, 214, 184, 3, sh_gorg16_bank[scroll != 0x50 ? 0x3E : 0x3F]);
-	}
+	// The arrows, in all three lists (0x0603C382 BGM, 0x0603CD0A picture,
+	// 0x0603D6EC stages): the 24x16 words 0x2E (up) and 0x2F (down) at
+	// (x - 22, y + 0x90) and (x + 22, y + 0x90), b3, through the lit bank
+	// (0x3E's) while they can move -- up once scrolled, down until the end
+	// -- else the grey one (0x3F's).
+	Spr16(0x2E, 170, 184, 3, sh_gorg16_bank[scroll != 0 ? 0x3E : 0x3F]);
+	Spr16(0x2F, 214, 184, 3, sh_gorg16_bank[scroll != 0x50 ? 0x3E : 0x3F]);
 	if (hit >= 0 && hit <= 4) {
 		if (sl->s == 2)
 			Bar(c->y + 1, c->y + 48 + 16 * hit, 85, 14, 4);   // the original's x = y + 1 (0x0603D0D8's bug)
@@ -863,7 +865,7 @@ static void BgmPick(int item)
 static void Bgm(void)
 {
 	ctx_t c;
-	scroll_list_t sl = { 0, 0x40, 192, -1, 71, 0 };
+	scroll_list_t sl = { 0, 0x40, 192, -1, 71 };
 	int hit;
 
 	Context(&c, 2);
@@ -888,7 +890,7 @@ static void PicturePick(int item)
 static void Picture(void)
 {
 	ctx_t c;
-	scroll_list_t sl = { 1, 0x4A, 192, -1, 70, 0 };
+	scroll_list_t sl = { 1, 0x4A, 192, -1, 70 };
 	int hit;
 
 	Context(&c, 2);
@@ -918,7 +920,7 @@ static void Stage(void)
 {
 	static const uint8_t base[4] = { 0x5E, 0x68, 0x54, 0x72 };
 	ctx_t c;
-	scroll_list_t sl = { 2, 0, 197, -1, 71, 1 };
+	scroll_list_t sl = { 2, 0, 197, -1, 71 };
 	int hit;
 
 	Context(&c, 2);

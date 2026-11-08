@@ -95,6 +95,3 @@ find something that differs, it is a bug and worth reporting.
 
 - One setting of the ending's background layer was not traced; the port
   follows what the screen shows.
-- The free mode's long lists (tunes, backgrounds, layouts) clip their
-  scrolling rows to the window and light their arrows by the port's rule;
-  the Saturn's exact behaviour there was not traced.
