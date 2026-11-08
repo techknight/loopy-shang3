@@ -679,6 +679,113 @@ static void StageTest(void)
 	}
 }
 
+// A free same-kind pair's cells, or 0 when there is none.
+static int FreePair(const sh_board_t *b, int *c1, int *c2)
+{
+	int a, z;
+
+	for (a = 0; a < SH_GRID_CELLS; ++a) {
+		if (!b->cell[a].face || !sh_board_is_free(b, (unsigned) a))
+			continue;
+		for (z = a + 1; z < SH_GRID_CELLS; ++z)
+			if (b->cell[z].face && sh_kind(b->cell[z].face) == sh_kind(b->cell[a].face) &&
+			    sh_board_is_free(b, (unsigned) z)) {
+				*c1 = a;
+				*c2 = z;
+				return 1;
+			}
+	}
+	return 0;
+}
+
+// The two clicks of a match (the cursor teleported inside each tile, as in
+// ClassicTest), then the death animation.
+static void Match(sh_classic_t *g, sh_cursor_in_t *in, uint32_t *frame, int c1, int c2)
+{
+	int k, c, l, row, col;
+
+	for (k = 0; k < 2; ++k) {
+		c = k ? c2 : c1;
+		l = (c - SH_GRID_ORIGIN) / SH_GRID_LAYER;
+		row = ((c - SH_GRID_ORIGIN) % SH_GRID_LAYER) / SH_GRID_COLS;
+		col = (c - SH_GRID_ORIGIN) % SH_GRID_COLS;
+		sh_cursor_teleport(&g->cursor, g->board.origin_x + col * 8 - l * 4 + 4,
+		                   g->board.origin_y + row * 10 - l * 4 + 4);
+		in->pick = -1;
+		sh_classic_frame(g, in, (*frame)++);
+		in->pick = 0;
+		sh_classic_frame(g, in, (*frame)++);
+		in->pick = -1;
+		sh_classic_frame(g, in, (*frame)++);
+	}
+	for (k = 0; k < 14; ++k)
+		sh_classic_frame(g, in, (*frame)++);
+}
+
+// The free mode's undo across a scatter (hints_undo.md's open question):
+// match, scatter ("Shuffle tiles", which trades the tiles' places), match,
+// undo, undo. The snapshots outlive the scatter and the restore writes
+// cells without clearing any; the scatter keeps the set of occupied cells,
+// so the second undo rewrites every occupied cell and the board is the
+// first snapshot's again, with no stale tile left behind.
+static void FreeScatterUndoTest(void)
+{
+	static sh_classic_t g;
+	uint32_t layout[SH_LAYOUT_WORDS];
+	uint8_t before[SH_GRID_CELLS], scattered[SH_GRID_CELLS];
+	sh_rng_t r;
+	sh_cursor_in_t in;
+	uint32_t frame = 0;
+	int i, c1, c2, moved = 0, consistent = 1;
+	unsigned f;
+
+	TestLayout(layout);
+	sh_rng_seed(&r, 3);
+	memset(&in, 0, sizeof in);
+	in.up = in.down = in.left = in.right = in.l = in.r = in.start = in.cancel = -1;
+	in.pick = -1;
+	sh_classic_start(&g, layout, &r, 0, 1);
+	sh_classic_register(&g);
+	sh_classic_go(&g);
+	for (i = 0; i < 100; ++i)
+		sh_classic_frame(&g, &in, frame++);
+	CHECK(g.state == SH_CL_PLAY && g.board.left == 18 && g.cursor.in.enabled);
+	for (i = 0; i < SH_GRID_CELLS; ++i)
+		before[i] = g.board.cell[i].face;
+	CHECK(FreePair(&g.board, &c1, &c2));
+	Match(&g, &in, &frame, c1, c2);
+	CHECK(g.board.left == 16 && g.snapshots == 1);
+	for (i = 0; i < SH_GRID_CELLS; ++i)
+		scattered[i] = g.board.cell[i].face;
+	sh_classic_menu_action(&g, SH_ACT_SCATTER, 0x18, NULL);
+	for (i = 0; i < 2000 && (g.pending || g.state != SH_CL_PLAY || g.animating); ++i)
+		sh_classic_frame(&g, &in, frame++);
+	for (i = 0; i < 60; ++i)
+		sh_classic_frame(&g, &in, frame++);
+	CHECK(g.state == SH_CL_PLAY && g.board.left == 16 && g.snapshots == 1);
+	for (i = 0; i < SH_GRID_CELLS; ++i) {
+		if (g.board.cell[i].face != scattered[i])
+			moved = 1;
+		CHECK((g.board.cell[i].face != 0) == (scattered[i] != 0));   // the same cells occupied
+	}
+	CHECK(moved);
+	CHECK(FreePair(&g.board, &c1, &c2));
+	Match(&g, &in, &frame, c1, c2);
+	CHECK(g.board.left == 14 && g.snapshots == 2);
+	sh_classic_menu_undo(&g);
+	sh_classic_frame(&g, &in, frame++);
+	sh_classic_menu_undo(&g);
+	sh_classic_frame(&g, &in, frame++);
+	CHECK(g.snapshots == 0 && g.board.left == 18);
+	for (i = 0; i < SH_GRID_CELLS; ++i)
+		if (g.board.cell[i].face != before[i])
+			consistent = 0;
+	for (f = 0; f < SH_TILES; ++f)
+		if (g.board.tile[f].cell >= 0 && g.board.cell[g.board.tile[f].cell].face != f + 1)
+			consistent = 0;
+	CHECK(consistent);
+}
+
 static void SelfTest(void)
 {
 	sh_rng_t r;
@@ -712,6 +819,7 @@ static void SelfTest(void)
 	BoardTest();
 	ClassicTest();
 	StageTest();
+	FreeScatterUndoTest();
 }
 
 int main(int argc, char **argv)
