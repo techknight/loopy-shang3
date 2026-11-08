@@ -69,9 +69,9 @@ find something that differs, it is a bug and worth reporting.
   the Saturn's shimmering gradient; the colour is the gradient's average.
 - **Tile shadows** darken alternate two-pixel columns of what lies beneath
   them; a composite TV blends this to the original's half-brightness.
-- **Fades that blend layers** on the Saturn (the HUD at a stage clear, the
-  bonus game's cards and miss counter, the ending's congratulation and
-  credits) are dissolves here: a growing dot pattern over the same number
+- **Fades that blend layers** on the Saturn (the stage's name board as the
+  game begins, the HUD at a stage clear, the bonus game's cards and miss
+  counter, the ending's congratulation and credits) are dissolves here: a growing dot pattern over the same number
   of frames. The stamp's five ghost images during its flight are omitted.
 - **The bonus game's** title shading and the claimed card's tint are baked
   into the art; its corner glow is omitted.

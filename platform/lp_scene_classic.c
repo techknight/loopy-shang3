@@ -136,6 +136,7 @@ extern uint32_t dbg_ms_dissolve, dbg_ms_rest;
 #endif
 static void HudCells(void);
 static void StageBoardFrame(void);
+static void StageBoardMask(void);
 static void MessageCompose(void);
 // The mode at run time (0x0609E5B0 == 0): the stage game from the title's
 // ARCADE MODE / SelMain, or the free game (ORIGINAL MODE). Both are
@@ -186,6 +187,8 @@ static int off_a[3] = { -31, -31, -31 }, off_b[3] = { -31, -31, -31 };
 static uint32_t gm_frame;      // GameMain +0x16
 static int hud_on;             // sub_06032A40 has run: LeftPai draws
 static uint8_t stage_board_on; // StageBoard is up (GameMain frames 3..140 of the stage game)
+static int16_t board_ratio;    // its fade's dissolve level applied (0 opaque .. 32), frames 110..140
+static int16_t board_y0, board_y1;   // the rows it covers
 // The selection tint: a tinted face is drawn through
 // the reserve [SH_PAL_TINT_BASE, +SH_PAL_TINT_N) -- each of its colours
 // gets a copy with the flat offset (the mean of the gouraud table's four
@@ -929,6 +932,7 @@ static void ComposeClip(void)
 		LP_WinBoxCompose(board_img, clip_x0, clip_y0, clip_x1, clip_y1);   // the free-mode menu, over the tiles
 	BonusCompose();                          // the bonus game: buckets 6 and 0
 	StageBoardFrame();                       // bucket 0, on top, while it is up
+	StageBoardMask();                        // ... less what its fade has dissolved
 	MenuDraw();                              // the boards, bucket 0
 	OverPlate();                             // NBG3's plate over all of it
 	ClearCompose();
@@ -1834,6 +1838,68 @@ static void StageBoardInit(void)
 	LP_LzUnpack(board_word, &sh_garc_lz[0x40]);
 	LP_LzUnpack(board_digit[0], &sh_garc_lz[0x35 + ((stage + 1) / 10) % 10]);
 	LP_LzUnpack(board_digit[1], &sh_garc_lz[0x35 + (stage + 1) % 10]);
+	// the rows from the plate's top (or a glyph's) to STAGE's bottom
+	board_y0 = (int16_t) (0x6F + sh_garc_def[0x2D].hy);
+	for (i = 0; i < n; ++i)
+		if (0x70 + sh_garc_def[sh_stage_words[stage][i]].hy < board_y0)
+			board_y0 = (int16_t) (0x70 + sh_garc_def[sh_stage_words[stage][i]].hy);
+	board_y1 = (int16_t) (0x90 + sh_garc_def[0x40].hy + sh_garc_def[0x40].h);
+	if (board_y0 < 0)
+		board_y0 = 0;
+	if (board_y1 > LP_FB_H)
+		board_y1 = LP_FB_H;
+	board_ratio = 0;
+}
+
+// The board's fade (the stage game's AutoColMixSet(0x8000, 0x1E, -1, 0x1F)
+// at GameMain frame 0x6E: sprite colour-calc group 7, the board's CMDCOLR
+// 0x0E00, from opaque to transparent over the 30 frames before it kills
+// itself; SPCTL's SPCCCS 2 / SPCCN 0 blends every sprite pixel) as the
+// HUD's dissolve: a dither cell is gone once its value * 2 < the ratio, and
+// the photograph -- all that lies beneath before the HUD and the deal --
+// shows through. Only the phases crossing this frame are visited.
+static void StageBoardDissolve(int from, int to)
+{
+	int dy, dx, y, x, any = 0;
+	uint8_t *fb = LP_Fb();
+
+	for (dy = 0; dy < 4; ++dy)
+		for (dx = 0; dx < 4; ++dx) {
+			int v = bayer4[dy * 4 + dx] * 2;
+
+			if (v < from || v >= to)
+				continue;
+			any = 1;
+			for (y = board_y0 + ((dy - board_y0) & 3); y < board_y1; y += 4) {
+				uint8_t *img = board_img + y * LP_FB_W;
+				uint8_t *dst = fb + y * LP_FB_W;
+				const uint8_t *under = pic + y * SH_ST_W + CROP_X;
+
+				for (x = dx; x < LP_FB_W; x += 4)
+					if (img[x] != under[x])
+						img[x] = dst[x] = under[x];
+			}
+		}
+	if (any)
+		LP_FbTouch(0, board_y0, LP_FB_W, board_y1 - board_y0);
+}
+
+// The same over the clip, for a recomposition while the board fades.
+static void StageBoardMask(void)
+{
+	int y, x, y0 = clip_y0 > board_y0 ? clip_y0 : board_y0;
+	int y1 = clip_y1 < board_y1 ? clip_y1 : board_y1;
+
+	if (!stage_board_on || board_ratio <= 0)
+		return;
+	for (y = y0; y < y1; ++y) {
+		uint8_t *img = board_img + y * LP_FB_W;
+		const uint8_t *under = pic + y * SH_ST_W + CROP_X;
+
+		for (x = clip_x0; x < clip_x1; ++x)
+			if (bayer4[(y & 3) * 4 + (x & 3)] * 2 < board_ratio)
+				img[x] = under[x];
+	}
 }
 
 // The board is static while it is up, so it is part of the board image
@@ -3389,8 +3455,19 @@ int LP_SceneClassic(void)
 				LP_ColRampStart(&ramp, 1, -1, -1, zero, to);
 			}
 			// The stage game reaches sub_06032A40 through WaitEveExec(0x1E)
-			// from frame 0x6E (its AutoColMixSet(0x8000, 0x1E, -1, 0x1F)
-			// ramps the StageBoard's sprite group, not ported yet).
+			// from frame 0x6E; its AutoColMixSet(0x8000, 0x1E, -1, 0x1F)
+			// fades the StageBoard over those 30 frames. The dither's last
+			// phase goes on the last frame (32): the Saturn's ratio 31
+			// leaves a thirty-second of the board, which does not show,
+			// where a sixteenth of its pixels at full strength would.
+			if (STAGE_MODE && stage_board_on && gm_frame >= 0x6E && gm_frame < 0x6E + 0x1E) {
+				int r = (gm_frame - 0x6E + 1) * 32 / 0x1E;
+
+				if (r != board_ratio) {
+					StageBoardDissolve(board_ratio, r);
+					board_ratio = (int16_t) r;
+				}
+			}
 			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64)) {
 				hud_on = 1;
 				stage_board_on = 0;              // GameMain +0x64: the board kills itself
