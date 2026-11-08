@@ -19,7 +19,7 @@ find something that differs, it is a bug and worth reporting.
   free mode's menu opens 10 pixels further right so its first column
   clears the edge. The hand may hang off the right edge so the last
   column of tiles stays in reach.
-- **Two lines of text are resampled to fit** rather than cut: the
+- **Four pieces of art are resampled to fit** rather than cut: the
   SHANGHAI logo on the title, the options screen's footer, and the
   ending's certificate and credits.
 - **240 lines**, as the original.
@@ -44,6 +44,9 @@ find something that differs, it is a bug and worth reporting.
 - The Saturn's X, Y and Z buttons had shortcuts to the hint, undo and
   reset boxes; the Loopy pad has no such buttons. The options screen's
   reset gesture is L + R + D.
+- **A mouse click counts as Start on the title** (at PRESS START and
+  during the intro): the Loopy's mouse has no Start button, the Saturn's
+  has.
 - The options screen's AUDIO setting has no effect: the synth is mono.
 
 ## Sound
