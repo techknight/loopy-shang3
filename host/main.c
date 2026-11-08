@@ -932,6 +932,37 @@ int main(int argc, char **argv)
 			r.x[k] = ((uint32_t) d[2 + 4 * k] << 24) | ((uint32_t) d[3 + 4 * k] << 16) |
 			         ((uint32_t) d[4 + 4 * k] << 8) | d[5 + 4 * k];
 		sh_beijing_start(&g, sh_layout_beijing[atoi(argv[2])], &r, 2, 0);
+		// faces=PATH (anywhere after the dumps): the original's ChrPai
+		// table as a probe dumped it (148 records of 12 bytes: +6 points,
+		// +7 time), so the score and the records' ScoreEffect bytes count
+		// as the original's do (bizhawk/bj_probe4.lua)
+		for (k = 5; k < (unsigned) argc; ++k)
+			if (strncmp(argv[k], "faces=", 6) == 0) {
+				static uint8_t rec[148 * 12];
+				static sh_face_info_t faces[148];
+				static sh_timer_t timer;
+				static sh_score_t score;
+				static sh_topscore_t top;
+				FILE *ff = fopen(argv[k] + 6, "rb");
+				unsigned i;
+
+				if (!ff || fread(rec, 1, sizeof rec, ff) != sizeof rec) {
+					printf("cannot read %s\n", argv[k] + 6);
+					return 1;
+				}
+				fclose(ff);
+				for (i = 0; i < 148; ++i) {
+					faces[i].points = rec[i * 12 + 6];
+					faces[i].time = rec[i * 12 + 7];
+				}
+				sh_timer_init(&timer, 0);
+				sh_score_init(&score);
+				sh_topscore_init(&top, 0);
+				sh_classic_hud(&g, &timer, &score, &top);
+				sh_classic_faces(&g, faces);
+				argc = (int) k;               // the rest of the parsing as before
+				break;
+			}
 		sh_beijing_register(&g);
 		sh_beijing_go(&g);                   // GameMain's go: the cursor enabled at the build-up's end
 		memset(&in, 0x80, sizeof in);
@@ -1024,7 +1055,8 @@ int main(int argc, char **argv)
 
 			for (t = 0; t < 2000 && g.state != SH_CL_PLAY; ++t)
 				sh_beijing_frame(&g, &in, n + (unsigned) t);
-			printf("play at frame %u, %u tiles\n", n + (unsigned) t, g.board.left);
+			printf("play at frame %u, %u tiles, score %ld\n", n + (unsigned) t, g.board.left,
+			       g.score ? (long) g.score->value : 0L);
 			for (t = 0; t < 60; ++t)              // the cursor's slide home ends
 				sh_beijing_frame(&g, &in, n + (unsigned) t + 800);
 			for (row = 0; row < BJ_ROWS && c < 0; ++row)
@@ -1061,6 +1093,12 @@ int main(int argc, char **argv)
 				printf(" ev");
 				for (q = 0; q < (int) g.nevents; ++q)
 					printf(" %u:%u", g.events[q].type, g.events[q].arg);
+				if (g.score)
+					printf(" score=%ld", (long) g.score->value);
+				// the records' ScoreEffect bytes (+12 value in tens, +13 / +14)
+				for (q = 0; q < (int) SH_TILES; ++q)
+					if (g.board.tile[q].points)
+						printf(" fx%d=%u/%u/%u", q + 1, g.board.tile[q].points, g.board.tile[q].unused[1], g.board.tile[q].unused[2]);
 				printf("\n");
 				// the whole grid too, for tools/gw_compare.py ... bj against bj_probe2.lua's dumps
 				printf("F%d", t);
