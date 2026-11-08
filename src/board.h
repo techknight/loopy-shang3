@@ -31,6 +31,11 @@
 	(SH_GRID_ORIGIN + (layer) * SH_GRID_LAYER + (row) * SH_GRID_COLS + (col))
 
 #define SH_TILES 144
+// Records for faces 1..147: the tiles, Qingdao's two goals and the wall.
+// The Beijing and Great Wall build-ups write the wall's (face 147) as any
+// tile's; the original has the room past its 144 records (Beijing's end at
+// +0xD58, its snapshots begin at +0xD88: three more).
+#define SH_TILE_RECS 147
 #define SH_KINDS 36
 
 // Cell state bits (cell +0).
@@ -69,7 +74,7 @@ typedef struct {
 typedef struct {
 	sh_cell_t cell[SH_GRID_CELLS];   // +0x5B
 	uint8_t facegrid[SH_GRID_CELLS]; // +0x2E0B: the dealt board (survives a restart)
-	sh_tile_t tile[SH_TILES];        // +0x3DF8
+	sh_tile_t tile[SH_TILE_RECS];    // +0x3DF8 (indexed by face - 1)
 	uint16_t freelist[SH_TILES + 1]; // +0x9918, terminated by 0xFFFF
 	uint8_t facelist[SH_TILES];      // +0x9A38
 	uint16_t pairs[SH_TILES];        // the removal order, +0x44B8 during the deal
