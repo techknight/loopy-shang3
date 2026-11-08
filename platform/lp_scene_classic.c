@@ -3032,11 +3032,23 @@ uint8_t LP_WinBoxFixed(uint8_t i)
 	return LP_WinBoxColour((uint16_t) (((c >> 10) & 31) | (((c >> 5) & 31) << 5) | ((c & 31) << 10)));
 }
 
-// The free mode's layout for 0x0609E5B8 = n: entry n - 1 mod 30 of the
-// mode's table.
+// The free mode's layout entry for 0x0609E5B8 = n, each mode its own rule:
+// Classic's deal (sub_0604026C) takes entry n - 1 mod 30, Great Wall's
+// (0x060431E8) entry n as in the stage game, Beijing's (sub_06046836)
+// entry 2n + 1 when 0x0609E5B0 == 1. (Seen for Beijing under BizHawk:
+// free stage 0 deals entry 1, bizhawk/bj_probe5.lua.)
+static int FreeLayoutIndex(int n)
+{
+	if (lp_game.mode == 1)
+		return n % 30;
+	if (lp_game.mode == 2)
+		return (2 * n + 1) % 30;
+	return (n + 29) % 30;
+}
+
 static const void *FreeLayout(int n)
 {
-	int k = (n + 29) % 30;
+	int k = FreeLayoutIndex(n);
 
 	if (lp_game.mode == 1)
 		return sh_layout_greatwall[k];
@@ -3139,7 +3151,7 @@ void LP_WinBoxEffect(int what, int arg)
 		if (lp_game.bgm_choice >= 0)
 			LP_SfxPlayBgm(LP_SfxStageSong((unsigned) lp_game.bgm_choice));
 		lp_game.stage = (uint16_t) arg;
-		stage = (arg + 29) % 30;
+		stage = FreeLayoutIndex(arg);
 		sh_classic_menu_action(&game, SH_ACT_RESTART_NEW, 0x20, FreeLayout(arg));
 		break;
 	case LP_WB_RESTART_SAME:
@@ -3301,13 +3313,13 @@ int LP_SceneClassic(void)
 	// sub_06032494 in the free mode: re-entered (0x0609E59D, which
 	// TitleMain sets) takes the mode from 0x060A0E66, else records it
 	// there; the stage is 0x060A0E62[mode] either way, and the layout
-	// is stage - 1 mod 30; the picture 0x060A0E61's.
+	// the mode's rule for it (FreeLayoutIndex); the picture 0x060A0E61's.
 	if (lp_game.reentered)
 		lp_game.mode = (uint8_t) (lp_game.free_sel < 3 ? lp_game.free_sel : 0);
 	else
 		lp_game.free_sel = lp_game.mode;
 	lp_game.stage = lp_game.free_stage[lp_game.mode];
-	stage = (lp_game.stage + 29) % 30;
+	stage = FreeLayoutIndex(lp_game.stage);
 	pic_index = sh_free_pic[lp_game.free_pic < 21 ? lp_game.free_pic : 0];
 	crop_x = lp_game.mode == 2 ? 27 : 34;
 	leave_next = 0;
