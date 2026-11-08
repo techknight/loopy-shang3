@@ -90,8 +90,3 @@ find something that differs, it is a bug and worth reporting.
   many frames as the machine can.
 - Great Wall's bounce on a landing shifts the whole display for a frame
   or two; the Saturn shifts the tiles alone.
-
-## Not confirmed
-
-- One setting of the ending's background layer was not traced; the port
-  follows what the screen shows.
