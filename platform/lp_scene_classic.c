@@ -94,17 +94,24 @@ typedef struct {
 static lp_scorefx_t scorefx[SCOREFX_MAX];
 // The stage clear: the Scroll's banner reveal, the
 // Stamp's flight and bounce, the exit fade. Frames count from T0+91, the
-// mode task's sub_06032F6A.
+// mode task's sub_06032F6A (t = 1 in its frame).
+//
+// GameMain (another pool) acts on the clear one frame after its count
+// says: under BizHawk sub_060331CC turns the HUD layers off 51 frames
+// after sub_06032F6A and sub_06033202 registers Scroll 59 frames after it
+// (bizhawk/waitexec_probe.lua), so t 52 and t 60 here.
+#define CLEAR_HUD_OFF 52
+#define CLEAR_S 60
 static struct {
 	uint8_t active;
 	uint16_t t;              // frames since sub_06032F6A
-	uint8_t hud_gone;        // GameMain +0x66 (T0+141): the HUD layers off
-	// Scroll (registered at t = 58 = S; frames k since)
+	uint8_t hud_gone;        // GameMain +0x66: the HUD layers off
+	// Scroll (registered at t = CLEAR_S = S; frames k since)
 	int32_t banner_x;        // 16.16, the original's screen x less BANNER_DX
 	int32_t wipe_y;          // +0x4C, 16.16
 	uint8_t scroll_state;    // 0 slide, 1 wipe, 2 done
 	uint8_t wipe_on;         // +0x40 == 0: the strip and mask drawn
-	// Stamp (the real one: registered at S+186, flies 10, then bounces)
+	// Stamp (the real one: registered at S+185, flies 10, then bounces)
 	uint8_t stamp_state;     // 0 not yet, 1 flying, 2 landed, 3 still
 	int16_t stamp_frames;
 	int32_t sx, sy;          // 16.16 position
@@ -2160,7 +2167,7 @@ static void HudDissolve(int ratio, int prev_ratio)
 	HudDissolveRows(200, LP_FB_H, prev_ratio, ratio);
 }
 
-// Scroll_reg (S = t 58): the banner from x 320.5 at y 24, 20 frames of
+// Scroll_reg (S = t CLEAR_S): the banner from x 320.5 at y 24, 20 frames of
 // -2.75 px, the wipe from y 30.5 to 152.5 a pixel a frame, then the
 // stamps. Stamp_reg: from (256.5, 120.5) shrinking from 500x254 over 10
 // frames to (60.5, 208.5) at 104x32, then the 24-frame bounce.
@@ -2212,13 +2219,13 @@ static void ClearFrame(const sh_cursor_in_t *in)
 	if (!clear.active)
 		return;
 	clear.t++;
-	if (clear.t == 50) {
+	if (clear.t == CLEAR_HUD_OFF) {
 		// sub_060331CC: +0x66 -- Timer and TimerMask frozen, NBG0/1/2 off.
 		clear.hud_gone = 1;
 		timer.frozen = 1;
 		ComposeAll();
 	}
-	if (clear.t == 58) {
+	if (clear.t == CLEAR_S) {
 		if (bonus_stage)
 			BonusStart();          // sub_06033202's bonus branch: BonusGame_reg
 		else
@@ -2228,10 +2235,13 @@ static void ClearFrame(const sh_cursor_in_t *in)
 		BonusFrame(in);
 		return;
 	}
-	if (clear.t >= 58 && clear.scroll_state == 0) {
-		// state 0: 20 frames of slide (the step lands before the draw)
+	if (clear.t >= CLEAR_S && clear.scroll_state == 0) {
+		// state 0: 20 frames of slide, S..S+19 (the step lands before the
+		// draw; Scroll runs in its registration frame), the 20th ending it
+		// at x 265.5; the wipe's first step is S+20, its last S+141
+		// (BizHawk: the stamp's WaitExecs registered 141 frames after S).
 		clear.banner_x += ((265 - 320) << 16) / 20;
-		if (clear.t - 58 >= 20) {
+		if (clear.t - CLEAR_S >= 19) {
 			// the wipe: the rows above the mask, drawn per frame so far,
 			// join the board image where the wipe adds to them
 			int bx = (clear.banner_x >> 16) + BANNER_DX - CROP_X;
@@ -2251,8 +2261,11 @@ static void ClearFrame(const sh_cursor_in_t *in)
 			ComposeRect(bx, 24, SH_BANNER_W, SH_BANNER_H);
 		}
 	}
-	// The real stamp registers 44 frames after the wipe ends (S+142+44).
-	if (clear.scroll_state == 2 && clear.stamp_state == 0 && clear.t == 58 + 142 + 44)
+	// The real stamp registers 44 frames after the wipe ends (S+141+44):
+	// its WaitExec(0x2C) record lands after the registrant in the arena
+	// walk, so it fires n frames on, and the Stamp task runs its first
+	// flight step in that frame (both seen under BizHawk).
+	if (clear.scroll_state == 2 && clear.stamp_state == 0 && clear.t == CLEAR_S + 141 + 44)
 		StampStart();
 	if (clear.stamp_state == 1) {
 		clear.stamp_frames--;
@@ -2296,8 +2309,10 @@ static void ClearFrame(const sh_cursor_in_t *in)
 			// composed in, it shares the display shift
 		}
 	}
-	// S+360: WaitExec(360, sub_06033270)
-	if (clear.t == 58 + 360)
+	// WaitExec(360, sub_06033270), registered at S: its record lands
+	// before the registrant in the arena walk (BizHawk: the counter still
+	// 360 at the end of S), so it fires at S+361
+	if (clear.t == CLEAR_S + 361)
 		ExitStart();
 }
 
@@ -2364,7 +2379,7 @@ static void ClearCompose(void)
 {
 	int bx, rows;
 
-	if (!clear.active || clear.t < 58)
+	if (!clear.active || clear.t < CLEAR_S)
 		return;
 	if (clear.scroll_state >= 1) {
 		bx = (clear.banner_x >> 16) + BANNER_DX - CROP_X;
@@ -2399,7 +2414,7 @@ static void ClearDraw(void)
 	t1 = LP_ClockMS();
 	dbg_ms_dissolve = t1 - t0;
 #endif
-	if (clear.t >= 58 && clear.scroll_state == 0) {
+	if (clear.t >= CLEAR_S && clear.scroll_state == 0) {
 		// sliding in: the top rows above the mask, into the framebuffer
 		bx = (clear.banner_x >> 16) + BANNER_DX - CROP_X;
 		by = 24;
@@ -2413,7 +2428,7 @@ static void ClearDraw(void)
 			}
 		LP_FbTouch(bx, by, SH_BANNER_W, rows);
 	}
-	if (clear.t >= 58 && clear.wipe_on) {
+	if (clear.t >= CLEAR_S && clear.wipe_on) {
 		// the wipe's edge strip, moving a pixel a frame
 		int wy = clear.wipe_y >> 16;
 
