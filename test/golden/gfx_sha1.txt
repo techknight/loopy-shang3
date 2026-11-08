@@ -120,6 +120,7 @@ c678116022e698ecc1c5737eb3c9bd2dcafa27a2  game.tiles.paia3
 99310edb35e9588c580a0f694267b756190dca14  game.tiles.paib1
 533a667d816ecd8a6faa30e0aaa6d1645b91c04c  game.tiles.paib2
 68b16c19d3aefe4d68ac49016d9bb0b758442811  game.tiles.paib3
+c380ad955a52d02a590d108d4d8d0132f550b353  game.winbox_bar
 654f63f08722146d615dc38321c061d78fbb7971  game.winbox_lists
 57fdd5e3fe03853a588bd0cd581ba7fcdb50bcb3  layout.sh_layout_beijing
 cf0efbf1767d155fb3554a404c24b7f6c4fb528e  layout.sh_layout_classic

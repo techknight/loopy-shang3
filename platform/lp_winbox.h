@@ -35,8 +35,10 @@ enum {
 };
 void LP_WinBoxEffect(int what, int arg);           // the scene's
 
-// The scene's palette: the fixed entry nearest a Saturn RGB555 word.
+// The scene's palette: the fixed entry nearest a Saturn RGB555 word, and
+// the fixed entry nearest palette entry i's colour (i itself when fixed).
 uint8_t LP_WinBoxColour(uint16_t sat);
+uint8_t LP_WinBoxFixed(uint8_t i);
 
 // sub_0603A470: the record over the game's core (its cursor and counts),
 // with the window's crop (the menu's x is shifted LP_WINBOX_DX right and

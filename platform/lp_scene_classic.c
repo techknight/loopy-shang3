@@ -3006,6 +3006,15 @@ uint8_t LP_WinBoxColour(uint16_t sat)
 	return (uint8_t) best;
 }
 
+uint8_t LP_WinBoxFixed(uint8_t i)
+{
+	uint16_t c = cur_pal_base(i);
+
+	if (i >= 1 && i <= SH_PAL_FIXED_N)
+		return i;
+	return LP_WinBoxColour((uint16_t) (((c >> 10) & 31) | (((c >> 5) & 31) << 5) | ((c & 31) << 10)));
+}
+
 // The free mode's layout for 0x0609E5B8 = n: entry n - 1 mod 30 of the
 // mode's table.
 static const void *FreeLayout(int n)

@@ -314,6 +314,31 @@ def main(argv):
     golden['game.gorg16'] = sha(gorg16_packed)
     golden['game.gorg16_def'] = sha(defs_bytes(gorg16_defs) + bytes(gorg16_bank))
     golden['game.gorg_bank'] = sha(bytes(gorg_banks) + b''.join(gorg_bank_lut))
+    # The menu's hover bar (sub_0603E6EC): a type-4 polygon (x, y)..(x + w,
+    # y + h), CMDPMOD 7 = gouraud + half-transparency, colour RGB 0xC210 =
+    # (16, 16, 16), gouraud table = the player (0: P1, the Loopy's one pad).
+    # VDP1 adds (key - 16) per channel to the colour -- the keys of the game
+    # scene's table 0 (0x060671DC; corners A B C D = top left, top right,
+    # bottom right, bottom left), interpolated down the edges and across --
+    # and averages the result with the pixel beneath. The bar is always 13
+    # high (14 rows) and lies on the plates, whose pixels are fixed entries;
+    # so for each row, each of BAR_COLS steps across, and each fixed entry
+    # beneath, the fixed entry nearest the blend.
+    bar_rows, bar_cols = 14, 32
+    gkeys = [[store.prog.s16(sh_sprites.GOURAUD_TABLES + 6 * v + 2 * j) for j in range(3)] for v in range(4)]
+    bar_lut = bytearray()
+    for r in range(bar_rows):
+        fy = r / (bar_rows - 1)
+        for k in range(bar_cols):
+            fx = k / (bar_cols - 1)
+            a, b, c, d = gkeys
+            left = [a[j] + (d[j] - a[j]) * fy for j in range(3)]
+            right = [b[j] + (c[j] - b[j]) * fy for j in range(3)]
+            shaded = [max(0, min(31, int(round(left[j] + (right[j] - left[j]) * fx)))) for j in range(3)]
+            for u in range(1, len(lay.fixed) + 1):
+                under = fixed_fallback[u]
+                bar_lut.append(sh_pal.nearest(tuple((under[j] + shaded[j]) >> 1 for j in range(3)), fixed_fallback))
+    golden['game.winbox_bar'] = sha(bytes(bar_lut))
     # the menu's sprite lists (0x06068CD8, 9 u32 a column: the column's
     # lists in order; 0 = none): {s16 x, y; {s16 def, dx, dy, bucket, set}..; -1}
     winbox_lists = [[store.prog.u32(sh_sprites.WINBOX_LISTS + 4 * (c * 9 + k)) for k in range(9)] for c in range(3)]
@@ -659,6 +684,21 @@ def main(argv):
           'static const uint8_t sh_gorg_bank_lut[SH_GORG_BANKS][16] = {']
     for b, lut in zip(gorg_banks, gorg_bank_lut):
         g.append('\t{ ' + ', '.join(str(v) for v in lut) + ' },\t// bank ' + str(b))
+    g += ['};',
+          '// The hover bar (sub_0603E6EC: gouraud table 0 over RGB (16, 16, 16),',
+          '// half-transparent): sh_winbox_bar_lut[row][step][u - 1] is the fixed',
+          '// entry for the bar\'s row 0..13 and step 0..SH_WINBOX_BAR_COLS - 1',
+          '// across, over fixed entry u beneath.',
+          f'#define SH_WINBOX_BAR_ROWS {bar_rows}',
+          f'#define SH_WINBOX_BAR_COLS {bar_cols}',
+          'static const uint8_t sh_winbox_bar_lut[SH_WINBOX_BAR_ROWS][SH_WINBOX_BAR_COLS][SH_PAL_FIXED_N] = {']
+    n_fixed = len(lay.fixed)
+    for r in range(bar_rows):
+        g.append('\t{')
+        for k in range(bar_cols):
+            o = (r * bar_cols + k) * n_fixed
+            g.append('\t\t{ ' + ', '.join(str(v) for v in bar_lut[o:o + n_fixed]) + ' },')
+        g.append('\t},')
     g += ['};',
           '// The menu\'s sprite lists (0x06068CD8): sh_winbox_list[i] is the list\'s',
           '// origin and its items sh_winbox_item[first .. first + n); an item adds',

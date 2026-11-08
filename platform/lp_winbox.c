@@ -64,7 +64,7 @@ typedef struct {
 #define TRAILS 4
 
 // A frame's draw requests.
-enum { RQ_SPR32, RQ_SPR16, RQ_RECT };
+enum { RQ_SPR32, RQ_SPR16, RQ_RECT, RQ_BAR };
 typedef struct {
 	uint8_t type, bucket;
 	int16_t x, y;             // the draw point (menu space)
@@ -213,12 +213,19 @@ static void Words(int x, int y, int first, int bucket, int hl, int count)
 		Spr16(first + i, x, y + 16 * i, bucket, sh_gorg16_bank[hl >= 0 ? hl : first + i]);
 }
 
-// sub_0603E6EC(rec, x, y, w, h, gouraud, bucket): a type-4 polygon,
-// CMDPMOD 7, colour 0xC210, gouraud table = the player (its offsets are
-// not traced) -- a flat mid-grey bar here.
+// sub_0603E6EC(rec, x, y, w, h, gouraud, bucket): a type-4 polygon
+// (x, y)..(x + w, y + h), CMDPMOD 7 (gouraud + half-transparency), colour
+// RGB 0xC210, gouraud table = the player (0 here): white at the top left
+// shading to blue at the bottom right, averaged with what lies beneath --
+// painted through sh_winbox_bar_lut (ImgBar).
 static void Bar(int x, int y, int w, int h, int bucket)
 {
-	Rect(x, y, w, h, LP_WinBoxColour(0xC210), bucket);
+	req_t *r = Req(RQ_BAR, bucket, x, y);
+
+	if (r) {
+		r->w = (int16_t) w;
+		r->h = (int16_t) h;
+	}
 }
 
 // --- WinBox, the trails (task 0x0603A210) --------------------------------------------
@@ -1376,6 +1383,32 @@ static void ImgRect(int x, int y, int w, int h, uint8_t colour)
 		memset(img + r * LP_FB_W + x0, colour, (size_t) (x1 - x0));
 }
 
+// The hover bar over what is already in the image: per pixel, its row and
+// its step across pick the shaded colour, the pixel beneath (a plate's
+// fixed entry) the blend.
+static void ImgBar(int x, int y, int w, int h)
+{
+	int sx = x + LP_WINBOX_DX - wb.crop_x, sy = y;
+	int x0 = sx < cx0 ? cx0 : sx, y0 = sy < cy0 ? cy0 : sy;
+	int x1 = sx + w + 1 > cx1 ? cx1 : sx + w + 1;
+	int y1 = sy + h + 1 > cy1 ? cy1 : sy + h + 1;
+	int r, c;
+
+	for (r = y0; r < y1; ++r) {
+		int row = h > 0 ? (r - sy) * (SH_WINBOX_BAR_ROWS - 1) / h : 0;
+		uint8_t *dst = img + r * LP_FB_W;
+
+		for (c = x0; c < x1; ++c) {
+			int k = w > 0 ? ((c - sx) * (SH_WINBOX_BAR_COLS - 1) + w / 2) / w : 0;
+			unsigned u = dst[c];
+
+			if (u < 1 || u > SH_PAL_FIXED_N)
+				u = LP_WinBoxFixed((uint8_t) u);
+			dst[c] = sh_winbox_bar_lut[row][k][u - 1];
+		}
+	}
+}
+
 static const uint8_t *BankLut(int bank)
 {
 	int k;
@@ -1389,7 +1422,7 @@ static const uint8_t *BankLut(int bank)
 // A request's extent in menu space.
 static void ReqBox(const req_t *r, int *x0, int *y0, int *x1, int *y1)
 {
-	if (r->type == RQ_RECT) {
+	if (r->type == RQ_RECT || r->type == RQ_BAR) {
 		*x0 = r->x;
 		*y0 = r->y;
 		*x1 = r->x + r->w + 1;
@@ -1478,6 +1511,9 @@ void LP_WinBoxCompose(uint8_t *image, int clip_x0, int clip_y0, int clip_x1, int
 				break;
 			case RQ_SPR16:
 				ImgSpr16(&sh_gorg16_def[r->def], r->x, r->y, BankLut(r->bank));
+				break;
+			case RQ_BAR:
+				ImgBar(r->x, r->y, r->w, r->h);
 				break;
 			default:
 				ImgRect(r->x, r->y, r->w, r->h, r->colour);

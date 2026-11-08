@@ -78,7 +78,8 @@ find something that differs, it is a bug and worth reporting.
 - **The title's photograph** is quantised to 209 colours.
 - **The free mode's menu**: the trails that the Saturn animates when a
   column opens or closes are off (the menu opens at once), and the row
-  highlight is a flat grey.
+  highlight's shading is drawn in 32 steps across from the screen's
+  palette.
 
 ## Timing and motion
 
