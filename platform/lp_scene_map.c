@@ -42,11 +42,11 @@ int LP_SoundUp(void);
 // (bizhawk/map_probe.lua: rows 0..7 and 232..239 stay black).
 #define MAP_Y 24
 #define FRAME_Y 8
-// The VDP2 back screen behind the frame's open cells above and below the
-// map: dark green under BizHawk, (0, 40, 0) of 255 = (0, 5, 0) -- read
-// from the shot, not the setup tables (open). A palette entry is spent.
-#define MAP_BACK_ENTRY 255
-#define MAP_BACK_RGB 0x00A0
+// The VDP2 back screen is one colour, 0x0000, from the boot's VDP2 setup
+// (sub_06024A0E: sub_060A5198(0x25E7FFFE, 1, {0})), and nothing in the map
+// scene shows it: the map has no index-0 pixel and the frame's cells leave
+// none open in rows 8..23, the only rows outside the map they cover. So
+// the frame image's index 0 (black) stands for it.
 // The title row STAGE n / PASSWORD / code runs x 23..296 of 320, wider
 // than the port's window; the port keeps STAGE n where it is and puts
 // PASSWORD and the code on a second row 20 px lower, at the left.
@@ -101,7 +101,6 @@ static void Palette(void)
 
 	for (i = 1; i < 256; ++i)
 		PalSet(i, LP_ColOffset(pal[i], off_a[0], off_a[1], off_a[2]));
-	PalSet(MAP_BACK_ENTRY, LP_ColOffset(MAP_BACK_RGB, off_a[0], off_a[1], off_a[2]));
 }
 
 // A sprite (definition d of sh_map_def) with its top-left at (sx, sy),
@@ -169,9 +168,6 @@ static void FrameCompose(void)
 	int col, row, r, c;
 
 	memset(frame_img, 0, sizeof frame_img);
-	// above and below the map the open cells show the back screen
-	memset(frame_img + FRAME_Y * LP_FB_W, MAP_BACK_ENTRY, (MAP_Y - FRAME_Y) * LP_FB_W);
-	memset(frame_img + (MAP_Y + SH_MAP_H) * LP_FB_W, MAP_BACK_ENTRY, (FRAME_Y + SH_MAP_FRAME_ROWS * 8 - MAP_Y - SH_MAP_H) * LP_FB_W);
 	for (row = 0; row < SH_MAP_FRAME_ROWS; ++row)
 		for (col = 0; col < 32; ++col) {
 			int src_col = col < 2 ? col : (col < 30 ? col + 4 : col + 8);
@@ -561,12 +557,13 @@ int LP_SceneMap(void)
 			LP_FbClear();
 			fb = LP_Fb();
 			n = last_ms ? (int) (now - last_ms) * 4 : 0;
-			for (k = 0; k < n && k < LP_FB_W; ++k) fb[2 * LP_FB_W + k] = MAP_BACK_ENTRY;
-			for (k = 0; k < (int) t_map * 4 && k < LP_FB_W; ++k) fb[4 * LP_FB_W + k] = MAP_BACK_ENTRY;
-			for (k = 0; k < (int) t_draw * 4 && k < LP_FB_W; ++k) fb[6 * LP_FB_W + k] = MAP_BACK_ENTRY;
-			for (k = 0; k < (int) t_present * 4 && k < LP_FB_W; ++k) fb[8 * LP_FB_W + k] = MAP_BACK_ENTRY;
-			for (k = 0; k < (int) t_flip * 4 && k < LP_FB_W; ++k) fb[10 * LP_FB_W + k] = MAP_BACK_ENTRY;
-			for (k = 0; k < (int) t_dmas * 4 && k < LP_FB_W; ++k) fb[12 * LP_FB_W + k] = MAP_BACK_ENTRY;
+			// in the palette's entry 1 (the frame's lightest)
+			for (k = 0; k < n && k < LP_FB_W; ++k) fb[2 * LP_FB_W + k] = 1;
+			for (k = 0; k < (int) t_map * 4 && k < LP_FB_W; ++k) fb[4 * LP_FB_W + k] = 1;
+			for (k = 0; k < (int) t_draw * 4 && k < LP_FB_W; ++k) fb[6 * LP_FB_W + k] = 1;
+			for (k = 0; k < (int) t_present * 4 && k < LP_FB_W; ++k) fb[8 * LP_FB_W + k] = 1;
+			for (k = 0; k < (int) t_flip * 4 && k < LP_FB_W; ++k) fb[10 * LP_FB_W + k] = 1;
+			for (k = 0; k < (int) t_dmas * 4 && k < LP_FB_W; ++k) fb[12 * LP_FB_W + k] = 1;
 			last_ms = now;
 			t0 = LP_ClockMS();
 			MapScroll();
