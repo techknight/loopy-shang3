@@ -1,160 +1,168 @@
-# Shanghai: Triple Threat for the Casio Loopy
+# Loopy Shanghai
 
 [![Part of Sticker Shock](docs/badge-event.svg)](https://loopystickershock.com/)
 
-A homebrew port of Sunsoft/Activision's **Shanghai: Triple Threat** (Sega
-Saturn, 1995) to the Casio Loopy.
+A port of **Shanghai: Triple Threat** (Sega Saturn, 1995) to the Casio
+Loopy: the USA release's three solitaires, Classic, Great Wall and
+Beijing, each in the arcade mode's stages and in the free mode.
 
-**No Sunsoft, Activision or Sega assets live in this repository.** All art,
-tile layouts, game tables, music and sound data are extracted at build time
-from a Saturn disc image you provide, verified by SHA-1:
+The ROM this builds boots as the Saturn does -- the logos, the title,
+ORIGINAL MODE, ARCADE MODE and OPTIONS -- and runs the game's own deals,
+rules, timers and screens from there: the map and its passwords, the
+stage clears and the bonus game, the rankings, the ending. The music
+plays on the Loopy's synth, and the options, the rankings and the
+furthest stages reached are kept in the cartridge's battery RAM. On the host,
+the game core is built and run under the sanitisers, and its deals are
+compared tile for tile with the original's under emulation.
 
-| Disc | Track 1 SHA-1 |
+Nothing from the game is in this repository: no code, art, tile layouts,
+tables, music or sound. Everything is extracted at build time from a
+disc image you supply.
+
+## What is different
+
+The Loopy draws 256 pixels across to the Saturn's 320 and has one
+controller port, one palette per screen and no sampled sound, so:
+
+- **The picture is cropped, not squeezed.** Every pixel of art keeps its
+  size; the screen shows the middle 256 columns and the interface is
+  re-laid out to fit.
+- **One player.** The Saturn's two-player modes are simultaneous, two
+  cursors on one board, so they are not offered.
+- **Synth sound.** Each of the 84 sampled effects is stood in for by a
+  short synth gesture written for the port; the music is the original's
+  sequences on the Loopy's built-in instruments.
+- **Dissolves for blends.** The Saturn's colour-blended fades become dot
+  dissolves over the same number of frames.
+
+The XN-110 mouse plays the game as the Saturn's Shuttle Mouse does, and
+the port adds one screen of its own, the Sticker Shock screen at
+power-on. [docs/Saturn-changes.md](docs/Saturn-changes.md) lists every
+difference a player can see.
+
+## What you need
+
+- Your own disc image of **Shanghai: Triple Threat (USA)** for the Sega
+  Saturn, as bin/cue. The build checks the data track by SHA-1 and reads
+  nothing else:
+
+  | Disc | Track 1 SHA-1 |
+  |---|---|
+  | Shanghai - Triple-Threat (USA) (Redump, T-13001 v1.002) | `37f249e407a8fe2d53c1e43a709f83df58ccb098` |
+
+  Put the image in `../saturn` (beside this repository), or point
+  `SHANGHAI_SATURN_DIR` at the directory that holds it; from WSL a
+  Windows drive works as it is (`/mnt/d/Games/Shanghai`). File names do
+  not matter. A mounted disc, or a directory of its files, works too:
+  every file is then checked against `tools/disc_manifest.json`, and
+  `python3 tools/saturn_disc.py --info` confirms what was found.
+- Linux (x86-64 or AArch64), WSL2, or an Apple Silicon Mac on macOS 26 or
+  later, with GNU make 4.3+, Python 3.11+ (3.8-3.10 with `tomli`), curl,
+  rsync and a native C compiler (`cc`; `scripts/check.sh` builds the host
+  tests with it under the address and undefined-behaviour sanitisers).
+  On Ubuntu or Debian, `sudo apt install build-essential python3 curl
+  rsync`; on macOS, `brew install make python` (Apple's make is too old;
+  the scripts use `gmake`). On Windows, clone and build from a WSL2
+  shell: a native Windows build has not been done.
+- The [Wonderful Toolchain](https://wonderful.asie.pl/)'s `sh-elf-gcc`;
+  `scripts/setup-toolchain.sh` installs it (into `~/wonderful` on Linux
+  and WSL, `WONDERFUL_TOOLCHAIN=/opt/wonderful` for a system-wide copy;
+  through Wonderful's own installer on macOS).
+- Optional, none needed for the build: `Pillow` for PNG dumps of the
+  extracted art, `numpy` to speed up the ADPCM analysis, `capstone` for
+  the disassembler tools.
+
+## Building
+
+    scripts/build.sh
+
+produces
+
+- `LoopyShanghai.bin`: native byte order, for LoopyMSE and the Floopy Drive
+- `LoopyShanghai-byteswapped.bin`: for word-swapped flashers and MAME
+- `LoopyShanghai.elf`: the same with DWARF, for debugging
+
+The first build extracts and converts the disc's assets, about a minute;
+later builds are incremental. Arguments go on to make
+(`scripts/build.sh HFIT=scale`; the switches are below). A tree on a
+Windows drive (`/mnt/...`) is built from a copy in
+`~/.cache/loopy-shang3-build`, because compiling on the Windows drive is
+slow; the ROMs are copied back.
+
+`scripts/check.sh` runs everything that must pass before a commit: the
+game core under the sanitisers, the goldens, the decoders against the
+disc, the audio bake and the tree guard. `scripts/setup-hooks.sh`
+installs the pre-commit guard that keeps disc-derived bytes and
+screenshots out of the repository.
+
+## Playing
+
+Write `LoopyShanghai.bin` to a Floopy Drive, or open it in
+[LoopyMSE](https://github.com/PSI-Rockin/LoopyMSE) (LoopyMSE and the
+Loopy BIOS images it needs are not part of this repository; put the
+emulator in `emu/` beside this repository or set `LOOPYMSE_PATH`, then
+`scripts/run-emu.sh LoopyShanghai.bin`). The game saves to the
+cartridge's battery RAM; the ROM's header declares 8 KB of it.
+
+The pad plays the whole game, and so does the XN-110 mouse: it moves
+the cursor, and its two buttons are the pad's A and C. The HELP
+and BACK boxes on the board are worked by moving the cursor onto them,
+as on the Saturn. With the original's default control setup:
+
+| Loopy | What it does |
 |---|---|
-| `Shanghai - Triple-Threat (USA)` (Redump bin/cue, T-13001 v1.002) | `37f249e407a8fe2d53c1e43a709f83df58ccb098` |
+| A or C | pick a tile, a box or a menu item |
+| B | cancel the selection; back |
+| L, R | move the cursor faster (both: fastest) |
+| Start | pause the stage; the free mode's menu |
+| L + R + D | on the options screen, the reset gesture (the Saturn's X) |
 
-The image is identified by hash; filenames do not matter. Only the data
-track is read. Shanghai is a trademark of Activision; this project is an
-unofficial fan port, and you must own the original game to build it.
+OPTIONS > CONTROL SETUP offers the Saturn's other five button layouts.
+A mouse click stands for Start on the title, as the XN-110 has no Start
+button.
 
-## The rules of the port
+## The rules of this port
 
-The port is driven by the original's code. Every gameplay behaviour, timing,
-animation and table is traced to the SH-2 routine or data structure it came
-from, cited in the source comment (as `sub_06XXXXXX` addresses) and the
-commit that introduced it. Emulator observation only ever verifies a result
-derived from the disassembly; it is never the source. Whatever cannot be
-traced stays unported. The author's reverse-engineering notes are working
-notes kept outside this repository; what a player sees differently from the
-Saturn is listed in `docs/Saturn-changes.md`.
+- **The port is driven by the original's code.** Every behaviour, timing,
+  animation and table is traced to the SH-2 routine or data structure it
+  came from in the Saturn game, and cited where it is implemented
+  (`sub_06XXXXXX` addresses). Emulator observation only ever verifies a
+  result derived from the disassembly; it is never the source. Whatever
+  cannot be traced stays unported.
+- **Every deviation is declared** in
+  [docs/Saturn-changes.md](docs/Saturn-changes.md). Where the Loopy forces
+  one, it is a build switch shipped at the chosen default:
 
-Where the Loopy forces a deviation it is a build switch that ships at the
-chosen default (the two-player modes, all simultaneous on the Saturn, are
-not ported: one controller port):
+  | Switch | Default | What it does |
+  |---|---|---|
+  | `HFIT` | `crop` | The middle 256 of the Saturn's 320 columns, every pixel of art kept at its size and the interface re-laid out; `scale` resamples instead. |
+  | `SFX` | `gestures` | The disc's ADPCM effects as short synth gestures; `none` drops them. |
+  | `SPLASH` | `1` | The Sticker Shock screen at power-on; `0` leaves it out. |
 
-| Switch | Default | What it does |
-|---|---|---|
-| `HFIT=crop` | crop | The Saturn draws 320 px wide, the Loopy 256. Every pixel of art keeps its size; the HUD and margins are re-laid out. `scale` resamples instead. |
-| `SFX=gestures` | gestures | The synth has no PCM. The disc's ADPCM effects become short MIDI gestures; `none` drops them. |
-
-## Getting started
-
-### What you need
-
-- **A host the toolchain supports.** Linux (x86-64 or AArch64), Windows 10/11
-  through WSL2 (Ubuntu is what the port is developed on), or an Apple Silicon
-  Mac running macOS 26 or later. Windows without WSL is not supported yet;
-  see "Windows without WSL" below.
-- **Your own disc image** of Shanghai: Triple Threat (USA) as bin/cue, the
-  one in the table at the top.
-- **GNU make 4.3 or newer, Python 3.11 or newer, curl, and a native C
-  compiler** (for the host-side checks). Python 3.8 to 3.10 work with the
-  `tomli` package installed.
-
-  Ubuntu, Debian, or their WSL images:
-
-  ```sh
-  sudo apt install build-essential python3 curl rsync
-  ```
-
-  macOS with Homebrew (Apple's bundled make is 3.81, too old; the scripts use
-  `gmake` when it is present):
-
-  ```sh
-  brew install make python
-  ```
-
-- Optional Python packages, none needed for the build: `Pillow` for PNG dumps
-  of the extracted art, `numpy` to speed up the ADPCM analysis, `capstone`
-  for the disassembler tools.
-
-### 1. Install the SH-1 compiler
-
-```sh
-scripts/setup-toolchain.sh
-```
-
-Installs the [Wonderful Toolchain](https://wonderful.asie.pl/)'s `gcc-sh-elf`.
-On Linux and WSL it goes into `~/wonderful` with no root needed (set
-`WONDERFUL_TOOLCHAIN=/opt/wonderful` for a system-wide install). On macOS it
-runs Wonderful's own installer, which signs the binaries and installs to
-`/opt/wonderful`, then adds the compiler package.
-
-### 2. Put the disc where the build can find it
-
-The default is a `saturn/` directory beside this repository; anywhere else,
-point `SHANGHAI_SATURN_DIR` at the directory holding the `.cue` and `.bin`.
-File names do not matter; the data track is identified by its SHA-1. From
-WSL a Windows drive works as it is: `/mnt/d/Games/Shanghai`.
-
-The disc itself works too: point the variable at the mounted disc (or at a
-directory holding its files) instead of an image. Every file is then checked
-against the manifest shipped in `tools/disc_manifest.json`, which records
-the size and SHA-1 of each file on the known disc; nothing else is accepted.
-
-```sh
-export SHANGHAI_SATURN_DIR=/path/to/your/disc
-python3 tools/saturn_disc.py --info      # confirms the image is the known one
-```
-
-### 3. Build
-
-```sh
-scripts/build.sh
-```
-
-The first build extracts and converts the disc's assets (about a minute);
-later builds are incremental. Switches go on the same line, for example
-`scripts/build.sh HFIT=scale`. On WSL with the tree on a Windows drive the
-compile runs in `~/.cache/loopy-shang3-build` and copies the results back,
-because the Windows filesystem is slow from Linux.
-
-Outputs: `LoopyShanghai.bin` (native byte order: LoopyMSE, Floopy Drive) and
-`LoopyShanghai-byteswapped.bin` (word-swapped flashers and mask ROMs).
-
-### 4. Run it
-
-- **Emulator:** [LoopyMSE](https://github.com/PSI-Rockin/LoopyMSE) with your
-  own Loopy BIOS images named in its `loopymse.ini`. Put the emulator in
-  `emu/` beside this repository or set `LOOPYMSE_PATH`, then
-  `scripts/run-emu.sh LoopyShanghai.bin` (works from Linux and from WSL
-  through Windows interop). On Windows, `scripts/capture.ps1` drives the
-  emulator with scripted key presses and saves screenshots to
-  `build/screenshots/`.
-- **Hardware:** flash `LoopyShanghai.bin` to a Floopy Drive, or the
-  byteswapped file to a flasher that expects word-swapped data. The cart's
-  battery-backed RAM holds the rankings and the save record.
-
-### Checks, and hooks for contributors
-
-`scripts/check.sh` runs everything a commit must pass: the game core built
-natively under the sanitisers (`make -f Makefile.host check`), the goldens,
-the decoders against the disc, the audio bake and the tree guard.
-`scripts/setup-hooks.sh` installs the pre-commit hook that refuses
-disc-derived bytes and screenshots.
-
-### Windows without WSL
-
-Not supported today. Wonderful ships a Windows build of the toolchain that
-runs inside an MSYS2 shell, and the build is bash, GNU make and Python, so a
-port is feasible; it has not been done or tested. WSL2 is the supported route.
+- **One player.** The Loopy has one controller port; the Saturn's
+  two-player modes, all simultaneous, are not ported.
+- **The pad or the XN-110 mouse.** Every screen works with either.
 
 ## Layout
 
-```
-boot/        SH-1 startup + vector table (Kasami's loopy-homebrew-template lineage)
-include/     Loopy hardware and BIOS headers (template lineage)
-platform/    Casio Loopy backend (video, input, clock, save, ...) and the sound
-             library (lps_*: MIDI driver, sequencer, effect engine)
-src/         the game core -- hardware-free, host-buildable
-host/        native harness for the core (sanitisers, replay tests)
-tools/       disc reader, extractor, SH-2 disassembler, linker scripts
-assets/      our own data: the instrument map, HUD layout, crop windows
-test/        goldens (hashes only) and replay inputs
-docs/        Saturn-changes.md: what differs from the Saturn original, for players;
-             the Sticker Shock badge
-```
+    boot/       SH-1 startup and vector table (loopy-homebrew-template)
+    include/    Loopy hardware and BIOS headers
+    platform/   the Loopy backend: video, input, clock, save, the scenes
+    platform/lps_*  the sound library: MIDI driver, sequencer, effects
+    src/        the game core, free of hardware dependencies
+    src/sh_*.h  generated from your disc at build time; never committed
+    host/       native harness for the core (sanitisers, replay tests)
+    tools/      disc reader, extractor, SH-2 disassembler, linker scripts
+    assets/     hand-made inputs only (instrument map, HUD layout, crops)
+    test/       goldens: hashes only, and replay inputs
+    docs/       what differs from the Saturn; the Sticker Shock badge
+    scripts/    build, check, emulator run and capture, hooks
 
 ## Licence
 
-GPL-2.0-or-later. See `LICENSE` and `NOTICE.md`.
+GPL-2.0-or-later; see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) for the
+third-party parts: the start-up code and hardware headers are Kasami's
+loopy-homebrew-template (zlib), and the music sequencer is adapted from
+LoopyDOOM (GPL). Shanghai is a trademark of Activision; Shanghai: Triple
+Threat is Sunsoft's and Activision's. This project is not affiliated with
+or endorsed by Activision, Sunsoft, Sega or Casio.
