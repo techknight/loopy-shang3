@@ -6,8 +6,11 @@
 # lives in this repository.
 #
 # Produces:
-#   LoopyShanghai.bin             - native big-endian (LoopyMSE, Floopy Drive)
-#   LoopyShanghai-byteswapped.bin - byteswapped (mask-ROM / some flashers)
+#   LoopyShanghai.bin               - native big-endian (LoopyMSE, Floopy Drive)
+#   LoopyShanghai-little-endian.bin - little-endian 16-bit words (MAME)
+#   obj/LoopyShanghai.elf           - the same with its debug info
+# scripts/build.sh with no arguments also files the two ROMs under
+# release/ by the No-Intro convention.
 #
 # Layout follows Kasami's loopy-homebrew-template: boot/ is the SH-1
 # startup and vector table, platform/ is the Casio Loopy backend, and src/
@@ -33,8 +36,8 @@ FIXROM = /usr/bin/env python3 ./tools/fixrom.py
 
 OBJDIR = ./obj
 ROM    = ./LoopyShanghai.bin
-ROMSWP = ./LoopyShanghai-byteswapped.bin
-ELF    = ./LoopyShanghai.elf
+ROMSWP = ./LoopyShanghai-little-endian.bin
+ELF    = $(OBJDIR)/LoopyShanghai.elf
 
 LDSCRIPT = ./tools/loopy.ld
 
@@ -224,6 +227,8 @@ $(ROM): $(ELF)
 	$(OBJ) -O binary $< $@
 	$(FIXROM) $@
 
+# The little-endian image MAME takes: each 16-bit word's two bytes
+# swapped (the cartridge bus is 16 bits wide).
 $(ROMSWP): $(ROM)
 	dd if=$< of=$@ conv=swab 2>/dev/null
 
