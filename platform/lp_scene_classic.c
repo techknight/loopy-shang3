@@ -218,6 +218,9 @@ static void ShadowLutBuild(void)
 {
 	unsigned i, j;
 
+#if !LP_SHADOWS
+	return;                             // no shadows drawn: no table to build
+#endif
 	LP_ProfSubBegin();
 	half_lut[0] = 0;
 	for (i = 1; i < 256; ++i) {
@@ -420,9 +423,12 @@ static uint8_t TintEntry(uint8_t v)
 }
 
 // A shadow piece: where the sprite is opaque, the pixel beneath goes to
-// the entry nearest half its colour.
+// the entry nearest half its colour. SHADOWS=0 (the default for now, a
+// 2026-11-15 decision) draws none: the console's trials -- every pixel,
+// a checkerboard, single and two-pixel columns -- are not settled.
 static void BlitShadow(const sh_def_t *d, int x, int y)
 {
+#if LP_SHADOWS
 	const uint8_t *src = shadow_pix + d->off;
 	int w = d->w, h = d->h;
 	int sx = x + d->hx, sy = y + d->hy;
@@ -435,15 +441,15 @@ static void BlitShadow(const sh_def_t *d, int x, int y)
 		const uint8_t *s = src + r * w + x0;
 		uint8_t *dst = board_img + (sy + r) * LP_FB_W + sx + x0;
 
-		// every other column darkened, the rest left as they are -- the
-		// TV's composite output blends a pixel-rate alternation to the
-		// mean, and columns (unlike a checkerboard) do not alternate from
-		// row to row, which shimmered on a CRT (2026-09-13; the Genesis
-		// and Saturn games' vertical-line transparencies did the same)
 		for (c = x0; c < x1; ++c, ++s, ++dst)
-			if (*s && (((sx + c) >> 1) & 1))     // two-pixel-wide columns
+			if (*s)
 				*dst = half_lut[*dst];
 	}
+#else
+	(void) d;
+	(void) x;
+	(void) y;
+#endif
 }
 
 // The tinted face: gouraud table `table`'s flat offset.
@@ -3286,6 +3292,7 @@ int LP_SceneClassic(void)
 	static int16_t prev_seq[SH_TILES];      // a playing tile's sequence entry last frame, -1 none
 	static uint16_t prev_bj[BJ_GRID];       // Beijing: each cell's state, sub-step and face last frame
 	uint8_t prev_border = 0;
+	uint8_t prev_face_down = 0;
 
 	// 0x0609E5A0 = option 0x060A0D9E; the demo cycles the sets with its
 	// count (sub_06032494: (count / 4) % 3)
@@ -3304,6 +3311,15 @@ int LP_SceneClassic(void)
 	bonus_totals_on = 0;
 	memset(&bonus, 0, sizeof bonus);
 	memset(&clear, 0, sizeof clear);
+	// The last game's message, game over and boards end with it: GameMain's
+	// tasks die with the scene (2026-11-15 report: a stage game's "no more
+	// time" kept blinking in the free mode played after it).
+	MessageSet(-1, 0);
+	message.hidden = 0;
+	memset(&over, 0, sizeof over);
+	menu.up = 0;
+	menu.kind = MENU_NONE;
+	menu.music_paused = 0;
 	if (STAGE_MODE) {
 	// The stage game at LP_STAGE (0x0609E5B8): the stage table's layout and
 	// picture; a bonus stage (descA = CG_BNS) shows CG_BNS's picture, the
@@ -3721,6 +3737,14 @@ int LP_SceneClassic(void)
 			// (its cells may all have moved meanwhile)
 			prev_hidden = game.board_hidden;
 			restarted = 1;
+		}
+		if (game.face_down != prev_face_down) {
+			// Great Wall turns every tile over under its pause and
+			// TryAgain boards; the board's close recomposes before its
+			// result reaches the mode, so the turn back is drawn here
+			// (2026-11-15 report: the wall stayed face down after RESUME)
+			prev_face_down = game.face_down;
+			ComposeAll();
 		}
 		for (i = 0; i < game.nevents; ++i)
 			if (game.events[i].type == SH_EV_DELFX) {

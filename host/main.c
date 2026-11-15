@@ -786,6 +786,50 @@ static void FreeScatterUndoTest(void)
 	CHECK(consistent);
 }
 
+// The menu's "What's left" and "Shuffle tiles": the click turns the
+// cursors' input off (WinBox), the effect's start turns it back on
+// (sub_06039FA8 / sub_06039F3A: sub_0604FFEC(2, 4, 1)). The piles,
+// a button, the flight home, and the hand moves again (2026-11-15 report:
+// it never did).
+static void FreeMenuCursorTest(void)
+{
+	static sh_classic_t g;
+	uint32_t layout[SH_LAYOUT_WORDS];
+	sh_rng_t r;
+	sh_cursor_in_t in;
+	uint32_t frame = 0;
+	int i, act;
+
+	for (act = 0; act < 2; ++act) {
+		TestLayout(layout);
+		sh_rng_seed(&r, 3);
+		memset(&in, 0, sizeof in);
+		in.up = in.down = in.left = in.right = in.l = in.r = in.start = in.cancel = -1;
+		in.pick = -1;
+		sh_classic_start(&g, layout, &r, 0, 1);
+		sh_classic_register(&g);
+		sh_classic_go(&g);
+		for (i = 0; i < 100; ++i)
+			sh_classic_frame(&g, &in, frame++);
+		CHECK(g.state == SH_CL_PLAY && g.cursor.in.enabled);
+		sh_cursor_enable(&g.cursor, 0);       // the menu's click
+		sh_classic_menu_action(&g, act ? SH_ACT_SCATTER : SH_ACT_SHUFFLE, act ? 0x18 : 0x10, NULL);
+		if (!act) {
+			for (i = 0; i < 200 && g.state != SH_CL_SHUFFLE_OUT; ++i)
+				sh_classic_frame(&g, &in, frame++);
+			CHECK(g.state == SH_CL_SHUFFLE_OUT && g.cursor.in.enabled);
+			for (i = 0; i < 60; ++i)
+				sh_classic_frame(&g, &in, frame++);
+			in.cancel = 0;                    // back to the board
+			sh_classic_frame(&g, &in, frame++);
+			in.cancel = -1;
+		}
+		for (i = 0; i < 2000 && (g.pending || g.state != SH_CL_PLAY); ++i)
+			sh_classic_frame(&g, &in, frame++);
+		CHECK(g.state == SH_CL_PLAY && g.cursor.in.enabled);
+	}
+}
+
 static void SelfTest(void)
 {
 	sh_rng_t r;
@@ -820,6 +864,7 @@ static void SelfTest(void)
 	ClassicTest();
 	StageTest();
 	FreeScatterUndoTest();
+	FreeMenuCursorTest();
 }
 
 int main(int argc, char **argv)

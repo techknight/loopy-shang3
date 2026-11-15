@@ -884,11 +884,17 @@ void sh_free_tail(sh_classic_t *g)
 
 			g->pending = SH_ACT_NONE;
 			switch (act) {
+			// The menu's effects (sub_06039F3A scatter, sub_06039FA8
+			// shuffle) start the mode's routine, then turn the cursors'
+			// input back on (sub_0604FFEC(2, 4, 1)): the menu's click
+			// had turned it off.
 			case SH_ACT_SCATTER:
 				ScatterStart(g);
+				sh_cursor_enable(&g->cursor, 1);
 				break;
 			case SH_ACT_SHUFFLE:
 				ShuffleStart(g);
+				sh_cursor_enable(&g->cursor, 1);
 				break;
 			case SH_ACT_RESTART_SAME:
 				Restart(g, 1);

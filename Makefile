@@ -93,6 +93,11 @@ CFLAGS += -DSH_HFIT_$(HFIT) -DSH_SFX_$(SFX)
 # 0 leaves it out.
 SPLASH ?= 1
 CFLAGS += -DLP_SPLASH=$(SPLASH)
+# SHADOWS: the tiles' shadow pieces, each pixel beneath darkened to the
+# palette entry nearest half its colour (the Saturn halves it). 0, the
+# default for now, draws none.
+SHADOWS ?= 0
+CFLAGS += -DLP_SHADOWS=$(SHADOWS)
 
 # ---- Test and debug builds. None of these is a build to ship.
 #
@@ -175,7 +180,7 @@ endif
 # a sentinel every object depends on; its mtime bumps only when the set
 # changes. (Pattern from LoopyDOOM.)
 .DEFAULT_GOAL := all
-FLAGSIG := HFIT=$(HFIT) SPLASH=$(SPLASH) VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) GAME=$(GAME) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) PROFFINE=$(PROFFINE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
+FLAGSIG := HFIT=$(HFIT) SPLASH=$(SPLASH) SHADOWS=$(SHADOWS)VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) GAME=$(GAME) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) PROFFINE=$(PROFFINE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
 .PHONY: force
 force:
 $(OBJDIR)/.flags: force

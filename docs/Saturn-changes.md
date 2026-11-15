@@ -67,8 +67,10 @@ find something that differs, it is a bug and worth reporting.
   banding, most visibly under the play-time tint.
 - **Selected and hinted tiles** are tinted with one flat colour instead of
   the Saturn's shimmering gradient; the colour is the gradient's average.
-- **Tile shadows** darken alternate two-pixel columns of what lies beneath
-  them; a composite TV blends this to the original's half-brightness.
+- **Tile shadows are not drawn** for now. The Saturn halves the
+  brightness of what lies beneath each tile's shadow; a build with
+  `SHADOWS=1` darkens those pixels to the nearest colour of half the
+  brightness.
 - **Fades that blend layers** on the Saturn (the stage's name board as the
   game begins, the HUD at a stage clear, the bonus game's cards and miss
   counter, the ending's congratulation and credits) are dissolves here: a growing dot pattern over the same number
