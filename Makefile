@@ -18,6 +18,12 @@
 # the same sources natively for debugging and regression testing
 # (Makefile.host).
 
+# GNU make 4.3 or newer: the extraction rule is a grouped target (&:),
+# which older makes misread with an unhelpful error. macOS ships 3.81.
+ifeq ($(filter grouped-target,$(.FEATURES)),)
+$(error GNU make 4.3 or newer is needed (this is $(MAKE_VERSION)). On macOS: brew install make, then scripts/build.sh uses gmake)
+endif
+
 # Cart battery-backed save RAM (rankings, the original's SHANG_TH_01 record).
 SRAMSIZE  = 8K
 STACKSIZE = 8K

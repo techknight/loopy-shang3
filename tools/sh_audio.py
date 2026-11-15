@@ -55,7 +55,13 @@ import sat_seq  # noqa: E402
 try:
     import tomllib
 except ImportError:  # Python < 3.11
-    import tomli as tomllib  # type: ignore
+    try:
+        import tomli as tomllib  # type: ignore
+    except ImportError:
+        sys.exit('sh_audio: Python %d.%d has no tomllib (3.11+ has it). Install '
+                 'the tomli package (python3 -m pip install tomli, or '
+                 'apt install python3-tomli) or use Python 3.11 or newer.'
+                 % sys.version_info[:2])
 
 GEN_DIR = os.path.join(REPO, 'src', 'sh_gen')
 OUT = os.path.join(GEN_DIR, 'sh_audio.h')

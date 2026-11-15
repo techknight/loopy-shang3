@@ -30,6 +30,16 @@ fi
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 
+# The compiler the releases are built with. Another version builds a ROM
+# that plays the same but is not byte for byte the released one, so say so
+# rather than leave a differing checksum unexplained.
+GCC_RELEASE=13.1.0
+GCC_HERE="$("$WF/toolchain/gcc-sh-elf/bin/sh-elf-gcc" -dumpfullversion 2>/dev/null || true)"
+if [ "$GCC_HERE" != "$GCC_RELEASE" ]; then
+    echo "Note: this sh-elf-gcc is ${GCC_HERE:-of unknown version}; the releases are built with" >&2
+    echo "$GCC_RELEASE. The ROM will work, but its checksum will differ from the release's." >&2
+fi
+
 # GNU make 4.3+ (grouped targets); on macOS that is Homebrew's gmake.
 MAKE="$(command -v gmake || command -v make)"
 

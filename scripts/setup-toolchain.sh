@@ -91,8 +91,14 @@ fi
 echo
 echo "Installed:"
 "$CC" --version | head -1
+# Wonderful installs its newest gcc; the releases are built with 13.1.0
+# (scripts/build.sh). A newer one builds a working ROM with another checksum.
+if [ "$("$CC" -dumpfullversion)" != "13.1.0" ]; then
+    echo "(The releases are built with gcc 13.1.0: this one builds a working ROM,"
+    echo " but not byte for byte the released one.)"
+fi
 echo
 echo "Now build with:"
 echo "  scripts/build.sh"
 echo "(it finds the toolchain in $WF on its own; the disc goes in ../saturn or"
-echo " wherever SHANGHAI_SATURN_DIR points -- see README.md, Getting started)"
+echo " wherever SHANGHAI_SATURN_DIR points -- see README.md, What you need)"

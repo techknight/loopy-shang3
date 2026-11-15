@@ -67,7 +67,9 @@ difference a player can see.
 - The [Wonderful Toolchain](https://wonderful.asie.pl/)'s `sh-elf-gcc`;
   `scripts/setup-toolchain.sh` installs it (into `~/wonderful` on Linux
   and WSL, `WONDERFUL_TOOLCHAIN=/opt/wonderful` for a system-wide copy;
-  through Wonderful's own installer on macOS).
+  through Wonderful's own installer on macOS). The releases are built with
+  its gcc 13.1.0; another version builds a ROM that plays the same but
+  with another checksum, and the build says so.
 - Optional, none needed for the build: `Pillow` for PNG dumps of the
   extracted art, `numpy` to speed up the ADPCM analysis, `capstone` for
   the disassembler tools.
@@ -106,12 +108,13 @@ screenshots out of the repository.
 
 ## Playing
 
-Write `LoopyShanghai.bin` to a Floopy Drive, or open it in
+Write the ROM in `release/` to a Floopy Drive, or open it in
 [LoopyMSE](https://github.com/PSI-Rockin/LoopyMSE) (LoopyMSE and the
 Loopy BIOS images it needs are not part of this repository; put the
 emulator in `emu/` beside this repository or set `LOOPYMSE_PATH`, then
-`scripts/run-emu.sh LoopyShanghai.bin`). The game saves to the
-cartridge's battery RAM; the ROM's header declares 8 KB of it.
+`scripts/run-emu.sh LoopyShanghai.bin`). For MAME, take the copy in
+`release/LittleEndian-for-MAME/`. The game saves to the cartridge's
+battery RAM; the ROM's header declares 8 KB of it.
 
 The pad plays the whole game, and so does the XN-110 mouse: it moves
 the cursor, and its two buttons are the pad's A and C. The HELP
