@@ -20,6 +20,7 @@
 #include "lp_platform.h"
 #include "lp_clock.h"
 #include "lp_input.h"
+#include "lp_prof.h"
 #include "lp_splash.h"
 #include "lp_video.h"
 
@@ -82,6 +83,7 @@ int main(void)
 	LP_SoundInit();
 	LP_ClockInit();
 	LP_TRACE(3);
+	LP_ProfInit();                       // PROFILE=1: the frame-time log in SRAM
 
 	// The Sticker Shock splash, before anything of the game's
 	// (platform/lp_splash.c). A SCENE= test build boots straight into its
@@ -123,6 +125,22 @@ int main(void)
 		for (n = 0; n < LP_SCENE_FROM; ++n)
 			(void) sh_rng_next(&lp_game.rng);
 		while (next != LP_NEXT_HALT) {
+#ifdef LP_PROFILE
+			switch (next) {
+			case LP_NEXT_CLASSIC:
+				LP_ProfScene(lp_game.mode == 1 ? LP_PS_GREATWALL :
+				             lp_game.mode == 2 ? LP_PS_BEIJING : LP_PS_CLASSIC);
+				break;
+			case LP_NEXT_MAP: LP_ProfScene(LP_PS_MAP); break;
+			case LP_NEXT_TITLE: LP_ProfScene(LP_PS_TITLE); break;
+			case LP_NEXT_RANK: LP_ProfScene(LP_PS_RANK); break;
+			case LP_NEXT_END: LP_ProfScene(LP_PS_END); break;
+			case LP_NEXT_DEMO: LP_ProfScene(LP_PS_DEMO); break;
+			case LP_NEXT_SELECT: LP_ProfScene(LP_PS_SELECT); break;
+			case LP_NEXT_CONFIG: LP_ProfScene(LP_PS_CONFIG); break;
+			default: LP_ProfScene(LP_PS_GALLERY); break;
+			}
+#endif
 			LP_SceneWipe();
 			switch (next) {
 			case LP_NEXT_CLASSIC: next = LP_SceneClassic(); break;

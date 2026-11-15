@@ -20,6 +20,7 @@
 #include "lp_lz.h"
 #include "lp_pad.h"
 #include "lp_palfx.h"
+#include "lp_prof.h"
 #include "lp_sfx.h"
 #include "lp_game.h"
 #include "lps.h"
@@ -602,6 +603,7 @@ int LP_SceneTitle(void)
 		while (ticks < due) {
 			++ticks;
 			++frames;
+			LP_ProfStep();
 			LP_PadHoldFrame();
 			LP_PadCursorIn(&in);
 			TitleFrame(&in);
@@ -612,14 +614,21 @@ int LP_SceneTitle(void)
 		}
 		if (pal_dirty)
 			Palette();
+		if (fade_a.active || fade_b.active)
+			LP_PROF_FLAG(LP_PF_FADE);
+		LP_ProfMark(LP_PH_LOGIC);
 		if (tm.scroll != last_scroll) {
 			PhotoScroll();
 			last_scroll = tm.scroll;
+			LP_PROF_FLAG(LP_PF_SCROLL);
 		}
+		LP_ProfMark(LP_PH_SCROLL);
 		if (!tm.baked && tm.state != 0 && tm.scroll == 0 && tm.shan_on && tm.sun_on &&
 		    tm.banri_on && tm.banri_id == DEF_TRIPLE && tm.banri_angle == 0)
 			BakeLogos();
+		LP_ProfMark(LP_PH_DRAW);
 		LP_FbClear();
+		LP_ProfMark(LP_PH_CLEAR);
 		// bucket 7, LIFO: the later-registered tasks draw beneath
 		TickersDraw();
 		if (tm.cur_on || tm.menu_on)

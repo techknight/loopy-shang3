@@ -31,6 +31,7 @@
 #include "loopy.h"
 
 #include "lp_platform.h"
+#include "lp_prof.h"
 #include "lp_video.h"
 
 // --------------------------------------------------------------------------
@@ -1637,7 +1638,9 @@ void LP_VideoBlit(void)
 	// Blit the composed frame into the page that is not being scanned
 	// out, during active display; the flip happens inside blanking
 	// (LP_VideoFlip).
+	LP_ProfMark(LP_PH_DRAW);
 	BlitToPage(back_page);
+	LP_ProfMark(LP_PH_BLIT);
 #ifdef LP_PAGETEST
 	// The page must now equal the framebuffer, every byte: a band the
 	// mask left out is a writer that did not declare itself. Once
@@ -1687,7 +1690,9 @@ void LP_VideoFlip(void)
 	// loopy-maniac's answer (read a free-running ITU2 delta instead of
 	// counting interrupts) comes in with the fidelity milestone; under
 	// LoopyMSE tick counting is exact.
+	LP_ProfMark(LP_PH_DRAW);             // whatever ran between the blit and here
 	bios_vsync();
+	LP_ProfMark(LP_PH_WAIT);
 
 	// ~39 blank lines. Everything below is bounded well inside that: worst
 	// case is 2 KB of map rows + 512 B palette + 512 B OAM + one 16-bit
@@ -1758,6 +1763,7 @@ void LP_VideoFlip(void)
 		for (i = 0; i < tile_later_n; ++i)
 			tile_later[i] = tile_later[i + 1];
 	}
+	LP_ProfFrame();
 }
 
 void LP_VideoPresent(void)

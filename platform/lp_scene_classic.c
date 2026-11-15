@@ -36,6 +36,7 @@
 #include "lp_lz.h"
 #include "lp_pad.h"
 #include "lp_palfx.h"
+#include "lp_prof.h"
 #include "lp_sfx.h"
 #include "lps.h"
 #include "lps_seq.h"
@@ -217,6 +218,7 @@ static void ShadowLutBuild(void)
 {
 	unsigned i, j;
 
+	LP_ProfSubBegin();
 	half_lut[0] = 0;
 	for (i = 1; i < 256; ++i) {
 		int r = ((cur_pal[i] >> 10) & 31) / 2, g = ((cur_pal[i] >> 5) & 31) / 2, b = (cur_pal[i] & 31) / 2;
@@ -239,6 +241,7 @@ static void ShadowLutBuild(void)
 		}
 		half_lut[i] = (uint8_t) best;
 	}
+	LP_ProfSubEnd(LP_PH_PALETTE);
 }
 
 static uint8_t tint_lut[256];   // tile index -> reserve entry (0 = unassigned)
@@ -296,11 +299,13 @@ static void PhotoPalette(void)
 
 	++pal_gen;
 
+	LP_ProfSubBegin();
 	for (i = SH_PAL_PHOTO_BASE; i < 256; ++i) {
 		uint16_t c = LP_ColOffset(sh_game_pal[style][pic_index][i], tint_off[0], tint_off[1], tint_off[2]);
 
 		PalSet(i, LP_ColOffset(c, off_b[0], off_b[1], off_b[2]));
 	}
+	LP_ProfSubEnd(LP_PH_PALETTE);
 }
 
 // Everything else: colour offset A over the palette (the tint reserve's
@@ -311,11 +316,13 @@ static void LayerPalette(void)
 
 	++pal_gen;
 
+	LP_ProfSubBegin();
 	for (i = 1; i < SH_PAL_PHOTO_BASE; ++i) {
 		uint16_t c = cur_pal_base(i);
 
 		PalSet(i, LP_ColOffset(c, off_a[0], off_a[1], off_a[2]));
 	}
+	LP_ProfSubEnd(LP_PH_PALETTE);
 }
 
 // HFIT=crop: the 320-wide screen shown from x = 34.
@@ -930,6 +937,8 @@ static void ComposeClip(void)
 #ifdef LP_DEBUG_INPUT
 	++dbg_composes;
 #endif
+	LP_PROF_FLAG(LP_PF_COMPOSE);
+	LP_ProfSubBegin();
 	Photo();
 	TilesLeft();
 	HudCells();
@@ -943,6 +952,7 @@ static void ComposeClip(void)
 	MenuDraw();                              // the boards, bucket 0
 	OverPlate();                             // NBG3's plate over all of it
 	ClearCompose();
+	LP_ProfSubEnd(LP_PH_COMPOSE);
 }
 
 static void ComposeAll(void)
@@ -3447,6 +3457,7 @@ int LP_SceneClassic(void)
 		static uint32_t flight_ms;
 		static int flight_skipped;
 
+		LP_ProfStep();
 #ifdef LP_DEBUG_FRAME
 		uint32_t work_t0 = LP_ClockMS();
 #endif
@@ -3862,6 +3873,7 @@ int LP_SceneClassic(void)
 			flight_ms += (frame % 3) ? 17 : 16;
 			if (flight_ms + 16 < now && flight_skipped < 7) {
 				++flight_skipped;
+				LP_PROF_FLAG(LP_PF_SKIP);
 				continue;                    // behind: another logic frame before a draw
 			}
 			flight_skipped = 0;
@@ -3871,7 +3883,9 @@ int LP_SceneClassic(void)
 #ifdef LP_DEBUG_FRAME
 		uint32_t work_t1 = LP_ClockMS();
 #endif
+		LP_ProfMark(LP_PH_LOGIC);
 		LP_FbClear();
+		LP_ProfMark(LP_PH_CLEAR);
 #ifdef LP_DEBUG_FRAME
 		uint32_t work_t2 = LP_ClockMS();
 #endif
@@ -3999,6 +4013,35 @@ int LP_SceneClassic(void)
 					for (bx = 0; bx < 8; ++bx)
 						fb[by * LP_FB_W + k * 10 + bx] = ((lost_after >> (7 - k)) & 1) ? 1 : 2;
 			LP_FbTouch(0, 0, 100, 18);
+		}
+#endif
+#ifdef LP_PROFILE
+		{
+			// What this frame was doing, for the profile's buckets.
+			static int32_t prof_cx, prof_cy;
+
+			if (game.cursor.x != prof_cx || game.cursor.y != prof_cy)
+				LP_PROF_FLAG(LP_PF_MOVE);
+			prof_cx = game.cursor.x;
+			prof_cy = game.cursor.y;
+			if (!(message.hidden || message.msg < 0 || over.active))
+				LP_PROF_FLAG(LP_PF_MESSAGE);
+			if (game.menu_open || game.state == SH_CL_MENU ||
+			    (game.state >= SH_CL_RESET && game.state <= SH_CL_PAUSED))
+				LP_PROF_FLAG(LP_PF_MENU);
+			if (fade_a.active || fade_b.active)
+				LP_PROF_FLAG(LP_PF_FADE);
+			if (game.state == SH_CL_BUILDUP)
+				LP_PROF_FLAG(LP_PF_BUILDUP);
+			if (over.active)
+				LP_PROF_FLAG(LP_PF_OVER);
+			if (bonus.active)
+				LP_PROF_FLAG(LP_PF_BONUS);
+			if (clear.active)
+				LP_PROF_FLAG(LP_PF_CLEAR);
+			if (game.flight.active || game.state == SH_CL_SHUFFLE_OUT ||
+			    game.state == SH_CL_SHUFFLE_BACK || game.state == SH_CL_SCATTER)
+				LP_PROF_FLAG(LP_PF_FLIGHT);
 		}
 #endif
 		LP_VideoPresent();

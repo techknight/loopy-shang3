@@ -19,6 +19,7 @@
 #include "lp_lz.h"
 #include "lp_pad.h"
 #include "lp_palfx.h"
+#include "lp_prof.h"
 #include "lp_sfx.h"
 #include "lp_game.h"
 #include "lps.h"
@@ -448,6 +449,7 @@ int LP_SceneMap(void)
 
 		++ticks;
 		++steps;
+		LP_ProfStep();
 		LP_PadHoldFrame();
 		LP_PadCursorIn(&in);
 		frames++;
@@ -592,8 +594,22 @@ int LP_SceneMap(void)
 		// the map pans on its own layer (MapScroll: a column and a scroll
 		// register a frame); the framebuffer carries the frame as its
 		// backdrop and redraws the sprites and texts over it
+#ifdef LP_PROFILE
+		{
+			static int32_t prof_x = -1;
+
+			if (fade.active)
+				LP_PROF_FLAG(LP_PF_FADE);
+			if (mm.x != prof_x)
+				LP_PROF_FLAG(LP_PF_SCROLL);
+			prof_x = mm.x;
+		}
+#endif
+		LP_ProfMark(LP_PH_LOGIC);
 		LP_FbClear();
+		LP_ProfMark(LP_PH_CLEAR);
 		MapScroll();
+		LP_ProfMark(LP_PH_SCROLL);
 		RoadDraw();
 		PointDraw();
 		FlagDraw();

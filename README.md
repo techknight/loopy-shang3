@@ -100,6 +100,11 @@ Windows drive (`/mnt/...`) is built from a copy in
 `~/.cache/loopy-shang3-build`, because compiling on the Windows drive is
 slow; the ROMs are copied back.
 
+`scripts/build.sh PROFILE=1` builds a profiling ROM: every frame is timed
+by phase and logged to the cartridge's save (32 KB in that build). Play
+it on the console, dump the save and read it with
+`python3 tools/shprof.py SAVE`. Under LoopyMSE add `PROFFINE=0`.
+
 `scripts/check.sh` runs everything that must pass before a commit: the
 game core under the sanitisers, the goldens, the decoders against the
 disc, the audio bake and the tree guard. `scripts/setup-hooks.sh`

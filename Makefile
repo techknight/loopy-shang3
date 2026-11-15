@@ -126,10 +126,20 @@ CFLAGS += -DLP_MODE_$(MODE) -DLP_STAGE=$(STAGE) -DLP_GAME=$(GAME)
 VRES ?= 240
 CFLAGS += -DLP_VRES=$(VRES)
 
-# PROFILE=1: on-screen frame-time breakdown.
+# PROFILE=1: the frame-time log. Every frame is timed by phase and filed
+# into the cartridge's SRAM (platform/lp_prof.c), which grows to 32 KB in
+# this build; play on the console, dump the save, read it with
+# tools/shprof.py. Cleared at every boot. PROFFINE=1 (the default) times
+# under the 2 ms tick with ITU1's counter, which LoopyMSE cannot emulate:
+# PROFFINE=0 for an emulator run.
 PROFILE ?= 0
+PROFFINE ?= 1
 ifeq ($(PROFILE),1)
 CFLAGS += -DLP_PROFILE -DLP_TRACE_BOOT
+SRAMSIZE = 32K
+ifeq ($(PROFFINE),1)
+CFLAGS += -DLP_PROF_FINE
+endif
 endif
 # DIRTYTEST=1: after every LP_FbClear() the framebuffer must equal the
 # backdrop; a writer that did not declare its touch reddens the top rows.
@@ -165,7 +175,7 @@ endif
 # a sentinel every object depends on; its mtime bumps only when the set
 # changes. (Pattern from LoopyDOOM.)
 .DEFAULT_GOAL := all
-FLAGSIG := HFIT=$(HFIT) SPLASH=$(SPLASH) VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) GAME=$(GAME) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
+FLAGSIG := HFIT=$(HFIT) SPLASH=$(SPLASH) VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) GAME=$(GAME) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) PROFFINE=$(PROFFINE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
 .PHONY: force
 force:
 $(OBJDIR)/.flags: force
