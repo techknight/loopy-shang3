@@ -95,9 +95,7 @@ try {
     $end = $null
     $seen = 0
     $nextShot = $ShotEverySeconds
-    $parts = @('Original: Classic, tile set 1', 'Original: Classic, tile set 2', 'Original: Classic, tile set 3',
-        'Original: Great Wall, tile set 1', 'Original: Great Wall, tile set 2', 'Original: Great Wall, tile set 3',
-        'Original: Beijing, tile set 1', 'Original: Beijing, tile set 2', 'Original: Beijing, tile set 3',
+    $parts = @('Original: Classic', 'Original: Great Wall', 'Original: Beijing',
         'Arcade: Classic', 'Arcade: Great Wall', 'Arcade: Beijing')
     while (((Get-Date) - $t0).TotalSeconds -lt $MaxSeconds) {
         Start-Sleep -Seconds 5

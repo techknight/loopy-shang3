@@ -106,9 +106,10 @@ it on the console, dump the save and read it with
 `python3 tools/shprof.py SAVE`. Under LoopyMSE add `PROFFINE=0`.
 
 `scripts/build.sh AUTOPILOT=1` builds a ROM that plays by itself from
-power-on with no controller: ORIGINAL MODE's three games in each of the
-three tile sets (switched through the game's own menu), then ARCADE
-MODE's Classic, Great Wall and Beijing, each through its 30 stages, bonus
+power-on with no controller: a board of each of ORIGINAL MODE's three
+games in the default tile set (switched through the game's own menu),
+then ARCADE MODE's Classic, Great Wall and Beijing, each through its 30
+stages, bonus
 games, ending and name entry. Each screen's own input code reads the
 presses, so it runs the same on the console (for a capture card) as in
 LoopyMSE. Classic and Great Wall follow their deal's removal order;

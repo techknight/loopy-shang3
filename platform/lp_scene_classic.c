@@ -3467,15 +3467,16 @@ static uint16_t AutoBonus(void)
 	}
 }
 
-// The free mode's part: its game and tile set.
+// The free mode's part: its game, and the default tile set (a cartridge
+// whose save holds another is set back).
 static int AutoWantGame(void)
 {
-	return lp_auto_run / 3;
+	return lp_auto_run;
 }
 
 static int AutoWantTiles(void)
 {
-	return lp_auto_run % 3;
+	return 0;
 }
 
 // The menu script for the part under way (the menu's rows, lp_winbox.c):

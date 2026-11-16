@@ -51,8 +51,8 @@ void LP_PadMouseDelta(int32_t *dx, int32_t *dy);
 
 #ifdef LP_AUTOPILOT
 // AUTOPILOT=1: the cartridge plays by itself from power-on, with no pad or
-// mouse: ORIGINAL MODE's three games in each of the three tile sets (nine
-// boards, the menu changing them between), then ARCADE MODE's Classic,
+// mouse: a board of each of ORIGINAL MODE's three games in the default
+// tile set (the menu changing the game between), then ARCADE MODE's Classic,
 // Great Wall and Beijing, each through its 30 stages, bonus games, ending
 // and name entry. Each scene's hook sets lp_auto_pad (Loopy GAMEPAD_BTN_*
 // bits) before its LP_PadHoldFrame, which reads it in place of the pad, so
@@ -63,8 +63,8 @@ void LP_PadMouseDelta(int32_t *dx, int32_t *dy);
 // begins, LP_AUTO_PART + part as a part begins, LP_AUTO_END at the end.
 extern uint16_t lp_auto_pad;
 extern uint8_t lp_auto_run;
-#define LP_AUTO_ORIGINAL 9      // parts 0..8: game part / 3, tile set part % 3
-#define LP_AUTO_RUNS 12         // parts 9..11: the arcade's game part - 9
+#define LP_AUTO_ORIGINAL 3      // parts 0..2: the free mode's game, in tile set 0
+#define LP_AUTO_RUNS 6          // parts 3..5: the arcade's game part - 3
 #define LP_AUTO_STAGE 0x40
 #define LP_AUTO_PART 0x70
 #define LP_AUTO_END 0xE5
