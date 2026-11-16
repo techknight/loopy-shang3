@@ -1764,18 +1764,25 @@ static void OverLetter(const uint8_t *src, int X0, int Y0, int X1, int Y1)
 
 		for (s = 0; s < OVER_LETTER_W; ++s) {
 			uint8_t v = row[s];
-			int a, b;
+			int a, b, e = s;
 
 			if (!v)
 				continue;
+			// the source pixels of one colour in a row as one run, filled
+			// by memset (word stores): the byte loop, from the cartridge's
+			// ROM, made the letters 62 ms a frame on the console
+			// (2026-11-15 profile)
+			while (e + 1 < OVER_LETTER_W && row[e + 1] == v)
+				++e;
 			a = ex[s];
-			b = ex[s + 1];
+			b = ex[e + 1];
+			s = e;
 			if (a < cx0)
 				a = cx0;
 			if (b > cx1 + 1)
 				b = cx1 + 1;
-			for (; a < b; ++a)
-				dst[a] = v;
+			if (b > a)
+				memset(dst + a, v, (size_t) (b - a));
 		}
 		acc += OVER_LETTER_H;
 		while (acc >= H) {
@@ -3919,7 +3926,10 @@ int LP_SceneClassic(void)
 			prev_left = game.board.left;
 		}
 
-		if (game.flight.active) {
+		// The game over's zooming letters are the same kind of frame (most
+		// of the screen rewritten, 60 ms and more on the console, 2026-11-15
+		// profile) and take no input: their 330 frames keep the clock too.
+		if (game.flight.active || (over.active && !over.done)) {
 			uint32_t now = LP_ClockMS();
 
 			if (flight_ms == 0)
