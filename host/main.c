@@ -830,6 +830,66 @@ static void FreeMenuCursorTest(void)
 	}
 }
 
+// Every face on the grid is its tile's: cell c holds face f only when
+// tile f - 1 points back at c. Animate visits the tiles' cells instead of
+// walking the grid, which finds the same dying tiles only while this
+// holds; checked on every frame of a game played with matches, undo, the
+// scatter and the piles.
+static int CellsMatchTiles(const sh_board_t *b)
+{
+	unsigned c;
+
+	for (c = 0; c < SH_GRID_CELLS; ++c)
+		if (b->cell[c].face && b->tile[b->cell[c].face - 1].cell != (int16_t) c)
+			return 0;
+	return 1;
+}
+
+static void AnimateInvariantTest(void)
+{
+	static sh_classic_t g;
+	uint32_t layout[SH_LAYOUT_WORDS];
+	sh_rng_t r;
+	sh_cursor_in_t in;
+	uint32_t frame = 0;
+	int i, round, c1, c2, ok = 1;
+
+	TestLayout(layout);
+	sh_rng_seed(&r, 11);
+	memset(&in, 0, sizeof in);
+	in.up = in.down = in.left = in.right = in.l = in.r = in.start = in.cancel = -1;
+	in.pick = -1;
+	sh_classic_start(&g, layout, &r, 0, 1);
+	sh_classic_register(&g);
+	sh_classic_go(&g);
+	for (i = 0; i < 100; ++i)
+		sh_classic_frame(&g, &in, frame++);
+	for (round = 0; round < 12 && FreePair(&g.board, &c1, &c2); ++round) {
+		Match(&g, &in, &frame, c1, c2);
+		ok &= CellsMatchTiles(&g.board);
+		if (round == 3) {
+			sh_classic_menu_undo(&g);
+			sh_classic_frame(&g, &in, frame++);
+		}
+		if (round == 5 || round == 8) {
+			sh_classic_menu_action(&g, round == 5 ? SH_ACT_SCATTER : SH_ACT_SHUFFLE, 0x10, NULL);
+			for (i = 0; i < 2000 && (g.pending || g.state != SH_CL_PLAY); ++i) {
+				if (g.state == SH_CL_SHUFFLE_OUT)
+					in.cancel = 0;
+				sh_classic_frame(&g, &in, frame++);
+				in.cancel = -1;
+				ok &= g.board_hidden || CellsMatchTiles(&g.board);
+			}
+		}
+		for (i = 0; i < 20; ++i) {
+			sh_classic_frame(&g, &in, frame++);
+			ok &= CellsMatchTiles(&g.board);
+		}
+	}
+	CHECK(round >= 6);
+	CHECK(ok);
+}
+
 static void SelfTest(void)
 {
 	sh_rng_t r;
@@ -865,6 +925,7 @@ static void SelfTest(void)
 	StageTest();
 	FreeScatterUndoTest();
 	FreeMenuCursorTest();
+	AnimateInvariantTest();
 }
 
 int main(int argc, char **argv)

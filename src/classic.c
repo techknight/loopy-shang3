@@ -146,16 +146,33 @@ static int SeqStep(sh_tile_t *t, const uint8_t (*seq)[2]);
 // 0) and sounds its SE, and plays it (sub_060293DA) until the terminator
 // turns the counter negative; then it is removed with the PaiDelEffect
 // burst.
+//
+// The drawer walks every cell in order and acts on the dying ones. The
+// port visits only the tiles' cells, in the same ascending cell order, so
+// the events (SE, DELFX, SCOREFX) and the count come out exactly as the
+// walk's: 2,888 cells every frame cost some 6 ms on the console, a third
+// of a field (the 2026-11-15 profile).
 static void Animate(sh_classic_t *g)
 {
 	sh_board_t *b = &g->board;
-	unsigned c;
+	int16_t dying[SH_TILES];
+	unsigned i, j, n = 0;
 
 	g->animating = 0;
-	for (c = SH_GRID_ORIGIN; c < SH_GRID_CELLS; ++c) {
+	for (i = 0; i < SH_TILES; ++i) {
+		int16_t c = b->tile[i].cell;
+
+		if (c < SH_GRID_ORIGIN || b->cell[c].face != i + 1 || (b->cell[c].state & 0x38) != SH_ST_DYING)
+			continue;
+		for (j = n++; j > 0 && dying[j - 1] > c; --j)
+			dying[j] = dying[j - 1];
+		dying[j] = c;
+	}
+	for (j = 0; j < n; ++j) {
+		unsigned c = (unsigned) dying[j];
 		sh_cell_t *k = &b->cell[c];
 
-		if (k->face && (k->state & 0x38) == SH_ST_DYING) {
+		{
 			sh_tile_t *t = &b->tile[k->face - 1];
 			const sh_face_info_t *fi = g->faces ? &g->faces[k->face] : 0;
 

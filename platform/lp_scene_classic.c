@@ -143,6 +143,7 @@ static void ClearCompose(void);
 extern uint32_t dbg_ms_dissolve, dbg_ms_rest;
 #endif
 static void HudCells(void);
+static void HudBarCompose(void);
 static void StageBoardFrame(void);
 static void StageBoardMask(void);
 static void MessageCompose(void);
@@ -956,6 +957,7 @@ static void ComposeClip(void)
 	StageBoardFrame();                       // bucket 0, on top, while it is up
 	StageBoardMask();                        // ... less what its fade has dissolved
 	MenuDraw();                              // the boards, bucket 0
+	HudBarCompose();                         // the timer's bar, under NBG3's plate
 	OverPlate();                             // NBG3's plate over all of it
 	ClearCompose();
 	LP_ProfSubEnd(LP_PH_COMPOSE);
@@ -1808,45 +1810,6 @@ static void OverDraw(void)
 	}
 }
 
-// The track (TimerMask: character 65, an 8x8 cell, stretched to 145x4 with
-// CMDCOLR 0x2210 -- CRAM entry 0x21F, near black) and the bar (Timer:
-// GARC definition 31 stretched to (w+1) x 3), into the framebuffer each
-// frame. Nearest sampling stands in for VDP1's distorted-sprite walk.
-
-// The SH-1 divides in software (hundreds of cycles), so the source
-// columns are stepped with an accumulator instead of c*8/w per pixel.
-static void Stretched(const uint8_t *cell8, int x, int y, int w, int h)
-{
-	uint8_t *fb = LP_Fb();
-	int r, c;
-	int x0 = x < 0 ? -x : 0, x1 = x + w > LP_FB_W ? LP_FB_W - x : w;
-	int sy = 0, ey = 0;
-
-	for (r = 0; r < h; ++r) {
-		const uint8_t *src = cell8 + sy * 8;
-		uint8_t *dst = fb + (y + r) * LP_FB_W + x;
-		int sx = 0, ex = 0;
-
-		if (y + r >= 0 && y + r < LP_FB_H) {
-			for (c = 0; c < x1; ++c) {
-				if (c >= x0 && src[sx])
-					dst[c] = src[sx];
-				ex += 8;
-				while (ex >= w) {
-					ex -= w;
-					++sx;
-				}
-			}
-		}
-		ey += 8;
-		while (ey >= h) {
-			ey -= h;
-			++sy;
-		}
-	}
-	LP_FbTouch(x, y, w, h);
-}
-
 // StageBoard, GameMain frames 3..140: the glyphs
 // spread over 160 px from x = 0x50, the plate at (0xA0, 0x6F), STAGE and
 // the stage number at y = 0x90; bucket 0 (top), drawn into the framebuffer
@@ -1966,17 +1929,47 @@ static void StageBoardFrame(void)
 	}
 }
 
-static void HudBar(void)
+// The timer's bar: the track (TimerMask: character 65, an 8x8 cell,
+// stretched to 145x4 with CMDCOLR 0x2210 -- CRAM entry 0x21F, near black)
+// and the bar (Timer: GARC definition 31 stretched to (w+1) x 3). Nearest
+// sampling stands in for VDP1's distorted-sprite walk. Composed into the
+// board image within the clip and recomposed when the bar changes, about
+// once a second: drawn into the frame every frame it cost 4 ms or more on
+// the console (2026-11-15). The SH-1 divides in software (hundreds of
+// cycles), so the source cells are stepped with accumulators, not 8c / w.
+static void HudBarCompose(void)
 {
-	static uint8_t solid[64];
+	int r, c, w, sx, ex;
+	static const uint8_t rows[3] = { 0, 2, 5 };   // 8r / 3
 
 	if (!STAGE_MODE || !hud_on || timer.frozen)
 		return;
-	if (!solid[0])
-		memset(solid, mask_colour, sizeof solid);
-	Stretched(solid, BAR_X, BAR_Y, 145, 4);
-	if (timer.bar_w >= 0 && timer.bar_on)
-		Stretched(garc_bar, BAR_X, BAR_Y, timer.bar_w + 1, 3);
+	for (r = BAR_Y; r < BAR_Y + 4; ++r) {
+		if (r < clip_y0 || r >= clip_y1)
+			continue;
+		for (c = BAR_X; c < BAR_X + 145; ++c)
+			if (c >= clip_x0 && c < clip_x1)
+				board_img[r * LP_FB_W + c] = mask_colour;
+	}
+	if (timer.bar_w < 0 || !timer.bar_on)
+		return;
+	w = timer.bar_w + 1;
+	for (r = 0; r < 3; ++r) {
+		const uint8_t *src = garc_bar + rows[r] * 8;
+		uint8_t *dst = board_img + (BAR_Y + r) * LP_FB_W + BAR_X;
+
+		if (BAR_Y + r < clip_y0 || BAR_Y + r >= clip_y1)
+			continue;
+		for (c = 0, sx = 0, ex = 0; c < w; ++c) {
+			if (src[sx] && BAR_X + c >= clip_x0 && BAR_X + c < clip_x1)
+				dst[c] = src[sx];
+			ex += 8;
+			while (ex >= w) {
+				ex -= w;
+				++sx;
+			}
+		}
+	}
 }
 
 // ScoreEffect (task 0x06038200): the value sprite rising a quarter pixel
@@ -3293,6 +3286,7 @@ int LP_SceneClassic(void)
 	static uint16_t prev_bj[BJ_GRID];       // Beijing: each cell's state, sub-step and face last frame
 	uint8_t prev_border = 0;
 	uint8_t prev_face_down = 0;
+	uint32_t prev_bar = ~0u;       // the timer bar's state last composed
 
 	// 0x0609E5A0 = option 0x060A0D9E; the demo cycles the sets with its
 	// count (sub_06032494: (count / 4) % 3)
@@ -3645,6 +3639,16 @@ int LP_SceneClassic(void)
 		sh_timer_frame(&timer, gm_frame);
 		if (timer.beep >= 0)
 			LP_SfxBeep(timer.beep);
+		{
+			// the bar lives in the board image: its strip again when it changes
+			uint32_t bar = ((uint32_t) (uint16_t) timer.bar_w << 16) | ((uint32_t) timer.bar_on << 8)
+			             | ((uint32_t) timer.frozen << 4) | (uint32_t) (hud_on != 0);
+
+			if (bar != prev_bar) {
+				prev_bar = bar;
+				ComposeRect(BAR_X, BAR_Y, 145, 4);
+			}
+		}
 		sh_score_frame(&score);
 		sh_topscore_frame(&top, &score);
 		if (hud_on && (score.dirty || top.dirty))
@@ -3942,11 +3946,8 @@ int LP_SceneClassic(void)
 		// The burst (bucket 2) lies under the cursor (NBG0 above the sprites).
 		DelFxFrame();
 		HitFxFrame();
-		if (STAGE_MODE) {
-		HudBar();
-		ScoreFxFrame();
-		OverMask(BAR_X, BAR_Y, 145, 4);      // the bar lies under NBG3's plate
-		}
+		if (STAGE_MODE)
+			ScoreFxFrame();
 #ifdef LP_DEBUG_CLEAR
 		if (clear.active) {
 			// the clear's frame counter as a bar (t / 4 px) at the top left
