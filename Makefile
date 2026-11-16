@@ -132,8 +132,9 @@ VRES ?= 240
 CFLAGS += -DLP_VRES=$(VRES)
 
 # PROFILE=1: the frame-time log. Every frame is timed by phase and filed
-# into the cartridge's SRAM (platform/lp_prof.c), which grows to 32 KB in
-# this build; play on the console, dump the save, read it with
+# into the cartridge's SRAM (platform/lp_prof.c), which grows to 128 KB in
+# this build (the Floopy Drive's most: about 3,000 64-frame windows, an
+# hour or more of play); play on the console, dump the save, read it with
 # tools/shprof.py. Cleared at every boot. PROFFINE=1 (the default) times
 # under the 2 ms tick with ITU1's counter, which LoopyMSE cannot emulate:
 # PROFFINE=0 for an emulator run.
@@ -141,7 +142,7 @@ PROFILE ?= 0
 PROFFINE ?= 1
 ifeq ($(PROFILE),1)
 CFLAGS += -DLP_PROFILE -DLP_TRACE_BOOT
-SRAMSIZE = 32K
+SRAMSIZE = 128K
 ifeq ($(PROFFINE),1)
 CFLAGS += -DLP_PROF_FINE
 endif
