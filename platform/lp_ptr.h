@@ -32,7 +32,16 @@ int LP_PtrMoved(void);
 // The pointer's tip is inside the rectangle (screen pixels).
 int LP_PtrIn(int x, int y, int w, int h);
 
-// The arrow into the framebuffer: the last draw before the present.
+// The arrow into the framebuffer: the last draw before the present. It
+// keeps the pixels it covers.
 void LP_PtrDraw(void);
+
+// For a screen that draws only when it changes: the arrow's old pixels
+// back and the arrow drawn where the pointer is now -- no redraw of the
+// screen for a move. LP_PtrForget after a redraw (the kept pixels are
+// gone); LP_PtrDrawnAt is where it was last drawn (-1 none), to compare.
+void LP_PtrMove(void);
+void LP_PtrForget(void);
+int LP_PtrDrawnAt(void);
 
 #endif

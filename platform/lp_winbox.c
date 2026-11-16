@@ -422,6 +422,14 @@ static void StartClose(ctx_t *c)
 
 // Cancel: SFX 0xF, this column closes with a 14-frame reverse trail onto
 // its quad A, the cursor slides back to the parent's slot in 8 frames.
+// A column took this frame's cancel or Start: the columns inside it do
+// not see it again. With the trails compiled out a closed column's
+// counter is -1 at once, so its parent -- next in the frame's loop -- no
+// longer counted it open and closed on the same press, and so on down: a
+// cancel in the mode list closed the whole menu (a console report,
+// 2026-11-16). The trails' closing counter (9) kept the child open.
+static int wb_consumed;
+
 static void Cancel(ctx_t *c)
 {
 	column_t *col = &wb.col[c->col];
@@ -432,6 +440,7 @@ static void Cancel(ctx_t *c)
 	SlotHere(c);
 	col->open = 0;
 	col->counter = WB_CLOSING;
+	wb_consumed = 1;
 	b.x = (int16_t) c->x;
 	b.y = (int16_t) c->y;
 	b.w = (int16_t) c->w;
@@ -1204,6 +1213,7 @@ void LP_WinBoxFrame(const sh_cursor_in_t *in)
 
 	wb.nreq = 0;
 	wb.in = in;
+	wb_consumed = 0;
 	TrailsFrame();
 	if (wb.suspended)
 		return;
@@ -1251,8 +1261,11 @@ void LP_WinBoxFrame(const sh_cursor_in_t *in)
 				}
 			} else if (c->counter < 12)
 				c->counter++;
-			else
+			else {
 				Handler(col);
+				if (wb_consumed)
+					break;
+			}
 		}
 		return;
 	}

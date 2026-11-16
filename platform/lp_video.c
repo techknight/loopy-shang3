@@ -1015,6 +1015,22 @@ LP_RAMFUNC static void RestoreBand(unsigned b, unsigned lo, unsigned hi)
 	}
 }
 
+// What the clear restores changed the framebuffer too: it goes to the
+// blit with what the frame draws. A frame that redraws everything draws
+// over the same spans, so this costs it nothing; a screen that draws
+// only on a change (the options, the ranking) restored the old text's
+// span and sent only the new one's, and the page kept the old one's tail
+// -- OFF to ON showed ONF, STEREO to MONO MONOEO (a console report,
+// 2026-11-16).
+static void BlitSpan(unsigned band, unsigned lo, unsigned hi)
+{
+	blit_mask |= 1u << band;
+	if (lo < blit_lo[band])
+		blit_lo[band] = (uint16_t) lo;
+	if (hi > blit_hi[band])
+		blit_hi[band] = (uint16_t) hi;
+}
+
 LP_RAMFUNC void LP_FbClear(void)
 {
 	unsigned i, y;
@@ -1034,6 +1050,7 @@ LP_RAMFUNC void LP_FbClear(void)
 			++stat_bands;
 			band_lo[i] = LP_FB_W;
 			band_hi[i] = 0;
+			BlitSpan(i, lo, hi);
 			stat_restore += (hi - lo) * FB_BAND;
 			for (y = 0; y < FB_BAND; ++y)
 				memset(framebuffer + (i * FB_BAND + y) * LP_FB_W + lo, 0, hi - lo);
@@ -1066,6 +1083,7 @@ LP_RAMFUNC void LP_FbClear(void)
 		++stat_bands;
 		band_lo[i] = LP_FB_W;
 		band_hi[i] = 0;
+		BlitSpan(i, lo, hi);
 		if (nskip) {
 			RestoreBand(i, lo, hi);
 			continue;

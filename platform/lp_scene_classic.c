@@ -145,6 +145,7 @@ extern uint32_t dbg_ms_dissolve, dbg_ms_rest;
 #endif
 static void HudCells(void);
 static void HudBarCompose(void);
+static void PauseButtonCompose(void);
 static void StageBoardFrame(void);
 static void StageBoardMask(void);
 static void MessageCompose(void);
@@ -980,6 +981,7 @@ static void ComposeClip(void)
 	StageBoardMask();                        // ... less what its fade has dissolved
 	MenuDraw();                              // the boards, bucket 0
 	HudBarCompose();                         // the timer's bar, under NBG3's plate
+	PauseButtonCompose();                    // the mouse's PAUSE (the port's)
 	OverPlate();                             // NBG3's plate over all of it
 	ClearCompose();
 	LP_ProfSubEnd(LP_PH_COMPOSE);
@@ -1960,6 +1962,23 @@ static void StageBoardFrame(void)
 			x += slot;
 		}
 	}
+}
+
+// The port's PAUSE button for the XN-110, which has no Start (a console
+// request, 2026-11-16): the pause board's own title (GARC definition 5,
+// 40 x 16) at the lower right while a mouse is present in the stage
+// game, where the hand reaches (its clamp keeps it above row 0xDB); a
+// click with the hand on it is Start. The right button with nothing
+// selected does the same (BoardPointer).
+#define PB_X 212
+#define PB_Y 206
+static uint8_t pause_pix[40 * 16];
+
+static void PauseButtonCompose(void)
+{
+	if (!STAGE_MODE || !hud_on || !LP_PadMouse() || clear.active)   // the bonus game follows a clear
+		return;
+	Blit(pause_pix, 40, 16, PB_X, PB_Y);
 }
 
 // The timer's bar: the track (TimerMask: character 65, an 8x8 cell,
@@ -3340,6 +3359,15 @@ static void BoardPointer(sh_cursor_in_t *in)
 		in->cancel = -1;
 		in->start = 0;
 	}
+	// the PAUSE button under the hand (its test point, as the boxes')
+	if (STAGE_MODE && hud_on && in->pick == 0 && game.state == SH_CL_PLAY) {
+		int hx = (game.cursor.x >> 16) - CROP_X, hy = game.cursor.y >> 16;
+
+		if (hx >= PB_X && hx < PB_X + 40 && hy >= PB_Y && hy < PB_Y + 16) {
+			in->pick = -1;
+			in->start = 0;
+		}
+	}
 }
 
 int LP_SceneClassic(void)
@@ -3353,6 +3381,7 @@ int LP_SceneClassic(void)
 	static uint16_t prev_bj[BJ_GRID];       // Beijing: each cell's state, sub-step and face last frame
 	uint8_t prev_border = 0;
 	uint8_t prev_face_down = 0;
+	uint8_t prev_mouse = (uint8_t) LP_PadMouse();
 	uint32_t prev_bar = ~0u;       // the timer bar's state last composed
 
 	// 0x0609E5A0 = option 0x060A0D9E; the demo cycles the sets with its
@@ -3465,6 +3494,7 @@ int LP_SceneClassic(void)
 	stage_board_on = 0;
 	if (STAGE_MODE) {
 		LP_LzUnpack(garc_bar, &sh_garc_lz[31]);
+		LP_LzUnpack(pause_pix, &sh_garc_lz[5]);   // the mouse's PAUSE button
 		StageBoardInit();
 		LP_LzUnpack(scorefx_pix, &sh_scorefx_lz);
 		memset(scorefx, 0, sizeof scorefx);
@@ -3838,6 +3868,11 @@ int LP_SceneClassic(void)
 			prev_hidden = game.board_hidden;
 			restarted = 1;
 		}
+		if (LP_PadMouse() != prev_mouse) {
+			// the PAUSE button comes and goes with the mouse
+			prev_mouse = (uint8_t) LP_PadMouse();
+			ComposeRect(PB_X, PB_Y, 40, 16);
+		}
 		if (game.face_down != prev_face_down) {
 			// Great Wall turns every tile over under its pause and
 			// TryAgain boards; the board's close recomposes before its
@@ -3912,11 +3947,19 @@ int LP_SceneClassic(void)
 						sh_board_visibility_near(&game.board, (unsigned) game.board.tile[i].cell);
 				}
 		{
-			unsigned playing = 0;
+			// The playing sequences: a tile recomposes on the frames its
+			// entry changes (entries last several frames). Past twelve
+			// changing in one frame (the debug clear's forty) one pass is
+			// cheaper. Before 2026-11-16 any frame with over four playing
+			// recomposed the whole board, every frame, whether an entry
+			// changed or not: Beijing's opening removals cost 470 ms a
+			// frame on the console.
+			unsigned changing = 0;
 
 			for (i = 0; i < SH_TILES; ++i)
-				if (game.board.tile[i].cell >= 0 && game.board.tile[i].playing)
-					++playing;
+				if (game.board.tile[i].cell >= 0 && game.board.tile[i].playing &&
+				    game.board.tile[i].cell == prev_cell[i] && game.board.tile[i].seq_index != prev_seq[i])
+					++changing;
 			for (i = 0; i < SH_TILES; ++i) {
 				int16_t c = game.board.tile[i].cell;
 				int16_t seq_now = game.board.tile[i].playing ? game.board.tile[i].seq_index : -1;
@@ -3927,9 +3970,7 @@ int LP_SceneClassic(void)
 					if (c >= 0)
 						ComposeTile((unsigned) c);
 					prev_cell[i] = c;
-				} else if (c >= 0 && game.board.tile[i].playing && playing <= 4) {
-					// the sequence's frame changed (its entries last several
-					// frames: only those recompose)
+				} else if (c >= 0 && game.board.tile[i].playing && changing <= 12) {
 					if (game.board.tile[i].seq_index != prev_seq[i])
 						ComposeTile((unsigned) c);
 				} else if (c >= 0 && game.mode == 1 && (game.board.cell[c].state & 0x38) >= GW_ST_FALL) {
@@ -3937,9 +3978,7 @@ int LP_SceneClassic(void)
 				}
 				prev_seq[i] = seq_now;
 			}
-			// a pair at a time in play; the debug clear sets forty going,
-			// cheaper as one pass
-			if (playing > 4)
+			if (changing > 12)
 				ComposeAll();
 		}
 		if (game.mode == 2) {

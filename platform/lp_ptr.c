@@ -124,6 +124,11 @@ static void Colours(void)
 	}
 }
 
+// The pixels under the arrow where it was last drawn, for a screen that
+// keeps its picture and moves only the pointer (LP_PtrMove).
+static uint8_t under[13][9];
+static int under_x = -1, under_y;
+
 void LP_PtrDraw(void)
 {
 	uint8_t *fb;
@@ -133,6 +138,8 @@ void LP_PtrDraw(void)
 		return;
 	Colours();
 	fb = LP_Fb();
+	under_x = ptr.x;
+	under_y = ptr.y;
 	for (r = 0; r < 13; ++r) {
 		int y = ptr.y + r;
 
@@ -144,6 +151,7 @@ void LP_PtrDraw(void)
 
 			if (x >= LP_FB_W)
 				break;
+			under[r][c] = fb[y * LP_FB_W + x];
 			if (k == '#')
 				fb[y * LP_FB_W + x] = c_dark;
 			else if (k == 'o')
@@ -151,4 +159,29 @@ void LP_PtrDraw(void)
 		}
 	}
 	LP_FbTouch(ptr.x, ptr.y, 9, 13);
+}
+
+void LP_PtrForget(void)
+{
+	under_x = -1;
+}
+
+int LP_PtrDrawnAt(void)
+{
+	return under_x < 0 ? -1 : under_y * LP_FB_W + under_x;
+}
+
+void LP_PtrMove(void)
+{
+	uint8_t *fb = LP_Fb();
+	int r, c;
+
+	if (under_x >= 0) {
+		for (r = 0; r < 13 && under_y + r < LP_FB_H; ++r)
+			for (c = 0; c < 9 && under_x + c < LP_FB_W; ++c)
+				fb[(under_y + r) * LP_FB_W + under_x + c] = under[r][c];
+		LP_FbTouch(under_x, under_y, 9, 13);
+		under_x = -1;
+	}
+	LP_PtrDraw();
 }

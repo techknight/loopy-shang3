@@ -62,7 +62,7 @@ static struct {
 // What the screen last drew from (the loop redraws when it changes).
 typedef struct {
 	uint8_t page, armed, blink, ptr_on;
-	int16_t item, ptr_x, ptr_y;
+	int16_t item;
 	uint8_t option[sizeof lp_game.option];
 } shown_t;
 static shown_t shown;
@@ -119,16 +119,19 @@ LP_RAMFUNC static void Sprite(unsigned def, int x, int y, unsigned bank, int at)
 static void Shadow(int x, int y)
 {
 	int sx = x - CROP_X, r, c;
+	int w = sh_conf_def[DEF_PANEL].w, h = sh_conf_def[DEF_PANEL].h;
+	int c0 = sx < 0 ? -sx : 0, c1 = sx + w > LP_FB_W ? LP_FB_W - sx : w;
 	uint8_t *fb = LP_Fb();
 
-	for (r = 0; r < sh_conf_def[DEF_PANEL].h; ++r) {
-		uint8_t *dst = fb + (y + r) * LP_FB_W;
+	// the row's clip once, not a test a pixel (the key page's two
+	// shadows were most of its slow frames on the console)
+	for (r = 0; r < h; ++r) {
+		uint8_t *dst = fb + (y + r) * LP_FB_W + sx;
 
-		for (c = 0; c < sh_conf_def[DEF_PANEL].w; ++c)
-			if (sx + c >= 0 && sx + c < LP_FB_W)
-				dst[sx + c] = sh_conf_shadow[dst[sx + c]];
+		for (c = c0; c < c1; ++c)
+			dst[c] = sh_conf_shadow[dst[c]];
 	}
-	LP_FbTouch(sx < 0 ? 0 : sx, y, sh_conf_def[DEF_PANEL].w, sh_conf_def[DEF_PANEL].h);
+	LP_FbTouch(sx < 0 ? 0 : sx, y, w, h);
 }
 
 static unsigned ItemBank(int item, unsigned own)
@@ -382,8 +385,14 @@ static void ConfFrame(const sh_cursor_in_t *in)
 // cancel, as on the pad.
 static void ConfPointer(sh_cursor_in_t *in)
 {
+	static uint8_t play_next;            // a test row stepped: play it next frame
 	int k, over = -1;
 
+	if (play_next) {
+		play_next = 0;
+		if (in->pick != 0 && in->cancel != 0)
+			in->pick = 0;
+	}
 	if (cm.page) {
 		if (in->pick == 0 && LP_PtrIn(40 - CROP_X, 72, 96, 152)) {
 			in->pick = -1;
@@ -405,6 +414,10 @@ static void ConfPointer(sh_cursor_in_t *in)
 	else if (sh_conf_item[over].count != 0 && LP_PtrX() >= 168 - CROP_X) {
 		in->pick = -1;
 		in->right = 0;
+		// MUSIC TEST / SOUND TEST: the number stepped is also played (a
+		// click that only counted played nothing -- a console report)
+		if (over == ITEM_BGM_TEST || over == ITEM_SE_TEST)
+			play_next = 1;
 	}
 }
 
@@ -469,8 +482,6 @@ int LP_SceneConfig(void)
 			now.blink = (uint8_t) (cm.page && (frames & 0x18) != 0);
 			now.item = cm.item;
 			now.ptr_on = (uint8_t) LP_PtrOn();
-			now.ptr_x = (int16_t) LP_PtrX();
-			now.ptr_y = (int16_t) LP_PtrY();
 			memcpy(now.option, lp_game.option, sizeof now.option);
 			if (!shown_ok || memcmp(&now, &shown, sizeof now) != 0) {
 				memcpy(&shown, &now, sizeof now);
@@ -480,7 +491,13 @@ int LP_SceneConfig(void)
 					DrawOptions();
 				else
 					DrawKeys();
+				LP_PtrForget();
 				LP_PtrDraw();
+			} else if (LP_PtrOn() && LP_PtrDrawnAt() != LP_PtrY() * LP_FB_W + LP_PtrX()) {
+				// the pointer alone moved: its old pixels back, no redraw
+				// (the key page's shadows made every move a slow frame,
+				// a console report)
+				LP_PtrMove();
 			}
 		}
 		LP_VideoPresent();
