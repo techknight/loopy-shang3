@@ -21,9 +21,11 @@ find something that differs, it is a bug and worth reporting.
   free mode's menu opens 10 pixels further right so its first column
   clears the edge. The hand may hang off the right edge so the last
   column of tiles stays in reach.
-- **Four pieces of art are resampled to fit** rather than cut: the
-  SHANGHAI logo on the title, the options screen's footer, and the
-  ending's certificate and credits.
+- **Four pieces of art are narrowed to fit** rather than cut: the
+  SHANGHAI logo on the title, the options screen's footer and the
+  ending's certificate are resampled; the ending's credits lose, in each
+  line, the columns their letters miss most (one near every seventh), so
+  the text stays whole.
 - **240 lines**, as the original.
 - The Saturn's backup-memory screen before the title is not shown; the
   Loopy has one save device.
