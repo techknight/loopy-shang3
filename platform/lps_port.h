@@ -42,16 +42,38 @@
 
 /* Interrupt-masking hooks.
  *
- * These are deliberately empty. The byte queue is single-producer /
- * single-consumer with volatile uint8_t indices: the main line only ever moves
- * the head, the tick only ever moves the tail, and a byte store is atomic with
- * respect to an interrupt taken between instructions. That has held up on
- * hardware.
+ * The byte queue's indices alone would be safe single-producer /
+ * single-consumer, but the queue is not single-producer: LPS_Tick runs from
+ * the 500 Hz clock interrupt and its sequencer and effect engine write MIDI
+ * messages, the sounding maps and the effect list, while the main line's
+ * calls (LPS_SfxPlay, LPS_MusicPlay, ...) write the same. A tick taken in the
+ * middle of a main-line message interleaves the two, or loses a byte: a note
+ * left droning, a channel on the wrong timbre until its next program change
+ * (loopy-attorney's sound audit, 2026-09-28). So each main-line entry point
+ * holds interrupts off for its few microseconds, less than a tick.
  *
- * They exist as macros anyway so that a game running LPS_Tick from a different
- * priority level than its sound calls -- or on a future multi-core target -- has
- * somewhere to put the fix without editing the logic.
+ * ENTER declares a local: one per function, at the top of a block. The mask
+ * is saved and restored, so nested sections (a guarded call made from the
+ * tick, or from another guarded call) are harmless.
  */
+#if !LPS_HOST && !defined(LPS_CRIT_ENTER)
+static inline uint32_t LPS_IrqBlock(void)
+{
+	uint32_t sr, masked;
+
+	__asm__ __volatile__ ("stc sr,%0" : "=r" (sr));
+	masked = sr | 0x000000F0u;
+	__asm__ __volatile__ ("ldc %0,sr" : : "r" (masked));
+	return sr;
+}
+
+static inline void LPS_IrqRestore(uint32_t sr)
+{
+	__asm__ __volatile__ ("ldc %0,sr" : : "r" (sr));
+}
+#define LPS_CRIT_ENTER() uint32_t lps_crit_sr_ = LPS_IrqBlock()
+#define LPS_CRIT_EXIT() LPS_IrqRestore(lps_crit_sr_)
+#endif
 #ifndef LPS_CRIT_ENTER
 #define LPS_CRIT_ENTER() ((void) 0)
 #endif

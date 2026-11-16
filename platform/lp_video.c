@@ -31,6 +31,7 @@
 #include "loopy.h"
 
 #include "lp_platform.h"
+#include "lp_input.h"
 #include "lp_prof.h"
 #include "lp_video.h"
 
@@ -1678,9 +1679,60 @@ void LP_VideoBlit(void)
 #endif
 }
 
+// The controller scan follows the device (loopy-attorney's decision D1,
+// measured on a console by loopy-maniac, 2026-08-12): with both scan bits
+// set the XN-110's delta counters never count -- 0 against 2,706 for the
+// same motion under a mouse-only scan -- so once a mouse is present the
+// scan drops to the mouse alone, and back to both (the mode that can see
+// either arrive) when it goes. LoopyMSE-mouse models the same.
+// bios_vdpMode() reprograms the VDP, so every register LP_VideoInit sets
+// is set again: the fixed ones here, the rest from their shadows at the
+// next present (aux_dirty brings back BM1 and its LAYER_CTRL bit).
+static void ScanMouse(int mouse_only)
+{
+	bios_vdpMode(mouse_only ? CONTROL_MODE_MOUSE
+	                        : CONTROL_MODE_GAMEPAD | CONTROL_MODE_MOUSE,
+	             LP_FB_H == 240 ? VIDEO_HEIGHT_240P : VIDEO_HEIGHT_224P);
+	VDP.BG_CTRL = (uint16_t) ((3u << 1) | BG_TILESIZE(0, 0));
+	VDP.CHARBASE = 0;
+	VDP.BM_SCROLLX[0] = 0;
+	// the page on show: the last flip showed back_page, then swapped it
+	// unless BM1 is open
+	VDP.BM_SCROLLY[0] = (uint16_t) ((PAGE_SCROLLY(aux_on ? back_page : back_page ^ 1) + fb_display_shift) & 511);
+	VDP.BM_SCREENX[0] = 0;
+	VDP.BM_SCREENY[0] = 0;
+	VDP.BM_WIDTH[0] = LP_FB_W - 1;
+	VDP.BM_HEIGHT[0] = LP_FB_H - 1;
+	VDP.BM_CTRL = BM_MODE_8BPP_SHARED;
+	VDP.BM_SUBPAL = BM_SUBPAL(0, 0, 0, 0);
+	VDP.BLEND = BLEND_MATH;
+	VDP.SCREENPRIO = BLEND_MATH_ADD | SCREEN_A_ENABLE
+	               | PRIORITY_BM_A | PRIORITY_BG0_A | PRIORITY_OBJ0_A;
+	VDP.LAYER_CTRL = LAYER_SCREEN(LAYER_SCREEN_A, LAYER_SCREEN_A,
+	                              LAYER_SCREEN_A, LAYER_SCREEN_A)
+	               | LAYER_ENABLE_BG0 | LAYER_ENABLE_BG1
+	               | LAYER_ENABLE_OBJ0 | LAYER_ENABLE_OBJ1
+	               | LAYER_ENABLE_BM0;
+	backdrop_dirty = 1;
+	bg_dirty[0] = bg_dirty[1] = 0xFFFFFFFFu;
+	scroll_dirty = 1;
+	pal_dirty = 1;
+	obj_dirty = 1;
+	oam_dirty = 1;
+	aux_dirty = 1;
+}
+
 void LP_VideoFlip(void)
 {
 	unsigned i;
+	static int scan_mouse_only;
+
+	// The boot scan is both kinds, the only mode that can see a mouse
+	// arrive; it follows what the input sampler has settled on.
+	if (!!LP_MousePresent() != scan_mouse_only) {
+		scan_mouse_only = !!LP_MousePresent();
+		ScanMouse(scan_mouse_only);
+	}
 
 	// bios_vsync() also refreshes biosvar_gamepad, and it is the frame sync
 	// that works on real hardware -- the vblank IRQ1 does not fire there.

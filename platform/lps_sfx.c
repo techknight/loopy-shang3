@@ -7,6 +7,7 @@
 #include "lps_sfx.h"
 
 #include "lps_midi.h"
+#include "lps_port.h"
 #include "lps_voice.h"
 
 typedef struct {
@@ -84,15 +85,19 @@ static uint8_t gesture_channels(const lps_gesture_t *g)
 
 void LPS_SfxSetBank(const lps_sfxbank_t *b)
 {
+	LPS_CRIT_ENTER();
 	bank = b;
 	n_pending = 0;
+	LPS_CRIT_EXIT();
 }
 
 void LPS_SfxEnable(int on)
 {
+	LPS_CRIT_ENTER();
 	if (!on && enabled)
 		LPS_SfxSilence();
 	enabled = on ? 1 : 0;
+	LPS_CRIT_EXIT();
 }
 
 uint16_t LPS_SfxRefused(void)
@@ -111,8 +116,10 @@ static void release_voice(uint8_t ch)
 void LPS_SfxSilence(void)
 {
 	uint8_t ch;
-	uint8_t mask = LPS_VoiceSfxMask();
+	uint8_t mask;
+	LPS_CRIT_ENTER();
 
+	mask = LPS_VoiceSfxMask();
 	n_pending = 0;
 	for (ch = 0; ch < LPS_CHANNELS; ch++) {
 		if (!(mask & (1u << ch)))
@@ -124,9 +131,10 @@ void LPS_SfxSilence(void)
 		voice[ch].sounding = 0;
 	}
 	LPS_VoiceRelease(mask);
+	LPS_CRIT_EXIT();
 }
 
-int LPS_SfxPlay(uint16_t id)
+static int sfx_play(uint16_t id)
 {
 	const lps_gesture_t *g;
 	uint8_t chans;
@@ -159,6 +167,27 @@ int LPS_SfxPlay(uint16_t id)
 	hold_ms = (uint16_t) (g->dur8 * LPS_SFX_TICK_MS + LPS_SFX_TICK_MS);
 	if (!LPS_VoiceClaim(chans, g->priority, hold_ms))
 		return 0; /* lps_voice counts this refusal itself */
+
+	/* The gesture this one displaces goes whole: the steps it had still to
+	 * take on these channels would otherwise fire over the new one (its later
+	 * notes struck, its bends applied to the new note), and its notes are
+	 * about to be killed by the program change anyway (loopy-attorney's
+	 * sound audit, 2026-09-28). */
+	i = 0;
+	while (i < n_pending) {
+		if (pending[i].ch != 0xFF && (chans & (1u << pending[i].ch))) {
+			pending[i] = pending[--n_pending];
+			continue;
+		}
+		i++;
+	}
+	{
+		uint8_t ch;
+
+		for (ch = 0; ch < LPS_CHANNELS; ch++)
+			if (chans & (1u << ch))
+				voice[ch].release_tick = 0;
+	}
 
 	/* Clear each channel before use, and select its timbre in the same two
 	 * bytes.
@@ -229,6 +258,19 @@ int LPS_SfxPlay(uint16_t id)
 		p->gate8 = n->gate8;
 	}
 	return 1;
+}
+
+/* The main-line calls run with interrupts held off (lps_port.h,
+ * LPS_CRIT_*): LPS_SfxTick, from the clock interrupt, works the same
+ * pending list and channels. */
+int LPS_SfxPlay(uint16_t id)
+{
+	int r;
+
+	LPS_CRIT_ENTER();
+	r = sfx_play(id);
+	LPS_CRIT_EXIT();
+	return r;
 }
 
 void LPS_SfxTick(uint16_t elapsed_ms)

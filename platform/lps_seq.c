@@ -21,6 +21,7 @@
 #include "lps_seq.h"
 
 #include "lps_midi.h"
+#include "lps_port.h"
 #include "lps_voice.h"
 
 /* Fade stages, as fractions of the fade duration.
@@ -63,7 +64,9 @@ static void rewind_to(uint16_t ev)
 	next_ms = pos_ms + (ev < song->n_events ? song->evs[ev].dt : 0);
 }
 
-void LPS_MusicPlay(const lps_song_t *s)
+/* The main-line calls below run with interrupts held off (lps_port.h,
+ * LPS_CRIT_*): the tick writes the same MIDI queue and channel state. */
+static void music_play(const lps_song_t *s)
 {
 	uint8_t ch;
 
@@ -91,15 +94,24 @@ void LPS_MusicPlay(const lps_song_t *s)
 	playing = 1;
 }
 
+void LPS_MusicPlay(const lps_song_t *s)
+{
+	LPS_CRIT_ENTER();
+	music_play(s);
+	LPS_CRIT_EXIT();
+}
+
 void LPS_MusicStop(void)
 {
+	LPS_CRIT_ENTER();
 	playing = 0;
 	silence_song_channels();
 	song = 0;
 	fade_left = 0;
+	LPS_CRIT_EXIT();
 }
 
-void LPS_MusicPause(int p)
+static void music_pause(int p)
 {
 	if (!song)
 		return;
@@ -114,16 +126,25 @@ void LPS_MusicPause(int p)
 	}
 }
 
+void LPS_MusicPause(int p)
+{
+	LPS_CRIT_ENTER();
+	music_pause(p);
+	LPS_CRIT_EXIT();
+}
+
 void LPS_MusicFadeOut(uint16_t ms)
 {
-	if (!song || !playing)
-		return;
-	if (!ms) {
-		LPS_MusicStop();
-		return;
+	LPS_CRIT_ENTER();
+	if (song && playing) {
+		if (!ms)
+			LPS_MusicStop();
+		else {
+			fade_total = ms;
+			fade_left = ms;
+		}
 	}
-	fade_total = ms;
-	fade_left = ms;
+	LPS_CRIT_EXIT();
 }
 
 int LPS_MusicPlaying(void)

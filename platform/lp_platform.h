@@ -43,12 +43,18 @@ void LP_SoundTick(void);
 // listening, and emulators need not model the SCI at all). BM0's buffer
 // control register is a harmless scratch register that emulators log on
 // write, so writing marker values to it gives a trace that survives even a
-// hard hang. Compiled out unless LP_TRACE_BOOT is defined.
+// hard hang. Compiled out unless LP_TRACE_BOOT is defined (PROFILE=1,
+// AUTOPILOT=1 and TRACE=1 builds).
+//
+// The register is not a scratch one: its bit 8 turns on BM0's colour
+// buffer, and every pixel of colour 0xFF then shows the last colour on its
+// line below the low byte's threshold. The markers carry bit 8 clear
+// (loopy-pbob found 0x100 + n blacking out its profile build's art).
 #ifdef LP_TRACE_BOOT
 #include "loopy.h"
-#define LP_TRACE(n) (VDP.BM_COL_LATCH[0] = 0x100 + (n))
-// Emit an arbitrary 16-bit value on the same channel.
-#define LP_TRACE_RAW(v) (VDP.BM_COL_LATCH[0] = (uint16_t) (v))
+#define LP_TRACE(n) (VDP.BM_COL_LATCH[0] = (uint16_t) ((n) & 0xFF))
+// Emit an arbitrary value on the same channel, bit 8 likewise clear.
+#define LP_TRACE_RAW(v) (VDP.BM_COL_LATCH[0] = (uint16_t) ((v) & 0xFF))
 #else
 #define LP_TRACE(n) ((void) 0)
 #define LP_TRACE_RAW(v) ((void) 0)

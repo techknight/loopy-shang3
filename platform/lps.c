@@ -143,7 +143,9 @@ uint32_t LPS_Millis(void)
 
 void LPS_PanicAll(void)
 {
+	LPS_CRIT_ENTER();
 	LPS_MidiPanic();
+	LPS_CRIT_EXIT();
 }
 
 uint8_t LPS_MusicChannels(void)
