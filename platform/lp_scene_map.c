@@ -59,6 +59,7 @@ static uint8_t map_pix[SH_MAP_W * SH_MAP_H];
 static uint8_t spr_pix[SH_MAP_SPR_RAW];
 static uint8_t cell_pix[SH_MAP_CELLS * 64];
 static uint8_t frame_img[LP_FB_W * LP_FB_H];     // the frame composed, 0 where it is open
+static uint16_t gap_a[LP_FB_H], gap_b[LP_FB_H];   // each row's widest frame-free run [a, b)
 static uint16_t cur_pal[256];
 static lp_colramp_t fade;                        // colour offset set A: the scene's fade in and out
 static int off_a[3];
@@ -131,6 +132,8 @@ LP_RAMFUNC static void SpriteAt(unsigned def, int sx, int sy)
 		const uint8_t *f = frame_img + (sy + r) * LP_FB_W + sx + x0;
 		uint8_t *dst = fb + (sy + r) * LP_FB_W + sx + x0;
 
+		if (sx + x0 >= gap_a[sy + r] && sx + x1 <= gap_b[sy + r])
+			continue;                    // no frame pixel under this row
 		for (c = x0; c < x1; ++c, ++f, ++dst)
 			if (*f)
 				*dst = *f;
@@ -192,6 +195,29 @@ static void FrameCompose(void)
 				}
 			}
 		}
+	// Each row's widest run with no frame pixel: a sprite row inside it
+	// needs no frame laid back over it (the map's frame is mostly a
+	// border; the pass over every sprite row was a large part of the
+	// map's 16-19 ms of draws on the console, 2026-11-15 profile).
+	for (r = 0; r < LP_FB_H; ++r) {
+		const uint8_t *f = frame_img + r * LP_FB_W;
+		int best_a = 0, best_b = 0, a = -1;
+
+		for (c = 0; c <= LP_FB_W; ++c) {
+			if (c < LP_FB_W && !f[c]) {
+				if (a < 0)
+					a = c;
+				continue;
+			}
+			if (a >= 0 && c - a > best_b - best_a) {
+				best_a = a;
+				best_b = c;
+			}
+			a = -1;
+		}
+		gap_a[r] = (uint16_t) best_a;
+		gap_b[r] = (uint16_t) best_b;
+	}
 }
 
 // The map's window at the scroll: map columns s = scroll + MAP_CROP_X ..
@@ -342,13 +368,57 @@ static void PasswordDraw(void)
 // and the free mode re-entered (0x0609E59D).
 static uint8_t message_on;
 
+// The messages at the original's (160, 197), in the port's columns (the
+// map's crop taken off, as for every other sprite here; it was missing
+// and the message sat 32 px right, its end off the screen -- a console
+// report, 2026-11-15). Definition 7, PRESS START BUTTON TO SELECT STAGE,
+// is 272 px, 34 characters of 8, and the frame leaves the port 228
+// (x 14..241): it is drawn without BUTTON and its space, characters 12..18
+// -- PRESS START TO SELECT STAGE, 216 px, centred.
+#define MSG_CUT0 12
+#define MSG_CUT1 18
 static void MessageDraw(void)
 {
+	const sh_def_t *d = &sh_map_def[7];
+	int ch, x, w, r, c;
+	uint8_t *fb = LP_Fb();
+
 	if (!message_on)
 		return;
 	if (mm.selecting && !(mm.counter & 0x10))
 		return;
-	Sprite(mm.selecting ? 8 : 7, 160, 197);
+	if (mm.selecting) {
+		Sprite(8, 160 - MAP_CROP_X, 197);
+		return;
+	}
+	w = d->w - (MSG_CUT1 - MSG_CUT0 + 1) * 8;
+	x = (LP_FB_W - w) / 2;
+	for (ch = 0; ch < d->w / 8; ++ch) {
+		if (ch >= MSG_CUT0 && ch <= MSG_CUT1)
+			continue;
+		for (r = 0; r < d->h; ++r) {
+			const uint8_t *s = spr_pix + d->off + r * d->w + ch * 8;
+			uint8_t *dst = fb + (197 + d->hy + r) * LP_FB_W + x;
+
+			for (c = 0; c < 8; ++c)
+				if (s[c])
+					dst[c] = s[c];
+		}
+		x += 8;
+	}
+	// the frame above it, as SpriteAt puts it over every sprite here
+	x = (LP_FB_W - w) / 2;
+	for (r = 0; r < d->h; ++r) {
+		const uint8_t *f = frame_img + (197 + d->hy + r) * LP_FB_W + x;
+		uint8_t *dst = fb + (197 + d->hy + r) * LP_FB_W + x;
+
+		if (x >= gap_a[197 + d->hy + r] && x + w <= gap_b[197 + d->hy + r])
+			continue;
+		for (c = 0; c < w; ++c)
+			if (f[c])
+				dst[c] = f[c];
+	}
+	LP_FbTouch(x, 197 + d->hy, w, d->h);
 }
 
 // --- MapMain ------------------------------------------------------------------------

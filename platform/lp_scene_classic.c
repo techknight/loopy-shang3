@@ -1001,7 +1001,11 @@ static void ComposeRect(int x, int y, int w, int h)
 	if (clip_x1 <= clip_x0 || clip_y1 <= clip_y0)
 		return;
 	ComposeClip();
-	LP_FbBackdrop(board_img);
+	// Only this rectangle of the backdrop changed: its bands go to both
+	// pages and the clear restores it. LP_FbBackdrop declared the whole
+	// image new, a full restore and blit after every recompose (12.4 +
+	// 9.3 ms on the console, 2026-11-15 profile).
+	LP_FbBackdropMark(clip_x0, clip_y0, clip_x1 - clip_x0, clip_y1 - clip_y0);
 	LP_FbTouch(clip_x0, clip_y0, clip_x1 - clip_x0, clip_y1 - clip_y0);
 }
 

@@ -58,6 +58,15 @@ static struct {
 	uint8_t armed;           // +0x54: the reset gesture armed
 } cm;
 
+// What the screen last drew from (the loop redraws when it changes).
+typedef struct {
+	uint8_t page, armed, blink;
+	int16_t item;
+	uint8_t option[sizeof lp_game.option];
+} shown_t;
+static shown_t shown;
+static uint8_t shown_ok;
+
 static void PalSet(unsigned i, uint16_t c)
 {
 	cur_pal[i] = c;
@@ -378,6 +387,7 @@ int LP_SceneConfig(void)
 	memset(&cm, 0, sizeof cm);
 	cm.item = lp_game.conf_item < SH_CONF_ITEMS ? lp_game.conf_item : 0;
 	cm.rep_ud = cm.rep_lr = -1;
+	shown_ok = 0;
 	frames = 0;
 	for (k = 0; k < 3; ++k)
 		off_a[k] = -31;
@@ -407,13 +417,30 @@ int LP_SceneConfig(void)
 		}
 		if (pal_dirty)
 			Palette();
-		LP_FbClear();
-		// the last submitted frame stays on the VDP1 framebuffer through
-		// the exit fade: keep drawing
-		if (!cm.page)
-			DrawOptions();
-		else
-			DrawKeys();
+		{
+			// Redrawn only when what it shows changes: the whole screen
+			// of sprites every frame cost 51 ms on the console, three
+			// fields a frame (2026-11-15 profile). An unchanged frame
+			// leaves the framebuffer as it is: the last submitted frame
+			// stays through the exit fade, as VDP1's does.
+			shown_t now;
+
+			memset(&now, 0, sizeof now);
+			now.page = cm.page;
+			now.armed = cm.armed;
+			now.blink = (uint8_t) (cm.page && (frames & 0x18) != 0);
+			now.item = cm.item;
+			memcpy(now.option, lp_game.option, sizeof now.option);
+			if (!shown_ok || memcmp(&now, &shown, sizeof now) != 0) {
+				memcpy(&shown, &now, sizeof now);
+				shown_ok = 1;
+				LP_FbClear();
+				if (!cm.page)
+					DrawOptions();
+				else
+					DrawKeys();
+			}
+		}
 		LP_VideoPresent();
 		if (cm.exiting && !fade.active) {
 			lp_game.conf_item = (uint8_t) cm.item;

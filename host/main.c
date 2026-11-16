@@ -830,6 +830,87 @@ static void FreeMenuCursorTest(void)
 	}
 }
 
+#ifdef SH_HAVE_LAYOUTS
+// sub_0604026C as the port first had it: the free list over the whole
+// grid for every pair. sh_board_deal now walks only the filled cells;
+// the boards must come out the same, pair for pair.
+static void DealReference(sh_board_t *b, const uint32_t layout[SH_LAYOUT_WORDS],
+                          sh_rng_t *rng, unsigned option)
+{
+	unsigned n, i, k;
+
+	memset(b->facegrid, 0, sizeof b->facegrid);
+	for (i = 0; i < SH_TILES; ++i) {
+		b->tile[i].death = 0;
+		b->tile[i].cell = -1;
+		b->tile[i].vis = 0;
+		b->tile[i].points = 0;
+	}
+	b->left = 0;
+restart:
+	memset(b->cell, 0, sizeof b->cell);
+	n = 0;
+	{
+		int layer, row, col;
+
+		for (layer = 0; layer < SH_LAYERS; ++layer)
+			for (row = 0; row < SH_LAYOUT_ROWS; ++row) {
+				uint32_t w = layout[layer * SH_LAYOUT_ROWS + row];
+
+				for (col = 0; col < SH_LAYOUT_COLS; ++col)
+					if (w & (1u << (31 - col)))
+						b->cell[SH_CELL(layer, row, col)].face = (uint8_t) ++n;
+			}
+	}
+	b->ntiles = (uint8_t) n;
+	k = 0;
+	{
+		unsigned pairs_left = n / 2;
+
+		while (pairs_left > 0) {
+			unsigned m = sh_board_free_list(b);
+			unsigned a, c;
+
+			if (m < 2)
+				goto restart;
+			a = (sh_rng_next(rng) * m) >> 16;
+			c = (sh_rng_next(rng) * (m - 1)) >> 16;
+			if (c == a)
+				++c;
+			b->pairs[k++] = b->freelist[a];
+			b->cell[b->freelist[a]].face = 0;
+			b->pairs[k++] = b->freelist[c];
+			b->cell[b->freelist[c]].face = 0;
+			--pairs_left;
+		}
+	}
+	sh_board_facelist(b->facelist, n, rng, option);
+	for (i = 0; i < n; ++i)
+		b->facegrid[b->pairs[i]] = b->facelist[i];
+}
+
+static void DealEquivalenceTest(void)
+{
+	static sh_board_t a, b;
+	sh_rng_t ra, rb;
+	unsigned layout, seed;
+	int same = 1;
+
+	for (layout = 0; layout < 30; ++layout)
+		for (seed = 0; seed < 4; ++seed) {
+			sh_rng_seed(&ra, seed * 7 + layout);
+			sh_rng_seed(&rb, seed * 7 + layout);
+			sh_board_deal(&a, sh_layout_classic[layout], &ra, seed % 3);
+			DealReference(&b, sh_layout_classic[layout], &rb, seed % 3);
+			if (memcmp(a.facegrid, b.facegrid, sizeof a.facegrid) ||
+			    memcmp(a.pairs, b.pairs, sizeof a.pairs) || ra.i != rb.i ||
+			    sh_rng_next(&ra) != sh_rng_next(&rb))
+				same = 0;
+		}
+	CHECK(same);
+}
+#endif
+
 // Every face on the grid is its tile's: cell c holds face f only when
 // tile f - 1 points back at c. Animate visits the tiles' cells instead of
 // walking the grid, which finds the same dying tiles only while this
@@ -926,6 +1007,9 @@ static void SelfTest(void)
 	FreeScatterUndoTest();
 	FreeMenuCursorTest();
 	AnimateInvariantTest();
+#ifdef SH_HAVE_LAYOUTS
+	DealEquivalenceTest();
+#endif
 }
 
 int main(int argc, char **argv)

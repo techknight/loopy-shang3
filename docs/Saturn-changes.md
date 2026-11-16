@@ -15,7 +15,9 @@ find something that differs, it is a bug and worth reporting.
   The player label, the help and undo boxes and the MISS counter move in
   from the left edge. The stage-clear banner and stamp keep their
   distance to the nearest edge. The map's frame keeps its ornaments at the
-  screen's edges; STAGE and PASSWORD share two rows instead of one. The
+  screen's edges; STAGE and PASSWORD share two rows instead of one, and
+  its PRESS START BUTTON TO SELECT STAGE loses the word BUTTON to fit
+  inside the frame. The
   free mode's menu opens 10 pixels further right so its first column
   clears the edge. The hand may hang off the right edge so the last
   column of tiles stays in reach.

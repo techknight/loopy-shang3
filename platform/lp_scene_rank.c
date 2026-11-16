@@ -66,6 +66,17 @@ static struct {
 	int16_t held;            // +0x52: Left / Right hold frames, -1 idle
 } rm;
 
+// What Draw last drew from: the table, the blink, the name being typed,
+// the seconds (the loop redraws when it changes).
+typedef struct {
+	lp_rank_t table[5];
+	uint8_t mode, new_rank, blink, nm_on, naming;
+	int8_t ch[4];
+	int16_t slot, rank, secs;
+} shown_t;
+static shown_t shown;
+static uint8_t shown_ok;
+
 static void PalSet(unsigned i, uint16_t c)
 {
 	cur_pal[i] = c;
@@ -298,6 +309,7 @@ int LP_SceneRank(void)
 	memset(pic_pix, 0, sizeof pic_pix);
 	LP_LzUnpack(pic_pix + PIC_Y * SH_RANK_PIC_W, &sh_rank_pic_lz);
 	memset(&rm, 0, sizeof rm);
+	shown_ok = 0;
 	rm.timer = 3660;
 	if (lp_game.new_rank) {
 		rm.nm_on = 1;
@@ -348,8 +360,33 @@ int LP_SceneRank(void)
 		}
 		if (pal_dirty)
 			Palette();
-		LP_FbClear();
-		Draw();
+		{
+			// Redrawn only when what it shows changes: the table every
+			// frame cost 69 ms on the console, three fields a frame
+			// (2026-11-15 profile).
+			shown_t now;
+			unsigned m = lp_game.mode < 3 ? lp_game.mode : 0;
+
+			memset(&now, 0, sizeof now);
+			memcpy(now.table, lp_game.rank[m], sizeof now.table);
+			now.mode = (uint8_t) m;
+			now.new_rank = lp_game.new_rank;
+			now.blink = (uint8_t) ((frames & 2) != 0);
+			now.nm_on = rm.nm_on;
+			now.naming = rm.naming;
+			memcpy(now.ch, rm.ch, sizeof now.ch);
+			now.slot = rm.slot;
+			now.rank = rm.rank;
+			now.secs = (int16_t) (rm.timer >= 0 && rm.naming ? rm.timer / 60 : -1);
+			if (!lp_game.new_rank && !rm.nm_on)
+				now.blink = 0;           // nothing blinks
+			if (!shown_ok || memcmp(&now, &shown, sizeof now) != 0) {
+				memcpy(&shown, &now, sizeof now);
+				shown_ok = 1;
+				LP_FbClear();
+				Draw();
+			}
+		}
 		LP_VideoPresent();
 		if (rm.exiting && !fade.active)
 			return rm.next;

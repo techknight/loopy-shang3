@@ -27,44 +27,45 @@ static unsigned Draw(sh_rng_t *rng, unsigned n)
 // sub_06040480: the generation-time free test, in layer, row, col scan
 // order. A cell with a face (or id), not dying, with nothing in the nine
 // cells above it (or on layer 4), and with one side's three cells clear.
+static int GenFree(const sh_board_t *b, unsigned c, int layer)
+{
+	const sh_cell_t *k = &b->cell[c];
+	int left_clear = 1, right_clear = 1;
+	int d;
+
+	if (k->face == 0 || (k->state & 0x38) == SH_ST_DYING)
+		return 0;
+	if (layer < SH_LAYERS - 1) {
+		for (d = -1; d <= 1; ++d) {
+			int e;
+
+			for (e = -1; e <= 1; ++e)
+				if (b->cell[c + SH_GRID_LAYER + d * SH_GRID_COLS + e].face)
+					return 0;
+		}
+	}
+	for (d = -1; d <= 1; ++d) {
+		if (b->cell[c + d * SH_GRID_COLS - 2].face)
+			left_clear = 0;
+		if (b->cell[c + d * SH_GRID_COLS + 2].face)
+			right_clear = 0;
+	}
+	return left_clear || right_clear;
+}
+
 unsigned sh_board_free_list(sh_board_t *b)
 {
 	unsigned n = 0;
 	int layer, row, col;
 
-	for (layer = 0; layer < SH_LAYERS; ++layer) {
-		for (row = 0; row < SH_LAYOUT_ROWS; ++row) {
+	for (layer = 0; layer < SH_LAYERS; ++layer)
+		for (row = 0; row < SH_LAYOUT_ROWS; ++row)
 			for (col = 0; col < SH_LAYOUT_COLS; ++col) {
 				unsigned c = SH_CELL(layer, row, col);
-				const sh_cell_t *k = &b->cell[c];
-				int above_clear = 1, left_clear = 1, right_clear = 1;
-				int d;
 
-				if (k->face == 0 || (k->state & 0x38) == SH_ST_DYING)
-					continue;
-				if (layer < SH_LAYERS - 1) {
-					for (d = -1; d <= 1 && above_clear; ++d) {
-						int e;
-
-						for (e = -1; e <= 1; ++e)
-							if (b->cell[c + SH_GRID_LAYER + d * SH_GRID_COLS + e].face)
-								above_clear = 0;
-					}
-				}
-				if (!above_clear)
-					continue;
-				for (d = -1; d <= 1; ++d) {
-					if (b->cell[c + d * SH_GRID_COLS - 2].face)
-						left_clear = 0;
-					if (b->cell[c + d * SH_GRID_COLS + 2].face)
-						right_clear = 0;
-				}
-				if (!left_clear && !right_clear)
-					continue;
-				b->freelist[n++] = (uint16_t) c;
+				if (GenFree(b, c, layer))
+					b->freelist[n++] = (uint16_t) c;
 			}
-		}
-	}
 	b->freelist[n] = 0xFFFF;
 	return n;
 }
@@ -172,10 +173,34 @@ restart:
 	k = 0;
 	{
 		unsigned pairs_left = n / 2;
+		// The cells the layout fills, in the free list's scan order: each
+		// pair's list is the same test over these alone, not over the
+		// whole grid (sub_06040480's scan visits some 2,500 cells for at
+		// most 144 tiles, and the deal ran it 72 times: about a second on
+		// the console). The same cells in the same order: the same list.
+		uint16_t occ[SH_TILES];
+		uint8_t occ_layer[SH_TILES];
+		unsigned nocc = 0;
+		int layer, row, col;
 
+		for (layer = 0; layer < SH_LAYERS; ++layer)
+			for (row = 0; row < SH_LAYOUT_ROWS; ++row)
+				for (col = 0; col < SH_LAYOUT_COLS; ++col) {
+					unsigned c = SH_CELL(layer, row, col);
+
+					if (b->cell[c].face && nocc < SH_TILES) {
+						occ[nocc] = (uint16_t) c;
+						occ_layer[nocc++] = (uint8_t) layer;
+					}
+				}
 		while (pairs_left > 0) {
-			unsigned m = sh_board_free_list(b);
-			unsigned a, c;
+			unsigned m = 0;
+			unsigned a, c, j;
+
+			for (j = 0; j < nocc; ++j)
+				if (GenFree(b, occ[j], occ_layer[j]))
+					b->freelist[m++] = occ[j];
+			b->freelist[m] = 0xFFFF;
 
 			if (m < 2)
 				goto restart;

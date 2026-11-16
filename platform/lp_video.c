@@ -1012,6 +1012,28 @@ LP_RAMFUNC void LP_FbClear(void)
 
 	// The scrolled backdrop moves every pixel under everything, so
 	// there is nothing partial to do; only the title uses it.
+	if (!fb_backdrop && !dirty_all && !nskip) {
+		// No backdrop (the title's sprites over BM1's photograph): what
+		// was touched goes back to 0, band by band, like a restore -- the
+		// whole surface cleared and blitted every frame was 13.7 + 9.4 ms
+		// on the console (2026-11-15 profile).
+		for (i = 0; i < FB_BANDS; ++i) {
+			unsigned lo = band_lo[i], hi = band_hi[i];
+
+			if (lo >= hi)
+				continue;
+			++stat_bands;
+			band_lo[i] = LP_FB_W;
+			band_hi[i] = 0;
+			stat_restore += (hi - lo) * FB_BAND;
+			for (y = 0; y < FB_BAND; ++y)
+				memset(framebuffer + (i * FB_BAND + y) * LP_FB_W + lo, 0, hi - lo);
+		}
+#ifdef LP_DIRTYTEST
+		DirtyCheck();
+#endif
+		return;
+	}
 	if (dirty_all || fb_scroll_x || fb_scroll_y || !fb_backdrop) {
 		FbRestoreAll();
 		// Every row was rewritten, so every band goes to both pages.
