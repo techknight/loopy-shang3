@@ -339,8 +339,9 @@ static void PointDraw(void)
 }
 
 // Road (0x06030308): the wall pieces on the stages between cities: for
-// the n + 1 stages passed, piece i (0..n) is definition 0x1D - (n - i),
-// the last lit every other 16 frames.
+// the n + 1 stages passed, the piece on road point i (0..n) is definition
+// 0x1D - i, its own segment's shape (the loop's k from 0 draws point
+// n - k with 0x1D + k - n), the last lit every other 16 frames.
 static void RoadDraw(void)
 {
 	int pass, passes = mm.selecting ? 2 : 1;
@@ -358,7 +359,7 @@ static void RoadDraw(void)
 
 			if (i == n && pass == 0 && stage % 3 != 0 && !lit)
 				continue;              // the current piece blinks
-			SpriteAt((unsigned) (0x1D - (n - i)), sh_map_dot[i][0] - sx - MAP_CROP_X, sh_map_dot[i][1] - 8);
+			SpriteAt((unsigned) (0x1D - i), sh_map_dot[i][0] - sx - MAP_CROP_X, sh_map_dot[i][1] - 8);
 		}
 	}
 }

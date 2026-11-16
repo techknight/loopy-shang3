@@ -19,8 +19,10 @@ descriptors 0x06071D54 / 0x06071D94 / 0x06071DD4 EndMain loads itself):
 
 The port's screen is 256 wide: the hall is cropped to columns 32..287;
 the congratulation (a certificate whose text runs edge to edge) and the
-credits lines (296 px at x 16 of 320, so 16..311) are scaled to 256
-columns by nearest sampling -- a crop would cut the text. Each line is its own blob, unpacked as
+credits lines (296 px at x 16 of 320, so 16..311) are narrowed to 256
+columns -- a crop would cut the text: the congratulation by nearest
+sampling, each credits line by dropping, near each column nearest
+sampling would drop, the one its letters miss most (_squeeze_cols). Each line is its own blob, unpacked as
 it enters the crawl (the scene's RAM). The palette: entries 191..255 stay the last
 stage's photograph (the game palette's photo region -- the stage 30
 picture is shown under the congratulation); the sprites' colours, the
@@ -61,6 +63,64 @@ def _c_array(ctype, name, dims, values, fmt, per_line=12):
             line = []
     out.append('};')
     return '\n'.join(out) + '\n'
+
+
+def _squeeze_cols(line, w_in, w_out, h):
+    """The columns a line of text keeps, w_in -> w_out (loopy-prince's
+    text_keep, tools/pop_emit_gfx.py, for a whole line at once): each of
+    the w_in - w_out columns nearest sampling drops (x * w_in // w_out
+    skips them) still costs one column within 3 of it, so the text stays
+    where it was, but the one chosen is the one whose loss changes the
+    letters least -- inside a wide space between words nothing; a 1-px gap
+    that closes, a 1-px stroke that goes, a lone pixel, dear; never two
+    side by side; the plain column on a tie."""
+    def px(r, c):
+        return line[r * w_in + c] if 0 <= c < w_in else 0
+
+    def blank(c):
+        return 0 <= c < w_in and not any(px(r, c) for r in range(h))
+
+    def cost(c):
+        if blank(c):
+            lo = hi = c
+            while blank(lo - 1):
+                lo -= 1
+            while blank(hi + 1):
+                hi += 1
+            return {1: 200, 2: 60, 3: 30, 4: 8}.get(hi - lo + 1, 0)
+        n = 0
+        for r in range(h):
+            v, lv, rv = px(r, c), px(r, c - 1), px(r, c + 1)
+            if v != lv and v != rv:
+                n += 10
+            elif v != lv or v != rv:
+                n += 1
+        # a stroke whose run down this column alone joins its two sides
+        r = 0
+        while r < h:
+            if not px(r, c):
+                r += 1
+                continue
+            a = r
+            while r < h and px(r, c):
+                r += 1
+            near = range(max(0, a - 1), min(h, r + 1))
+            left = {k for k in near if px(k, c - 1)}
+            right = {k for k in near if px(k, c + 1)}
+            if left and right and not any(abs(p - q) <= 1 for p in left for q in right):
+                n += 20
+        return n
+
+    read = {x * w_in // w_out for x in range(w_out)}
+    plain = [c for c in range(w_in) if c not in read]
+    drops = []
+    for k, d in enumerate(plain):
+        lo = max(d - 3, drops[-1] + 2 if drops else 0)
+        hi = min(d + 3, plain[k + 1] - 2 if k + 1 < len(plain) else w_in - 1)
+        cands = [c for c in range(lo, hi + 1)] or [max(d, lo)]
+        drops.append(min(cands, key=lambda c: (cost(c), abs(c - d))))
+    dropped = set(drops)
+    return [c for c in range(w_in) if c not in dropped]
 
 
 def _words(f, off, n):
@@ -156,10 +216,13 @@ def extract(store):
             for r in range(8):
                 src = exp[c * 64 + r * 8:c * 64 + r * 8 + 8] if c < NCRED else bytes(8)
                 line[(cy + r) * 296 + cx:(cy + r) * 296 + cx + 8] = bytes(clut[v] for v in src)
-        # 296 -> 256 columns, nearest: output column x reads x * 296 / 256
+        # 296 -> 256 columns, each line's 40 dropped columns chosen where
+        # they hurt its letters least (nearest sampling cut the edge off a
+        # 3 in "1993", 2026-11-16 report)
+        keep = _squeeze_cols(line, 296, 256, 16)
         out = bytearray()
         for r in range(16):
-            out += bytes(line[r * 296 + (x * 296) // 256] for x in range(256))
+            out += bytes(line[r * 296 + c] for c in keep)
         lines.append(bytes(out))
     crawl1 = []
     a = CRAWL1
