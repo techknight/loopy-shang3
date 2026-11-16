@@ -3348,8 +3348,12 @@ int LP_SceneClassic(void)
 	stage = FreeLayoutIndex(lp_game.stage);
 	pic_index = sh_free_pic[lp_game.free_pic < 21 ? lp_game.free_pic : 0];
 	crop_x = lp_game.mode == 2 ? 27 : 34;
-	leave_next = 0;
 	}
+	// The scene change the free mode's menu (or the pause's ORIGINAL
+	// MODE) asked for belongs to the scene that asked: cleared in the
+	// stage game too, or one started after "select" left on its first
+	// frame, before its fade-in (a 2026-11-15 scan).
+	leave_next = 0;
 	TintReset();
 	reserve_base[PAL_WHITE - SH_PAL_TINT_BASE] = 0x7FFF;
 	// GameMain frame 0: black (colour offsets A and B at -31), no tint yet.
@@ -3459,10 +3463,13 @@ int LP_SceneClassic(void)
 	ComposeAll();
 	prev_left = game.board.left;
 	prev_sel = game.board.player[0].selected;
+	prev_hidden = game.board_hidden;
 	for (i = 0; i < SH_TILES; ++i) {
 		prev_cell[i] = game.board.tile[i].cell;
 		prev_seq[i] = -1;
 	}
+	for (i = 0; i < BJ_GRID; ++i)
+		prev_bj[i] = (uint16_t) ((game.board.cell[i].state << 8) | game.bj_sub[i]) ^ (uint16_t) (game.board.cell[i].face << 4);
 
 	for (;;) {
 		uint8_t sel;
