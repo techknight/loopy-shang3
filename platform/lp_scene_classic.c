@@ -564,11 +564,15 @@ static void TilesLeft(void)
 // + col * 8, originY + row * 20), a falling one 5 px lower a sub-step, a
 // sliding one 2 px aside a sub-step; the board's bounce goes through the
 // display shift.
-static void GwCellPos(unsigned c, int *x, int *y)
+// The SH-1 divides in software, a constant divisor included (no 32-bit
+// multiply-high to turn it into a multiply): the board loops, which know
+// the row and column, pass them, and only the callers with a bare cell
+// index pay GW_ROW / GW_COL's two divisions (2026-11-15 profile: a
+// redraw of the wall cost 49 ms a frame on the console).
+static void GwPosRC(unsigned c, int row, int col, int *x, int *y)
 {
 	const sh_board_t *b = &game.board;
 	uint8_t s = b->cell[c].state;
-	int row = GW_ROW(c), col = GW_COL(c);
 
 	*x = b->origin_x + col * 8 - CROP_X;
 	*y = b->origin_y + row * 20;
@@ -580,17 +584,29 @@ static void GwCellPos(unsigned c, int *x, int *y)
 		*x += (s & 3) * 2;
 }
 
+static void GwCellPos(unsigned c, int *x, int *y)
+{
+	GwPosRC(c, GW_ROW(c), GW_COL(c), x, y);
+}
+
 // Beijing: a tile at (row, col) draws at (originX +
 // col * 16, originY + row * 20), a sliding one 16/12 or 20/12 px a
 // sub-step along its way.
-static void BjCellPos(unsigned c, int *x, int *y)
+// As GwPosRC: the board loop passes the row and column (BJ_ROW / BJ_COL
+// divide in software).
+static void BjPosRC(unsigned c, int row, int col, int *x, int *y)
 {
 	const sh_board_t *b = &game.board;
 	int dx, dy;
 
 	sh_beijing_offset(b->cell[c].state, game.bj_sub[c], &dx, &dy);
-	*x = b->origin_x + BJ_COL(c) * 16 + dx - CROP_X;
-	*y = b->origin_y + BJ_ROW(c) * 20 + dy;
+	*x = b->origin_x + col * 16 + dx - CROP_X;
+	*y = b->origin_y + row * 20 + dy;
+}
+
+static void BjCellPos(unsigned c, int *x, int *y)
+{
+	BjPosRC(c, BJ_ROW(c), BJ_COL(c), x, y);
 }
 
 static void CellPos(unsigned c, int *x, int *y)
@@ -624,16 +640,15 @@ static const sh_def_t *ShadowDef(unsigned id)
 	return &sh_shadow_def[0];
 }
 
-static void Tile(unsigned c)
+static void Tile(unsigned c, int x, int y)
 {
 	const sh_board_t *b = &game.board;
 	const sh_cell_t *k = &b->cell[c];
 	const sh_tile_t *t = &b->tile[k->face - 1];
 	unsigned vis = t->vis;
 	int cell = game.face_down ? sh_tile_face[style][147].cell : sh_tile_face[style][k->face].cell;
-	int x, y, e;
+	int e;
 
-	CellPos(c, &x, &y);
 	if (t->playing && (vis & 0x10)) {
 		// the removal sequence's frame in the face's place (ids 44..163 of
 		// the tile sheet, the same 16x24 hot spot), untinted
@@ -672,7 +687,7 @@ static void Tile(unsigned c)
 // the face-down back = record 147's), the selection's tint, the removal
 // sequence's frame; then the two bevels above and left of it (0x9A /
 // 0x98, or the walls' 0x9B / 0x99, for every tile face down).
-static void GwTile(unsigned c)
+static void GwTile(unsigned c, int row, int col)
 {
 	const sh_board_t *b = &game.board;
 	const sh_cell_t *k = &b->cell[c];
@@ -683,7 +698,7 @@ static void GwTile(unsigned c)
 	unsigned edge_b = (wall || game.face_down) ? 0x99 : 0x98;
 	int x, y, drawn = 0;
 
-	GwCellPos(c, &x, &y);
+	GwPosRC(c, row, col, &x, &y);
 	if (x + 12 <= clip_x0 || x - 12 >= clip_x1 || y + 8 <= clip_y0 || y - 16 >= clip_y1)
 		return;
 	if (t && t->playing && !game.face_down) {
@@ -715,10 +730,10 @@ static void GwTile(unsigned c)
 // piece 182 under the player's gouraud): at an empty cell a slide
 // reserved, and at a sliding tile's own cell when the cell behind it
 // is not sliding the same way.
-static void BjSlot(unsigned c, unsigned bits)
+static void BjSlot(int row, int col, unsigned bits)
 {
 	const sh_board_t *b = &game.board;
-	int x = b->origin_x + BJ_COL(c) * 16 - CROP_X, y = b->origin_y + BJ_ROW(c) * 20;
+	int x = b->origin_x + col * 16 - CROP_X, y = b->origin_y + row * 20;
 
 	BlitDefTinted(tiles, &sh_tile_def_a[182], x, y, bits == 0xC0 ? 1 : 0);
 }
@@ -729,7 +744,7 @@ static void BjSlot(unsigned c, unsigned bits)
 // below-right all hold resting tiles -- the right and bottom edge pieces
 // (175 / 166, the walls' and face-down 178 / 169) and the shadow pieces
 // 0x85 / 0x82; the slot marker last.
-static void BjTile(unsigned c)
+static void BjTile(unsigned c, int row, int col)
 {
 	const sh_board_t *b = &game.board;
 	const sh_cell_t *k = &b->cell[c];
@@ -743,7 +758,7 @@ static void BjTile(unsigned c)
 		    !(b->cell[c - BJ_STRIDE].face && (b->cell[c - BJ_STRIDE].state & 0x38) == BJ_ST_DOWN) &&
 		    !(b->cell[c + 1].face && (b->cell[c + 1].state & 0x38) == BJ_ST_LEFT) &&
 		    !(b->cell[c - 1].face && (b->cell[c - 1].state & 0x38) == BJ_ST_RIGHT))
-			BjSlot(c, k->state & 0xC0);
+			BjSlot(row, col, k->state & 0xC0);
 		return;
 	}
 	{
@@ -755,7 +770,7 @@ static void BjTile(unsigned c)
 		unsigned around = 0;
 		int drawn = 0;
 
-		BjCellPos(c, &x, &y);
+		BjPosRC(c, row, col, &x, &y);
 		if (x + 20 <= clip_x0 || x - 8 >= clip_x1 || y + 16 <= clip_y0 || y - 12 >= clip_y1)
 			return;
 		if (t && t->playing && !game.face_down) {
@@ -810,7 +825,7 @@ static void BjTile(unsigned c)
 		}
 	}
 	if (marker)
-		BjSlot(c, k->state & 0xC0);
+		BjSlot(row, col, k->state & 0xC0);
 }
 
 // sub_06045D4A's order: the anti-diagonals row + col from 22 down to 0,
@@ -832,14 +847,14 @@ static void BjBoard(void)
 			c = (unsigned) BJ_CELL(row, col);
 			a = c + BJ_STRIDE - 1;                              // below-left
 			if (b->cell[a].face && (b->cell[a].state & 0x38) == BJ_ST_RIGHT)
-				BjTile(a);
+				BjTile(a, row + 1, col - 1);
 			if ((b->cell[c].face || b->cell[c].state) &&
 			    (row == 0 || (b->cell[c].state & 0x38) != BJ_ST_RIGHT) &&
 			    (row == 7 || (b->cell[c].state & 0x38) != BJ_ST_LEFT))
-				BjTile(c);
+				BjTile(c, row, col);
 			a = c - BJ_STRIDE + 1;                              // above-right
 			if (b->cell[a].face && (b->cell[a].state & 0x38) == BJ_ST_LEFT)
-				BjTile(a);
+				BjTile(a, row - 1, col + 1);
 		}
 }
 
@@ -873,10 +888,16 @@ static void BjFrame(void)
 static void GwBoard(void)
 {
 	const sh_board_t *b = &game.board;
-	int d, row;
+	int d, row, rlo = 0, rhi = GW_ROWS;
 
+	// the rows a tile of which can reach the clip (GwTile's test, a fall's
+	// 15 px included): a recompose of a few tiles skips the rest
+	while (rlo < GW_ROWS && b->origin_y + rlo * 20 + 15 + 8 <= clip_y0)
+		++rlo;
+	while (rhi > rlo && b->origin_y + (rhi - 1) * 20 - 16 >= clip_y1)
+		--rhi;
 	for (d = 0; d < 32 + 2 * 8; ++d)
-		for (row = 0; row < GW_ROWS; ++row) {
+		for (row = rlo; row < rhi; ++row) {
 			int col = d - 2 * row;
 			unsigned c;
 
@@ -884,9 +905,9 @@ static void GwBoard(void)
 				continue;
 			c = GW_CELL(row, col);
 			if (b->cell[c].face && !gw_falling_moving(b->cell[c].state))
-				GwTile(c);
+				GwTile(c, row, col);
 			if (col >= 1 && b->cell[c - 1].face && gw_falling_moving(b->cell[c - 1].state))
-				GwTile(c - 1);
+				GwTile(c - 1, row, col - 1);
 		}
 }
 
@@ -930,7 +951,7 @@ static void Board(void)
 				unsigned c = SH_CELL(layer, row, col);
 
 				if (b->cell[c].face)
-					Tile(c);
+					Tile(c, ox + col * 8, oy + row * 10);   // CellPos's, without its divisions
 			}
 	}
 }
@@ -3819,6 +3840,26 @@ int LP_SceneClassic(void)
 			prev_hint = 0;
 			TintReset();
 			ComposeAll();
+		}
+		{
+			// Many tiles moved at once (a scatter pass trades all their
+			// places, the piles' return): one visibility pass over the
+			// grid and one full recompose give the same image as a local
+			// pass and a tile's recompose per tile, at a fraction of the
+			// cost -- 288 of each made the scatter's frames a second
+			// long on the console (2026-11-15 profile).
+			unsigned moved = 0;
+
+			for (i = 0; i < SH_TILES; ++i)
+				if (game.board.tile[i].cell != prev_cell[i])
+					++moved;
+			if (moved > 8) {
+				if (game.mode == 0)
+					sh_board_visibility(&game.board);
+				for (i = 0; i < SH_TILES; ++i)
+					prev_cell[i] = game.board.tile[i].cell;
+				ComposeAll();
+			}
 		}
 		if (game.mode == 0)
 			for (i = 0; i < SH_TILES; ++i)
