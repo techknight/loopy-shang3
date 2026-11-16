@@ -50,7 +50,9 @@ find something that differs, it is a bug and worth reporting.
   buttons and Start; the Loopy's has two. On the board the hand is the
   original's mouse cursor: the left button picks, the right button
   cancels a selection, and with nothing selected the right button is
-  Start (the pause, the free mode's menu). Elsewhere an arrow pointer
+  Start (the pause, the free mode's menu). In the stage game a PAUSE
+  button, the pause board's own title, sits at the lower right while a
+  mouse is plugged in. Elsewhere an arrow pointer
   stands in for the pad: the item under it lights, a left click picks
   it, a right click backs out. On the title a click counts as Start; on
   the map the right button opens the stage select, where a click on a
