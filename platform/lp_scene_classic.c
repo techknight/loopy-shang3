@@ -703,6 +703,11 @@ static void GwTile(unsigned c, int row, int col)
 	GwPosRC(c, row, col, &x, &y);
 	if (x + 12 <= clip_x0 || x - 12 >= clip_x1 || y + 8 <= clip_y0 || y - 16 >= clip_y1)
 		return;
+	// The drawer submits the face then the bevels into LIFO bucket 6
+	// (sub_0604288C's request +0x0A): on screen the bevels lie behind
+	// the face, whose left 4 px cover 0x9A's overlap.
+	BlitDef(tiles, &sh_tile_def_b[edge_b], x, y);
+	BlitDef(tiles, &sh_tile_def_b[edge_r], x, y);
 	if (t && t->playing && !game.face_down) {
 		int si = sh_tile_face[style][k->face].seq;
 		unsigned id = sh_tile_seq[style][si][t->seq_index][0];
@@ -724,8 +729,6 @@ static void GwTile(unsigned c, int row, int col)
 		else
 			BlitDef(tiles, &sh_tile_def_b[cell], x, y);
 	}
-	BlitDef(tiles, &sh_tile_def_b[edge_r], x, y);
-	BlitDef(tiles, &sh_tile_def_b[edge_b], x, y);
 }
 
 // Beijing's slot marker (sub_06045EDC's last sprite, sheet A's 24x24
@@ -909,18 +912,24 @@ static void GwBoard(void)
 		++rlo;
 	while (rhi > rlo && b->origin_y + (rhi - 1) * 20 - 16 >= clip_y1)
 		--rhi;
-	for (d = 0; d < 32 + 2 * 8; ++d)
-		for (row = rlo; row < rhi; ++row) {
+	// sub_0604288C submits diagonal 0 to 47, rows downward, into LIFO
+	// bucket 6: the screen shows it reversed -- 47 at the back, rows
+	// upward, and the falling tile drawn from its right-hand cell before
+	// that cell's own. A tile's upper and left neighbours then cover its
+	// bevels, which show only on the wall's open sides (the port drew in
+	// submission order until 2026-11-16, as Beijing's did).
+	for (d = 32 + 2 * 8 - 1; d >= 0; --d)
+		for (row = rhi - 1; row >= rlo; --row) {
 			int col = d - 2 * row;
 			unsigned c;
 
 			if (col < 0 || col >= GW_COLS)
 				continue;
 			c = GW_CELL(row, col);
-			if (b->cell[c].face && !gw_falling_moving(b->cell[c].state))
-				GwTile(c, row, col);
 			if (col >= 1 && b->cell[c - 1].face && gw_falling_moving(b->cell[c - 1].state))
 				GwTile(c - 1, row, col - 1);
+			if (b->cell[c].face && !gw_falling_moving(b->cell[c].state))
+				GwTile(c, row, col);
 		}
 }
 
@@ -3323,20 +3332,23 @@ static void FlightDraw(void)
 
 		sh_flight_point(&game.flight, order[i], game.mode, &x, &y);
 		x -= CROP_X;
+		// PaiMove submits the face then the two edges (LIFO): the edges
+		// lie behind the face, which matters where they overlap it
+		// (Great Wall's 0x9A covers the face's left 4 px)
 		if (game.mode == 1) {
 			int wall = face == GW_WALL;
 
-			FbBlitDef(tiles, &sh_tile_def_b[wall ? sh_tile_face[style][147].cell : sh_tile_face[style][face].cell], x, y);
-			FbBlitDef(tiles, &sh_tile_def_b[wall ? 0x9B : 0x9A], x, y);
 			FbBlitDef(tiles, &sh_tile_def_b[wall ? 0x99 : 0x98], x, y);
+			FbBlitDef(tiles, &sh_tile_def_b[wall ? 0x9B : 0x9A], x, y);
+			FbBlitDef(tiles, &sh_tile_def_b[wall ? sh_tile_face[style][147].cell : sh_tile_face[style][face].cell], x, y);
 		} else {
 			// the edge sets: 1 for the wall face 0x93 (0xB2 / 0xA9), 2 for
 			// 0x91 and 0x92 (0xB5 / 0xAC), else 0 (0xAF / 0xA6)
 			int set = face == 0x93 ? 1 : (face == 0x91 || face == 0x92) ? 2 : 0;
 
-			FbBlitDef(tiles, &sh_tile_def_a[sh_tile_face[style][face].cell], x, y);
-			FbBlitDef(tiles, &sh_tile_def_a[sh_tile_edge[style][set][0][3]], x, y);
 			FbBlitDef(tiles, &sh_tile_def_a[sh_tile_edge[style][set][1][3]], x, y);
+			FbBlitDef(tiles, &sh_tile_def_a[sh_tile_edge[style][set][0][3]], x, y);
+			FbBlitDef(tiles, &sh_tile_def_a[sh_tile_face[style][face].cell], x, y);
 		}
 	}
 }
