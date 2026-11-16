@@ -3357,8 +3357,15 @@ int LP_SceneClassic(void)
 	TintReset();
 	reserve_base[PAL_WHITE - SH_PAL_TINT_BASE] = 0x7FFF;
 	// GameMain frame 0: black (colour offsets A and B at -31), no tint yet.
-	for (i = 0; i < 3; ++i)
+	for (i = 0; i < 3; ++i) {
 		tint_off[i] = 0;
+		// GameMain frame 0 is black: colour offsets A and B at -31 every
+		// time, not only at power-on (2026-11-15 console report: after a
+		// game that did not fade out, the next stage's picture showed at
+		// full colour, then went black for the fade-in)
+		off_a[i] = -31;
+		off_b[i] = -31;
+	}
 	ramp.active = 0;
 	fade_a.active = fade_b.active = 0;
 	gm_frame = 0;
