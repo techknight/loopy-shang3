@@ -3666,6 +3666,18 @@ int LP_SceneClassic(void)
 				else
 					sh_classic_board_result(&game, result);
 			}
+			if (result == 3) {
+				// The pause board's ORIGINAL MODE (only it has a third
+				// item): sub_0603348E(3) -- the free mode on (0x0609E5B0
+				// = 1), re-entered (0x0609E59D = 1) with this game as its
+				// mode (0x060A0E66 = 0x0609E5A8), then GameMain again
+				// after the fade. The port's mode stopped here and the
+				// scene never left (2026-11-15 scan for stuck hands).
+				lp_game.free_mode = 1;
+				lp_game.reentered = 1;
+				lp_game.free_sel = lp_game.mode;
+				MenuLeave(LP_NEXT_CLASSIC);
+			}
 			if (menu.up) {
 				if (((before & 0x10) != (menu.counter & 0x10)) || sel_before != menu.sel) {
 					// the items' rows: the pause board's at y0 - 8 .. + 25, the
