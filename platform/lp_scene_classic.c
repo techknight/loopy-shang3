@@ -775,6 +775,41 @@ static void BjTile(unsigned c, int row, int col)
 		BjPosRC(c, row, col, &x, &y);
 		if (x + 20 <= clip_x0 || x - 8 >= clip_x1 || y + 16 <= clip_y0 || y - 12 >= clip_y1)
 			return;
+		// The drawer submits the face, the edges, the shadows, then the
+		// slot marker into a LIFO bucket: drawn back to front that is the
+		// marker, the shadows, the edges, then the face over them all.
+		switch (k->state & 0x38) {
+		case BJ_ST_UP:
+			marker = b->cell[c + BJ_STRIDE].face == 0 || (b->cell[c + BJ_STRIDE].state & 0x38) != BJ_ST_UP;
+			break;
+		case BJ_ST_DOWN:
+			marker = b->cell[c - BJ_STRIDE].face == 0 || (b->cell[c - BJ_STRIDE].state & 0x38) != BJ_ST_DOWN;
+			break;
+		case BJ_ST_LEFT:
+			marker = b->cell[c + 1].face == 0 || (b->cell[c + 1].state & 0x38) != BJ_ST_LEFT;
+			break;
+		case BJ_ST_RIGHT:
+			marker = b->cell[c - 1].face == 0 || (b->cell[c - 1].state & 0x38) != BJ_ST_RIGHT;
+			break;
+		default:
+			break;
+		}
+		if (marker)
+			BjSlot(row, col, k->state & 0xC0);
+		if (!(k->state & 0x20)) {
+			if (b->cell[c + 1].face && !(b->cell[c + 1].state & 0x20))
+				around |= 1;
+			if (b->cell[c + BJ_STRIDE].face && !(b->cell[c + BJ_STRIDE].state & 0x20))
+				around |= 2;
+			if (b->cell[c + BJ_STRIDE + 1].face && !(b->cell[c + BJ_STRIDE + 1].state & 0x20))
+				around |= 4;
+		}
+		if (around != 7) {
+			BlitShadow(ShadowDef(0x82), x, y);
+			BlitShadow(ShadowDef(0x85), x, y);
+			BlitDef(tiles, &sh_tile_def_a[edge_b], x, y);
+			BlitDef(tiles, &sh_tile_def_a[edge_r], x, y);
+		}
 		if (t && t->playing && !game.face_down) {
 			int si = sh_tile_face[style][k->face].seq;
 
@@ -795,39 +830,7 @@ static void BjTile(unsigned c, int row, int col)
 			else
 				BlitDef(tiles, &sh_tile_def_a[cell], x, y);
 		}
-		switch (k->state & 0x38) {
-		case BJ_ST_UP:
-			marker = b->cell[c + BJ_STRIDE].face == 0 || (b->cell[c + BJ_STRIDE].state & 0x38) != BJ_ST_UP;
-			break;
-		case BJ_ST_DOWN:
-			marker = b->cell[c - BJ_STRIDE].face == 0 || (b->cell[c - BJ_STRIDE].state & 0x38) != BJ_ST_DOWN;
-			break;
-		case BJ_ST_LEFT:
-			marker = b->cell[c + 1].face == 0 || (b->cell[c + 1].state & 0x38) != BJ_ST_LEFT;
-			break;
-		case BJ_ST_RIGHT:
-			marker = b->cell[c - 1].face == 0 || (b->cell[c - 1].state & 0x38) != BJ_ST_RIGHT;
-			break;
-		default:
-			break;
-		}
-		if (!(k->state & 0x20)) {
-			if (b->cell[c + 1].face && !(b->cell[c + 1].state & 0x20))
-				around |= 1;
-			if (b->cell[c + BJ_STRIDE].face && !(b->cell[c + BJ_STRIDE].state & 0x20))
-				around |= 2;
-			if (b->cell[c + BJ_STRIDE + 1].face && !(b->cell[c + BJ_STRIDE + 1].state & 0x20))
-				around |= 4;
-		}
-		if (around != 7) {
-			BlitDef(tiles, &sh_tile_def_a[edge_r], x, y);
-			BlitDef(tiles, &sh_tile_def_a[edge_b], x, y);
-			BlitShadow(ShadowDef(0x85), x, y);
-			BlitShadow(ShadowDef(0x82), x, y);
-		}
 	}
-	if (marker)
-		BjSlot(row, col, k->state & 0xC0);
 }
 
 // sub_06045D4A's order: the anti-diagonals row + col from 22 down to 0,
@@ -839,24 +842,32 @@ static void BjBoard(void)
 	const sh_board_t *b = &game.board;
 	int d, row;
 
-	for (d = 22; d >= 0; --d)
-		for (row = 0; row < BJ_ROWS && d - row >= 0; ++row) {
+	// sub_06045D4A submits in that order into a LIFO bucket, so the
+	// screen shows it reversed: diagonal 0 at the back, 22 in front, rows
+	// upward within one, and per cell the above-right slider, the cell,
+	// the below-left slider -- the tiles below and to the right cover the
+	// edges of those above and left, and a block shows its bevel only on
+	// its open sides (drawn in submission order, every tile's edge lay
+	// over its neighbour: a staircase; a 2026-11-16 console report with a
+	// Saturn screenshot to compare)
+	for (d = 0; d <= 22; ++d)
+		for (row = (d < BJ_ROWS - 1 ? d : BJ_ROWS - 1); row >= 0; --row) {
 			int col = d - row;
 			unsigned c, a;
 
 			if (col >= BJ_COLS)
 				continue;
 			c = (unsigned) BJ_CELL(row, col);
-			a = c + BJ_STRIDE - 1;                              // below-left
-			if (b->cell[a].face && (b->cell[a].state & 0x38) == BJ_ST_RIGHT)
-				BjTile(a, row + 1, col - 1);
+			a = c - BJ_STRIDE + 1;                              // above-right
+			if (b->cell[a].face && (b->cell[a].state & 0x38) == BJ_ST_LEFT)
+				BjTile(a, row - 1, col + 1);
 			if ((b->cell[c].face || b->cell[c].state) &&
 			    (row == 0 || (b->cell[c].state & 0x38) != BJ_ST_RIGHT) &&
 			    (row == 7 || (b->cell[c].state & 0x38) != BJ_ST_LEFT))
 				BjTile(c, row, col);
-			a = c - BJ_STRIDE + 1;                              // above-right
-			if (b->cell[a].face && (b->cell[a].state & 0x38) == BJ_ST_LEFT)
-				BjTile(a, row - 1, col + 1);
+			a = c + BJ_STRIDE - 1;                              // below-left
+			if (b->cell[a].face && (b->cell[a].state & 0x38) == BJ_ST_RIGHT)
+				BjTile(a, row + 1, col - 1);
 		}
 }
 
