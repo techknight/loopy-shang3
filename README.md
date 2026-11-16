@@ -121,10 +121,13 @@ emulator in `emu/` beside this repository or set `LOOPYMSE_PATH`, then
 `release/LittleEndian-for-MAME/`. The game saves to the cartridge's
 battery RAM; the ROM's header declares 8 KB of it.
 
-The pad plays the whole game, and so does the XN-110 mouse: it moves
-the cursor, and its two buttons are the pad's A and C. The HELP
-and BACK boxes on the board are worked by moving the cursor onto them,
-as on the Saturn. With the original's default control setup:
+The pad plays the whole game, and so does the XN-110 mouse: on the board
+it moves the hand, the left button picks and the right button cancels a
+selection (with nothing selected it is Start: the pause, the free mode's
+menu); on every other screen an arrow points at the items, a left click
+picks and a right click backs out. The HELP and BACK boxes on the board
+are worked by moving the hand onto them, as on the Saturn. With the
+original's default control setup:
 
 | Loopy | What it does |
 |---|---|
@@ -135,8 +138,9 @@ as on the Saturn. With the original's default control setup:
 | L + R + D | on the options screen, the reset gesture (the Saturn's X) |
 
 OPTIONS > CONTROL SETUP offers the Saturn's other five button layouts.
-A mouse click stands for Start on the title, as the XN-110 has no Start
-button.
+The mouse's buttons keep their meanings whichever layout is chosen.
+[docs/Saturn-changes.md](docs/Saturn-changes.md) has the rest of the
+mouse's screens.
 
 ## The rules of this port
 

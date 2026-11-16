@@ -21,6 +21,7 @@
 #include "lp_pad.h"
 #include "lp_palfx.h"
 #include "lp_prof.h"
+#include "lp_ptr.h"
 #include "lp_sfx.h"
 #include "lp_game.h"
 #include "lps.h"
@@ -606,6 +607,24 @@ int LP_SceneTitle(void)
 			LP_ProfStep();
 			LP_PadHoldFrame();
 			LP_PadCursorIn(&in);
+			LP_PtrFrame();
+			if (LP_PtrOn() && tm.state == 2 && !tm.exiting) {
+				// the XN-110 on the menu: an item under the pointer is the
+				// item (a move lights it, a click picks it); a click off
+				// the items does nothing
+				int k, over = -1;
+
+				for (k = 0; k < 3; ++k)
+					if (LP_PtrIn(160 - 64 - CROP_X, 174 + 15 * k - 7, 128, 15))
+						over = k;
+				if (over >= 0 && (LP_PtrMoved() || in.pick == 0) && over != tm.item) {
+					tm.item = (int16_t) over;
+					tm.t2 = 0;
+					LP_SfxPlaySe(6);
+				}
+				if (over < 0 && in.pick == 0)
+					in.pick = -1;
+			}
 			TitleFrame(&in);
 			if (fade_a.active && LP_ColRampFrame(&fade_a, off_a))
 				pal_dirty = 1;
@@ -643,6 +662,8 @@ int LP_SceneTitle(void)
 #ifdef LP_DEBUG_INPUT
 		LP_InputDebugDraw();
 #endif
+		if (tm.state == 2)
+			LP_PtrDraw();                    // the menu's items take the mouse
 		LP_VideoPresent();
 
 		if (tm.exiting && !fade_a.active) {

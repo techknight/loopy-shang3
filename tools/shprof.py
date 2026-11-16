@@ -76,8 +76,8 @@ def main(argv):
     (_, version, hdr_size, fine, nphase, nscene, nkind, bucket_off,
      bucket_size, worst_off, nworst, worst_size, load_off, load_size,
      ring_off, ring_cap, rec_size, windows, frames, uptime, sram) = h
-    if version != 1:
-        sys.exit("log version %d: this reader knows 1" % version)
+    if version not in (1, 2):
+        sys.exit("log version %d: this reader knows 1 and 2" % version)
     if (nphase, nscene, nkind) != (len(PHASES), len(SCENES), len(KINDS)):
         sys.exit("the log's tables differ from this reader's (%d phases, %d scenes, %d kinds)"
                  % (nphase, nscene, nkind))
@@ -151,12 +151,15 @@ def main(argv):
         off = at + ring_off + (i % ring_cap) * rec_size
         if off + rec_size > len(data):
             break
-        r = struct.unpack_from(">%dHHHBBBBBBBB8B" % NP, data, off)
+        r = struct.unpack_from(">%dHHHBBBBBBBB8B" % NP + ("BB" if version >= 2 else ""), data, off)
         ph, mx, period = r[:NP], r[NP], r[NP + 1]
         scene, mode, stage, nfr, o1, o2, steps = r[NP + 2:NP + 9]
         cnt = r[NP + 10:NP + 18]
         cost = sum(v for j, v in enumerate(ph) if j != WAIT) / 10.0
         extra = " ".join("%s %d" % (COUNTED[j], c) for j, c in enumerate(cnt) if c)
+        if version >= 2:
+            # frames with the mouse present, and with anything held or moved
+            extra += " | mouse %d input %d" % (r[NP + 9], r[NP + 18])
         print("%5d %-9s %-18s st %2d  %2d fr %3d steps  cost %5.1f worst %5.1f  period %5.1f  fld %2d/%2d  %s  %s" % (
             i, SCENES[scene], mode_name(mode), stage + 1, nfr, steps, cost, mx / 10.0,
             period / 10.0, o1, o2, " ".join("%4.1f" % (v / 10.0) for v in ph), extra))

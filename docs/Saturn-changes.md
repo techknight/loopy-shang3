@@ -46,9 +46,16 @@ find something that differs, it is a bug and worth reporting.
 - The Saturn's X, Y and Z buttons had shortcuts to the hint, undo and
   reset boxes; the Loopy pad has no such buttons. The options screen's
   reset gesture is L + R + D.
-- **A mouse click counts as Start on the title** (at PRESS START and
-  during the intro): the Loopy's mouse has no Start button, the Saturn's
-  has.
+- **The XN-110 mouse works every screen.** The Saturn's mouse has three
+  buttons and Start; the Loopy's has two. On the board the hand is the
+  original's mouse cursor: the left button picks, the right button
+  cancels a selection, and with nothing selected the right button is
+  Start (the pause, the free mode's menu). Elsewhere an arrow pointer
+  stands in for the pad: the item under it lights, a left click picks
+  it, a right click backs out. On the title a click counts as Start; on
+  the map the right button opens the stage select, where a click on a
+  stage's point chooses it; in the name entry moving the mouse sideways
+  changes the letter.
 - The options screen's AUDIO setting has no effect: the synth is mono.
 
 ## Sound

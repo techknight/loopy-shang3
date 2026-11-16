@@ -20,6 +20,7 @@
 #include "lp_pad.h"
 #include "lp_palfx.h"
 #include "lp_prof.h"
+#include "lp_ptr.h"
 #include "lp_sfx.h"
 #include "lp_game.h"
 #include "lps.h"
@@ -263,6 +264,53 @@ static int StageX(int stage)
 		int n = stage - stage / 3 - 1;
 
 		return sh_map_dot[n][0] - sh_map_def[0x1D - n].hx;
+	}
+}
+
+// The XN-110 on the map (lp_ptr.h): the left button is the pick (skip,
+// confirm) as it reads already; where Start would open the stage select
+// (a stage reached, the game re-entered) the right button does that
+// instead of skipping; in the select a click on a reached stage's point
+// takes that stage (the map eases there), a second click -- or a click
+// off the points -- confirms.
+static uint8_t message_on;
+static void EaseStart(void);
+
+static void MapPointer(sh_cursor_in_t *in)
+{
+	int sx = mm.x >> 16, s, over = -1;
+
+	if (!mm.selecting) {
+		if (!mm.done && message_on && in->cancel == 0) {
+			in->cancel = -1;
+			in->start = 0;
+		}
+		return;
+	}
+	if (mm.done || in->pick != 0)
+		return;
+	for (s = 0; s <= lp_game.furthest[lp_game.mode] && s < 30; ++s) {
+		int px, py;
+
+		if (s % 3 == 0 || s == 0x1D) {
+			int k = s == 0x1D ? 10 : s / 3;
+
+			px = sh_map_city[k][0];
+			py = sh_map_city[k][1];
+		} else {
+			int n = s - s / 3 - 1;
+
+			px = sh_map_dot[n][0];
+			py = sh_map_dot[n][1];
+		}
+		if (LP_PtrIn(px - sx - MAP_CROP_X - 10, py - 14, 20, 20))
+			over = s;
+	}
+	if (over >= 0 && over != lp_game.stage) {
+		lp_game.stage = (uint16_t) over;
+		EaseStart();
+		LP_SfxPlaySe(6);
+		in->pick = -1;                   // the first click takes the stage
 	}
 }
 
@@ -522,6 +570,9 @@ int LP_SceneMap(void)
 		LP_ProfStep();
 		LP_PadHoldFrame();
 		LP_PadCursorIn(&in);
+		LP_PtrFrame();
+		if (LP_PtrOn() && !mm.leaving)
+			MapPointer(&in);
 		frames++;
 		mm.counter = (uint16_t) ((mm.counter + 1) & 0x7FFF);
 
@@ -685,6 +736,8 @@ int LP_SceneMap(void)
 		FlagDraw();
 		PasswordDraw();
 		MessageDraw();
+		if (mm.selecting)
+			LP_PtrDraw();                    // the stages' points take the mouse
 		LP_VideoPresent();
 #endif
 

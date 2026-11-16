@@ -18,6 +18,7 @@
 #include "lp_lz.h"
 #include "lp_pad.h"
 #include "lp_palfx.h"
+#include "lp_ptr.h"
 #include "lp_sfx.h"
 #include "lp_game.h"
 #include "lps.h"
@@ -60,8 +61,8 @@ static struct {
 
 // What the screen last drew from (the loop redraws when it changes).
 typedef struct {
-	uint8_t page, armed, blink;
-	int16_t item;
+	uint8_t page, armed, blink, ptr_on;
+	int16_t item, ptr_x, ptr_y;
 	uint8_t option[sizeof lp_game.option];
 } shown_t;
 static shown_t shown;
@@ -373,6 +374,40 @@ static void ConfFrame(const sh_cursor_in_t *in)
 	}
 }
 
+// The XN-110 on the options (lp_ptr.h): the row under the pointer is the
+// item (a move lights it); a click on a row's value (x 168 on) steps it
+// as Right does, a click on its label is the pick (CONTROL SETUP, the
+// tests, EXIT MENU); on the key page a click on pad 1's panel steps its
+// configuration and a click elsewhere goes back. The right button is the
+// cancel, as on the pad.
+static void ConfPointer(sh_cursor_in_t *in)
+{
+	int k, over = -1;
+
+	if (cm.page) {
+		if (in->pick == 0 && LP_PtrIn(40 - CROP_X, 72, 96, 152)) {
+			in->pick = -1;
+			in->right = 0;
+		}
+		return;
+	}
+	for (k = 0; k < SH_CONF_ITEMS; ++k)
+		if (LP_PtrIn(40 - CROP_X, 42 + 14 * k - 7, 240, 14))
+			over = k;
+	if (over >= 0 && (LP_PtrMoved() || in->pick == 0) && over != cm.item) {
+		cm.item = (int16_t) over;
+		LP_SfxPlaySe(6);
+	}
+	if (in->pick != 0)
+		return;
+	if (over < 0)
+		in->pick = -1;
+	else if (sh_conf_item[over].count != 0 && LP_PtrX() >= 168 - CROP_X) {
+		in->pick = -1;
+		in->right = 0;
+	}
+}
+
 int LP_SceneConfig(void)
 {
 	sh_cursor_in_t in;
@@ -411,6 +446,9 @@ int LP_SceneConfig(void)
 			++frames;
 			LP_PadHoldFrame();
 			LP_PadCursorIn(&in);
+			LP_PtrFrame();
+			if (LP_PtrOn() && !cm.exiting && !cm.armed)
+				ConfPointer(&in);
 			ConfFrame(&in);
 			if (fade.active && LP_ColRampFrame(&fade, off_a))
 				pal_dirty = 1;
@@ -430,6 +468,9 @@ int LP_SceneConfig(void)
 			now.armed = cm.armed;
 			now.blink = (uint8_t) (cm.page && (frames & 0x18) != 0);
 			now.item = cm.item;
+			now.ptr_on = (uint8_t) LP_PtrOn();
+			now.ptr_x = (int16_t) LP_PtrX();
+			now.ptr_y = (int16_t) LP_PtrY();
 			memcpy(now.option, lp_game.option, sizeof now.option);
 			if (!shown_ok || memcmp(&now, &shown, sizeof now) != 0) {
 				memcpy(&shown, &now, sizeof now);
@@ -439,6 +480,7 @@ int LP_SceneConfig(void)
 					DrawOptions();
 				else
 					DrawKeys();
+				LP_PtrDraw();
 			}
 		}
 		LP_VideoPresent();

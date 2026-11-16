@@ -17,6 +17,7 @@
 #include "loopy.h"
 
 #include "lp_platform.h"
+#include "lp_clock.h"
 #include "lp_input.h"
 
 // Note the layout READ_GAMEPAD1_RAW unpacks: detect/Start/L/R arrive in bits
@@ -202,6 +203,69 @@ int LP_Pad2Present(void)
 	return pad2_present;
 }
 
+#ifdef LP_MOUSESCRIPT
+// MOUSESCRIPT=n: a mouse on the port from power-on, driven by script n
+// instead of the hardware -- for emulator runs that click through the
+// screens with no keystroke and no focus (loopy-pbob's MOUSESCRIPT). Each
+// step lasts `ms` from the last; through it the mouse moves (dx, dy)
+// counts a game frame (+y up, as the XN-110 counts) and holds `btn`.
+typedef struct { uint16_t ms; int8_t dx, dy; uint16_t btn; } ms_step_t;
+#define L MOUSE_BTN_LEFT
+#define R MOUSE_BTN_RIGHT
+static const ms_step_t ms_script[][24] = {
+	// 1: past the splash, a click (the intro skipped), a click (the menu),
+	// down to ARCADE MODE and a click, Great Wall's picture on the select
+	// and a click (its rules), a click (the player count), a click
+	// (START), into the stage
+	{ { 9000, 0, 0, 0 }, { 120, 0, 0, L }, { 1500, 0, 0, 0 }, { 120, 0, 0, L }, { 1500, 0, 0, 0 },
+	  { 600, 0, -4, 0 }, { 600, 0, 0, 0 }, { 120, 0, 0, L }, { 4000, 0, 0, 0 },
+	  { 800, 4, 6, 0 }, { 600, 0, 0, 0 }, { 120, 0, 0, L }, { 1500, 0, 0, 0 },
+	  { 120, 0, 0, L }, { 1500, 0, 0, 0 }, { 120, 0, 0, L }, { 1500, 0, 0, 0 },
+	  { 120, 0, 0, L }, { 0, 0, 0, 0 } },
+	// 2: past the splash, a click, down to OPTIONS and a click; over the
+	// rows to TIME's value and a click (stepped), a right click (nothing)
+	{ { 9000, 0, 0, 0 }, { 120, 0, 0, L }, { 1500, 0, 0, 0 }, { 120, 0, 0, L }, { 1500, 0, 0, 0 },
+	  { 700, 0, -4, 0 }, { 600, 0, 0, 0 }, { 120, 0, 0, L }, { 4000, 0, 0, 0 },
+	  { 1200, 1, 5, 0 }, { 600, 0, 0, 0 }, { 120, 0, 0, L }, { 1500, 0, 0, 0 },
+	  { 120, 0, 0, R }, { 0, 0, 0, 0 } },
+};
+#undef L
+#undef R
+
+static const ms_step_t *MsStep(void)
+{
+	const ms_step_t *s = ms_script[(LP_MOUSESCRIPT - 1) % (sizeof ms_script / sizeof ms_script[0])];
+	uint32_t t = LP_ClockMS(), at = 0;
+
+	for (; s->ms; ++s) {
+		at += s->ms;
+		if (t < at)
+			return s;
+	}
+	return 0;
+}
+
+int LP_MousePresent(void)
+{
+	return 1;
+}
+
+uint16_t LP_MouseHeld(void)
+{
+	const ms_step_t *s = MsStep();
+
+	return s ? s->btn : 0;
+}
+
+void LP_MouseTake(int32_t *dx, int32_t *dy, uint16_t *edges)
+{
+	const ms_step_t *s = MsStep();
+
+	*dx = s ? s->dx : 0;
+	*dy = s ? s->dy : 0;
+	*edges = 0;
+}
+#else
 int LP_MousePresent(void)
 {
 	return mouse_present;
@@ -225,3 +289,4 @@ void LP_MouseTake(int32_t *dx, int32_t *dy, uint16_t *edges)
 	mouse_edges = 0;
 	IrqRestore(sr);
 }
+#endif

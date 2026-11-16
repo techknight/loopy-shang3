@@ -38,6 +38,7 @@
 
 #include "lp_clock.h"
 #include "lp_game.h"
+#include "lp_pad.h"
 #include "lp_save.h"
 
 #ifdef LP_PROF_FINE
@@ -59,7 +60,7 @@
 #define FIELD_CENTI 1668u
 
 #define MAGIC 0x53485046u    // "SHPF"
-#define VERSION 1
+#define VERSION 2      // 2: the windows count mouse and input frames
 #define NKIND 12
 #define NWORST 16
 #define WINDOW 64
@@ -116,16 +117,18 @@ typedef struct {
 	uint8_t scene, mode, stage, frames;
 	uint8_t over1, over2;            // frames needing 2+ / 3+ fields
 	uint8_t steps;                   // logic frames run (more than frames: catching up)
-	uint8_t pad;
+	uint8_t mouse;                   // frames with an XN-110 present (version 2)
 	uint8_t cnt[8];                  // frames that: moved, composed, had a message,
 	                                 // a menu, a fade, a flight, the clear, skipped a draw
+	uint8_t input;                   // frames with anything held or moved, pad or mouse
+	uint8_t pad;
 } rec_t;
 
 typedef char hdr_size_ok[sizeof(hdr_t) == 64 ? 1 : -1];
 typedef char bucket_size_ok[sizeof(bucket_t) == 20 + 4 * LP_PH_N ? 1 : -1];
 typedef char load_size_ok[sizeof(load_t) == 12 ? 1 : -1];
 typedef char worst_size_ok[sizeof(worst_t) == 12 + 2 * LP_PH_N ? 1 : -1];
-typedef char rec_size_ok[sizeof(rec_t) == 20 + 2 * LP_PH_N ? 1 : -1];
+typedef char rec_size_ok[sizeof(rec_t) == 22 + 2 * LP_PH_N ? 1 : -1];
 
 #define BUCKET_OFF ((uint32_t) sizeof(hdr_t))
 #define LOAD_OFF (BUCKET_OFF + LP_PS_N * NKIND * sizeof(bucket_t))
@@ -144,7 +147,7 @@ static uint16_t worst_cost[NWORST];  // the list's costs, to find its least
 static uint32_t w_ph[LP_PH_N];       // 10 us units
 static uint32_t w_period;
 static uint16_t w_max;
-static uint8_t w_frames, w_over1, w_over2, w_steps;
+static uint8_t w_frames, w_over1, w_over2, w_steps, w_mouse, w_input;
 static uint8_t w_cnt[8];
 
 static void Put(uint32_t off, const void *src, unsigned n)
@@ -265,6 +268,8 @@ static void WindowClose(void)
 	r.over1 = w_over1;
 	r.over2 = w_over2;
 	r.steps = w_steps;
+	r.mouse = w_mouse;
+	r.input = w_input;
 	r.pad = 0;
 	for (i = 0; i < 8; ++i)
 		r.cnt[i] = w_cnt[i];
@@ -279,7 +284,7 @@ static void WindowClose(void)
 		w_ph[i] = 0;
 	w_period = 0;
 	w_max = 0;
-	w_frames = w_over1 = w_over2 = w_steps = 0;
+	w_frames = w_over1 = w_over2 = w_steps = w_mouse = w_input = 0;
 	for (i = 0; i < 8; ++i)
 		w_cnt[i] = 0;
 }
@@ -404,6 +409,10 @@ void LP_ProfFrame(void)
 	for (i = 0; i < 8; ++i)
 		if (flags & counted[i])
 			++w_cnt[i];
+	if (LP_PadMouse())
+		++w_mouse;
+	if (LP_PadActive())
+		++w_input;
 	if (++w_frames >= WINDOW)
 		WindowClose();
 	LP_ProfMark(LP_PH_PROF);

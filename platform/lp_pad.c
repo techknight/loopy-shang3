@@ -30,6 +30,7 @@
 #endif
 
 static int16_t hold[LP_HOLD_COUNT];
+static int16_t mouse_hold[2];   // the XN-110's left and right buttons, counted as hold[]
 static int32_t mouse_dx, mouse_dy;
 static uint16_t mouse_held;
 static int mouse_present;
@@ -40,6 +41,7 @@ void LP_PadHoldInit(void)
 
 	for (i = 0; i < LP_HOLD_COUNT; ++i)
 		hold[i] = -0x8000;
+	mouse_hold[0] = mouse_hold[1] = -0x8000;
 	mouse_dx = mouse_dy = 0;
 	mouse_held = 0;
 	mouse_present = 0;
@@ -61,11 +63,30 @@ static uint16_t RawFromLoopy(uint16_t pad, uint16_t mouse)
 	if (pad & GAMEPAD_BTN_RTRIG) down |= 1u << 7;
 	if (pad & GAMEPAD_BTN_D)     down |= 1u << 6;   // the Saturn's X: the options screen's reset gesture
 	if (pad & GAMEPAD_BTN_LTRIG) down |= 1u << 3;
-	// The Saturn mouse's buttons map to A (left), C (right), B (middle),
-	// Start; the XN-110 has left and right.
-	if (mouse & MOUSE_BTN_LEFT)  down |= 1u << 10;
-	if (mouse & MOUSE_BTN_RIGHT) down |= 1u << 9;
+	// The XN-110's buttons are not the Saturn mouse's (A left, C right,
+	// B middle, Start): they keep counters of their own (mouse_hold),
+	// read as the pick and the cancel whatever the key configuration --
+	// the right button was C, a second pick, and nothing could cancel a
+	// selection by mouse (2026-11-15 console report).
+	(void) mouse;
 	return down;
+}
+
+
+static void HoldStep(int16_t *h, int pressed)
+{
+	if (!pressed) {
+		if (*h < 0) {
+			if (*h > -0x8000)
+				*h -= 1;
+		} else {
+			*h = -1;
+		}
+	} else if (*h < 0) {
+		*h = 0;
+	} else if (*h < 0x7FFF) {
+		*h += 1;
+	}
 }
 
 void LP_PadHoldFrame(void)
@@ -81,29 +102,44 @@ void LP_PadHoldFrame(void)
 		LP_MouseTake(&dx, &dy, &edges);
 		mouse_dx = dx * LP_MOUSE_GAIN;
 		mouse_dy = -dy * LP_MOUSE_GAIN;   // the XN-110 counts up as positive; the Saturn's y is negated
-		mouse = LP_MouseHeld();
+		// a click shorter than the sampler's 10 ms lives only in the
+		// edges: counted as held for this frame
+		mouse = (uint16_t) (LP_MouseHeld() | edges);
 	} else {
 		pad = LP_PadHeld();
 		mouse_dx = mouse_dy = 0;
 	}
 	down = RawFromLoopy(pad, mouse);
 	// sub_0602374C: counters over bits 15..3.
-	for (i = 0; i < LP_HOLD_COUNT; ++i) {
-		int pressed = (down >> (15 - i)) & 1;
+	for (i = 0; i < LP_HOLD_COUNT; ++i)
+		HoldStep(&hold[i], (down >> (15 - i)) & 1);
+	HoldStep(&mouse_hold[0], (mouse & MOUSE_BTN_LEFT) != 0);
+	HoldStep(&mouse_hold[1], (mouse & MOUSE_BTN_RIGHT) != 0);
+}
 
-		if (!pressed) {
-			if (hold[i] < 0) {
-				if (hold[i] > -0x8000)
-					hold[i] -= 1;
-			} else {
-				hold[i] = -1;
-			}
-		} else if (hold[i] < 0) {
-			hold[i] = 0;
-		} else if (hold[i] < 0x7FFF) {
-			hold[i] += 1;
-		}
-	}
+int LP_PadActive(void)
+{
+	int i;
+
+	if (mouse_dx || mouse_dy || mouse_hold[0] >= 0 || mouse_hold[1] >= 0)
+		return 1;
+	for (i = 0; i < LP_HOLD_COUNT; ++i)
+		if (hold[i] >= 0)
+			return 1;
+	return 0;
+}
+
+int16_t LP_PadMouseButton(int right)
+{
+	return mouse_hold[right ? 1 : 0];
+}
+
+// The pointer's motion this frame (screen pixels' worth of counts, y
+// down), for the screens without the board's hand (lp_ptr.c).
+void LP_PadMouseDelta(int32_t *dx, int32_t *dy)
+{
+	*dx = mouse_dx;
+	*dy = mouse_dy;
 }
 
 int16_t LP_PadHold(int button)
@@ -138,4 +174,11 @@ void LP_PadCursorIn(sh_cursor_in_t *in)
 	in->pick = a > c ? a : c;
 	in->start = hold[LP_HOLD_START];
 	in->cancel = b1 > b2 ? b1 : b2;
+	// the XN-110: left picks, right cancels, whatever the configuration
+	if (mouse_present) {
+		if (mouse_hold[0] > in->pick || mouse_hold[0] == 0)
+			in->pick = mouse_hold[0];
+		if (mouse_hold[1] > in->cancel || mouse_hold[1] == 0)
+			in->cancel = mouse_hold[1];
+	}
 }

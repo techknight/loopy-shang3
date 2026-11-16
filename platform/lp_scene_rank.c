@@ -349,6 +349,23 @@ int LP_SceneRank(void)
 			if (!rm.naming)
 				rm.t = (uint16_t) ((rm.t + 1) & 0x7FFF);
 			rm.timer--;
+			if (rm.nm_on && !rm.exiting && LP_PadMouse()) {
+				// The XN-110 in the naming: 12 px of motion sideways is a
+				// Left / Right (the letter), the left button the pick,
+				// the right the cancel (lp_pad.c)
+				static int32_t acc;
+				int32_t dx, dy;
+
+				LP_PadMouseDelta(&dx, &dy);
+				acc += dx;
+				if (acc >= 24) {
+					in.right = 0;
+					acc = 0;
+				} else if (acc <= -24) {
+					in.left = 0;
+					acc = 0;
+				}
+			}
 			if (rm.nm_on && !rm.exiting)
 				NamingFrame(&in);
 			if (rm.t > 0x1E && !rm.naming && (in.pick == 0 || in.start == 0))

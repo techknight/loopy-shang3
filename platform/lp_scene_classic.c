@@ -37,6 +37,7 @@
 #include "lp_pad.h"
 #include "lp_palfx.h"
 #include "lp_prof.h"
+#include "lp_ptr.h"
 #include "lp_sfx.h"
 #include "lps.h"
 #include "lps_seq.h"
@@ -3004,7 +3005,10 @@ static void DemoFrame(void)
 	if (cx >= 0 && cx < 320)
 		demo.t2++;
 	sh_cursor_enable(&game.cursor, 0);
-	if (demo.t > 30 && LP_PadHold(LP_HOLD_START) == 0 && !demo.exiting) {
+	// the XN-110 has no Start: either button leaves the demo
+	if (demo.t > 30 && !demo.exiting &&
+	    (LP_PadHold(LP_HOLD_START) == 0 ||
+	     (LP_PadMouse() && (LP_PadMouseButton(0) == 0 || LP_PadMouseButton(1) == 0)))) {
 		demo.exiting = 1;
 		demo.next = LP_NEXT_TITLE;
 		lp_game.title_from = 1;             // TitleMain_reg(1, pad): the menu, item 0
@@ -3307,6 +3311,37 @@ static void FlightDraw(void)
 	}
 }
 
+// The XN-110 on the board (lp_pad.c, lp_ptr.h). The hand is the
+// original's mouse cursor; the XN-110 has no Start, so the right button
+// with nothing selected is Start (the pause, the free mode's menu, a
+// cleared board's wait) -- with a selection it is the cancel. On the
+// pause, continue and TryAgain boards, which park the hand, the pointer
+// works the items: the one under it is the item (a move lights it, a
+// click picks it), a click off them does nothing.
+static void BoardPointer(sh_cursor_in_t *in)
+{
+	if (menu.up) {
+		int k, over = -1;
+
+		for (k = 0; k < menu.nitems; ++k)
+			if (LP_PtrIn(PAUSE_X - 56 - CROP_X, PAUSE_Y0 + menu.item_dy[k] - 7, 112, 14))
+				over = k;
+		if (over >= 0 && (LP_PtrMoved() || in->pick == 0) && over != menu.sel) {
+			menu.sel = (int16_t) over;
+			menu.counter = 0;
+			LP_SfxPlaySe(6);
+		}
+		if (over < 0 && in->pick == 0)
+			in->pick = -1;
+		return;
+	}
+	if (LP_PadMouseButton(1) == 0 && !game.board.player[0].selected && !LP_WinBoxBusy() &&
+	    (game.state == SH_CL_PLAY || game.state == SH_CL_WAIT)) {
+		in->cancel = -1;
+		in->start = 0;
+	}
+}
+
 int LP_SceneClassic(void)
 {
 	sh_cursor_in_t in;
@@ -3520,6 +3555,9 @@ int LP_SceneClassic(void)
 		LP_PadHoldFrame();
 		LP_PadCursorIn(&in);
 		game.cursor.in.device = (uint8_t) (LP_PadMouse() ? 1 : 0);
+		LP_PtrFrame();
+		if (LP_PtrOn() && !lp_game.demo)
+			BoardPointer(&in);
 		if (lp_game.demo) {
 			// sub_0602374C under the demo flag: the pads' counters forced
 			// to a long-released state; DemoMain reads Start itself
@@ -4022,6 +4060,8 @@ int LP_SceneClassic(void)
 		if (lp_game.demo)
 			DemoMessDraw();
 		OverDraw();                          // the letters: priority 7, above everything
+		if (menu.up)
+			LP_PtrDraw();                    // the boards park the hand: the pointer works them
 #ifdef LP_DEBUG_INPUT
 		// S = the mode's state, E = the menu busy, A = the board image's
 		// compositions, P = the pick flag, DX = the frame counter

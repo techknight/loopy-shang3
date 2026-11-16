@@ -101,6 +101,13 @@ CFLAGS += -DLP_SHADOWS=$(SHADOWS)
 
 # ---- Test and debug builds. None of these is a build to ship.
 #
+# MOUSESCRIPT=n: an XN-110 on the port from power-on, driven by script n
+# of platform/lp_input.c instead of the hardware -- the mouse's screens
+# clicked through under LoopyMSE with no keystrokes.
+MOUSESCRIPT ?=
+ifneq ($(MOUSESCRIPT),)
+CFLAGS += -DLP_MOUSESCRIPT=$(MOUSESCRIPT)
+endif
 # AUTOPILOT=1 compiles a replay script into the cartridge and drives the
 # game from it (platform/lp_autopilot.c); LoopyMSE's synthesised input lands
 # on a minority of frames. Implies TRACE.
@@ -181,7 +188,7 @@ endif
 # a sentinel every object depends on; its mtime bumps only when the set
 # changes. (Pattern from LoopyDOOM.)
 .DEFAULT_GOAL := all
-FLAGSIG := HFIT=$(HFIT) SPLASH=$(SPLASH) SHADOWS=$(SHADOWS)VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) GAME=$(GAME) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) PROFFINE=$(PROFFINE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
+FLAGSIG := HFIT=$(HFIT) SPLASH=$(SPLASH) SHADOWS=$(SHADOWS) MOUSESCRIPT=$(MOUSESCRIPT) VRES=$(VRES) MODE=$(MODE) STAGE=$(STAGE) GAME=$(GAME) SFX=$(SFX) AUTOPILOT=$(AUTOPILOT) TRACE=$(TRACE) PROFILE=$(PROFILE) PROFFINE=$(PROFFINE) DIRTYTEST=$(DIRTYTEST) PAGETEST=$(PAGETEST) BLITALL=$(BLITALL) OPTIMIZE=$(OPTIMIZE) SCENE=$(SCENE) FROM=$(FROM)
 .PHONY: force
 force:
 $(OBJDIR)/.flags: force

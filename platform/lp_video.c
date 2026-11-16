@@ -77,8 +77,12 @@ static uint8_t scroll_dirty;
 // Staging calls
 // --------------------------------------------------------------------------
 
+static uint32_t pal_gen;   // counts the palette's changes (LP_PalGeneration)
+
 void LP_PalSet(unsigned idx, uint16_t rgb555)
 {
+	if (pal_shadow[idx & 0xFF] != rgb555)
+		++pal_gen;
 	pal_shadow[idx & 0xFF] = rgb555;
 	pal_dirty = 1;
 }
@@ -86,6 +90,11 @@ void LP_PalSet(unsigned idx, uint16_t rgb555)
 uint16_t LP_PalGet(unsigned idx)
 {
 	return pal_shadow[idx & 0xFF];
+}
+
+uint32_t LP_PalGeneration(void)
+{
+	return pal_gen;
 }
 
 void LP_BackdropSet(uint16_t rgb555)

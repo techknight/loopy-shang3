@@ -39,4 +39,14 @@ void LP_PadCursorIn(sh_cursor_in_t *in);
 // 1 while an XN-110 mouse is present (the cursor's device kind).
 int LP_PadMouse(void);
 
+// The XN-110's left (0) or right (1) button as a hold counter. In
+// LP_PadCursorIn the left is also a pick and the right a cancel.
+int16_t LP_PadMouseButton(int right);
+
+// Anything held or moved this frame, pad or mouse (the profile's count).
+int LP_PadActive(void);
+
+// The mouse's motion this frame, screen counts, y down.
+void LP_PadMouseDelta(int32_t *dx, int32_t *dy);
+
 #endif

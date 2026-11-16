@@ -20,6 +20,7 @@
 #include "lp_lz.h"
 #include "lp_pad.h"
 #include "lp_palfx.h"
+#include "lp_ptr.h"
 #include "lp_sfx.h"
 #include "lp_game.h"
 #include "lps.h"
@@ -446,6 +447,63 @@ static void PasswordInput(const sh_cursor_in_t *in)
 	}
 }
 
+// The XN-110 on the select (lp_ptr.h): whatever is open -- the four games,
+// the player count, START / PASSWORD, the password's symbols -- the item
+// under the pointer is the item (a move lights it, a click picks it); a
+// click off the items does nothing; the right button is the cancel.
+static int DefIn(unsigned def, int x, int y)
+{
+	const sh_def_t *d = &sh_sel_def[def];
+
+	return LP_PtrIn(x - CROP_X, y, d->w, d->h);
+}
+
+static void SelPointer(sh_cursor_in_t *in)
+{
+	int k, over = -1, act = LP_PtrMoved() || in->pick == 0;
+
+	if (sm.password) {
+		for (k = 0; k < 40; ++k)
+			if (LP_PtrIn((k % 10) * 16 + 0x7E + PASS_DX - CROP_X, (k / 10) * 24 + 0x5E, 16, 24))
+				over = k;
+		if (over >= 0 && act && over != sm.cursor && lp_game.stage == 0) {
+			sm.cursor = (int16_t) over;
+			sm.blink = 0;
+			LP_SfxPlaySe(7);
+		}
+	} else if (sm.stage_up) {
+		for (k = 0; k < 2; ++k)
+			if (DefIn(DEF_START + (unsigned) k, 0x28, 0x80 + 0x28 * k))
+				over = k;
+		if (over >= 0 && act && over != sm.stage_sel) {
+			sm.stage_sel = (int16_t) over;
+			sm.dirty = 1;
+			LP_SfxPlaySe(6);
+		}
+	} else if (sm.players_up) {
+		for (k = 0; k < 2; ++k)
+			if (DefIn(DEF_PLAYER_1, 0x28, 0x18 + 0x28 * k))
+				over = k;
+		if (over >= 0 && act && over != sm.player_sel) {
+			sm.player_sel = (int16_t) over;
+			sm.dirty = 1;
+			LP_SfxPlaySe(6);
+		}
+	} else if (!sm.confirmed) {
+		for (k = 0; k < 4; ++k)
+			if (DefIn((unsigned) sh_sel_mode[k][0], sh_sel_mode[k][1], sh_sel_mode[k][2]))
+				over = k;
+		if (over >= 0 && act && over != sm.mode) {
+			sm.mode = over;
+			sm.blink = 0;
+			LP_SfxPlaySe(6);
+		}
+	} else
+		return;                          // the rules shown: a click anywhere goes on
+	if (over < 0 && in->pick == 0)
+		in->pick = -1;
+}
+
 int LP_SceneSelect(void)
 {
 	sh_cursor_in_t in;
@@ -497,6 +555,9 @@ int LP_SceneSelect(void)
 			// input or the password's, the draw, the exit when the fade ends
 			sm.t = (uint16_t) ((sm.t + 1) & 0x7FFF);
 			sm.blink = (uint16_t) ((sm.blink + 1) & 0x7FFF);
+			LP_PtrFrame();
+			if (LP_PtrOn() && !sm.exiting)
+				SelPointer(&in);
 			if (!sm.exiting) {
 				if (!sm.password)
 					ModeInput(&in);
@@ -512,6 +573,7 @@ int LP_SceneSelect(void)
 			LayerCompose();
 		LP_FbClear();
 		FrameDraw();
+		LP_PtrDraw();
 		LP_VideoPresent();
 		if (sm.exiting && !fade.active)
 			return sm.next;
