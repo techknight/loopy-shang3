@@ -505,14 +505,21 @@ static void SelPointer(sh_cursor_in_t *in)
 }
 
 #ifdef LP_AUTOPILOT
-// AUTOPILOT=1 (lp_pad.h): Classic, 1 PLAYER, START -- the defaults, steered
-// back to if anything else is lit -- each taken with A.
+// AUTOPILOT=1 (lp_pad.h): the arcade part's game (Classic, Great Wall,
+// Beijing: the grid's top left, top right, bottom left), 1 PLAYER, START
+// -- the defaults, steered back to if anything else is lit -- each taken
+// with A.
 static uint16_t SelAuto(void)
 {
+	int want = lp_auto_run >= LP_AUTO_ORIGINAL ? lp_auto_run - LP_AUTO_ORIGINAL : 0;
+
 	if (sm.exiting || sm.password)
 		return 0;
-	if (!sm.confirmed && !sm.players_up && !sm.stage_up && sm.mode != 0)
-		return LP_AutoPulse(sm.mode == 1 ? GAMEPAD_BTN_LEFT : GAMEPAD_BTN_UP);
+	if (!sm.confirmed && !sm.players_up && !sm.stage_up && sm.mode != want) {
+		if ((sm.mode & 1) != (want & 1))
+			return LP_AutoPulse((sm.mode & 1) ? GAMEPAD_BTN_LEFT : GAMEPAD_BTN_RIGHT);
+		return LP_AutoPulse(sm.mode > want ? GAMEPAD_BTN_UP : GAMEPAD_BTN_DOWN);
+	}
 	if (sm.players_up && !sm.stage_up && sm.player_sel != 0)
 		return LP_AutoPulse(GAMEPAD_BTN_UP);
 	if (sm.stage_up && sm.stage_sel != 0)

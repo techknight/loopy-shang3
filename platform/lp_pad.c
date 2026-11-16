@@ -91,12 +91,20 @@ static void HoldStep(int16_t *h, int pressed)
 
 #ifdef LP_AUTOPILOT
 uint16_t lp_auto_pad;
-uint8_t lp_auto_done;
+uint8_t lp_auto_run;
 static uint16_t auto_tick;
 
 uint16_t LP_AutoPulse(uint16_t bits)
 {
 	return (auto_tick & 15) < 2 ? bits : 0;
+}
+
+void LP_AutoNext(void)
+{
+	if (lp_auto_run >= LP_AUTO_RUNS)
+		return;
+	++lp_auto_run;
+	LP_TRACE(lp_auto_run < LP_AUTO_RUNS ? LP_AUTO_PART + lp_auto_run : LP_AUTO_END);
 }
 #endif
 
@@ -107,7 +115,7 @@ void LP_PadHoldFrame(void)
 
 #ifdef LP_AUTOPILOT
 	// the autopilot's presses stand in for the pad; no mouse
-	pad = lp_auto_done ? 0 : lp_auto_pad;
+	pad = lp_auto_run >= LP_AUTO_RUNS ? 0 : lp_auto_pad;
 	lp_auto_pad = 0;
 	++auto_tick;
 	mouse_present = 0;

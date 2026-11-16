@@ -539,18 +539,21 @@ static void TitleFrame(const sh_cursor_in_t *in)
 }
 
 #ifdef LP_AUTOPILOT
-// AUTOPILOT=1 (lp_pad.h): the intro plays out, then Start, then ARCADE
-// MODE picked with Down and A.
+// AUTOPILOT=1 (lp_pad.h): the intro plays out, then Start, then ORIGINAL
+// MODE for the run's first parts, ARCADE MODE after, picked with Up / Down
+// and A.
 static uint16_t TitleAuto(void)
 {
+	int want = lp_auto_run < LP_AUTO_ORIGINAL ? 0 : 1;
+
 	if (tm.exiting || tm.state == 0)
 		return 0;
 	if (tm.state == 1)
 		return LP_AutoPulse(GAMEPAD_BTN_START);
 	if (tm.state != 2)
 		return 0;
-	if (tm.item != 1)
-		return LP_AutoPulse(tm.item < 1 ? GAMEPAD_BTN_DOWN : GAMEPAD_BTN_UP);
+	if (tm.item != want)
+		return LP_AutoPulse(tm.item < want ? GAMEPAD_BTN_DOWN : GAMEPAD_BTN_UP);
 	return LP_AutoPulse(GAMEPAD_BTN_A);
 }
 #endif

@@ -19,6 +19,11 @@ MAKE="$(command -v gmake || command -v make)"   # GNU make; gmake on macOS
 "$MAKE" -s -f Makefile.host check
 echo "== core goldens"
 ./shhost golden | diff - <(grep -v "^#" test/golden/rng.txt) && echo "rng golden ok"
+echo "== the autopilot clears every stage of each game (AUTOPILOT=1's board play)"
+for game in 0 1 2; do
+	out="$(./shhost autoplay "$game" 1)" || { echo "$out"; exit 1; }
+	echo "$out" | tail -n 1
+done
 
 echo "== decoders against the disc"
 python3 tools/sh_gfx.py --selftest

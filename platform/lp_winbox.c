@@ -1164,6 +1164,40 @@ static void Handler(int col)
 		f();
 }
 
+#ifdef LP_AUTOPILOT
+// The deepest column fully open (its counter at 12), -1 when the menu is
+// down or a column is still opening or closing.
+int LP_WinBoxDeepest(void)
+{
+	int col, deepest = -1;
+
+	if (!wb.busy)
+		return -1;
+	for (col = 0; col < 3; ++col) {
+		if (wb.col[col].open && wb.col[col].counter == 12)
+			deepest = col;
+		else if (wb.col[col].open || wb.col[col].counter >= 0)
+			return -1;
+	}
+	return deepest;
+}
+
+// Where the hand hovers row `row` of column `col`'s open list (HoverRow:
+// column 0's rows from the list's top, the others' below a title row),
+// in the cursor's coordinates; 0 when the column is not open.
+int LP_WinBoxRowPoint(int col, int row, int *x, int *y)
+{
+	int bx, by, bw, bh;
+
+	if (!wb.col[col].open)
+		return 0;
+	Bbox(List(col, wb.col[col].open - 1), &bx, &by, &bw, &bh);
+	*x = bx + bw / 2 + LP_WINBOX_DX;
+	*y = by + 16 * (row + (col ? 1 : 0)) + 8;
+	return 1;
+}
+#endif
+
 // --- the body (0x0603A5E0) ---------------------------------------------------------------
 
 void LP_WinBoxInit(sh_classic_t *game, int crop_x)

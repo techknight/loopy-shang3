@@ -17,6 +17,8 @@
 #include "save.h"
 #include "greatwall.h"
 #include "beijing.h"
+#include "bjplan.h"
+#include "autoplay.h"
 #include "board.h"
 #include "classic.h"
 
@@ -1092,6 +1094,147 @@ int main(int argc, char **argv)
 				printf("t%d state=%u go=%u cur=%d,%d cstate=%u sliding=%u enabled=%u\n", t, g.state, g.go,
 				       g.cursor.x >> 16, g.cursor.y >> 16, (unsigned) g.cursor.state, g.cursor.in.sliding, g.cursor.in.enabled);
 		}
+		return 0;
+	}
+	// autoplay GAME SEEDS [free]: every stage of GAME (0 Classic, 1 Great
+	// Wall, 2 Beijing) dealt from SEEDS seeds and played by the autopilot
+	// (src/autoplay.c) through the core, its buttons turned into the hold
+	// counters as lp_pad.c turns the pad's: cleared or not, and the frames
+	if (argc >= 4 && strcmp(argv[1], "autoplay") == 0) {
+		static sh_classic_t g;
+		static sh_auto_t a;
+		int game = atoi(argv[2]), seeds = atoi(argv[3]), free_mode = argc >= 5 && strcmp(argv[4], "free") == 0;
+		int stage, seed, cleared = 0, total = 0;
+		long worst = 0, sum = 0;
+
+		for (stage = 0; stage < 30; ++stage)
+			for (seed = 0; seed < seeds; ++seed) {
+				sh_rng_t r;
+				sh_cursor_in_t in;
+				int16_t pick = -0x8000, dirs[4] = { -0x8000, -0x8000, -0x8000, -0x8000 };
+				long t;
+
+				sh_rng_seed(&r, (int32_t) (stage * 1000 + seed + 7));
+				if (game == 1)
+					sh_greatwall_start(&g, sh_layout_greatwall[stage], &r, 2, free_mode);
+				else if (game == 2)
+					sh_beijing_start(&g, sh_layout_beijing[stage], &r, 2, free_mode);
+				else
+					sh_classic_start(&g, sh_layout_classic[stage], &r, 2, free_mode);
+				if (game == 1)
+					sh_greatwall_register(&g);
+				else if (game == 2)
+					sh_beijing_register(&g);
+				else
+					sh_classic_register(&g);
+				if (game == 1)
+					sh_greatwall_go(&g);
+				else if (game == 2)
+					sh_beijing_go(&g);
+				else
+					sh_classic_go(&g);
+				sh_auto_reset(&a);
+				for (t = 0; t < 60L * 60 * 20; ++t) {
+					sh_auto_out_t o;
+					int d;
+
+					sh_auto_board(&a, &g, &o);
+					pick = o.pick ? (pick < 0 ? 0 : (int16_t) (pick + 1)) : (pick >= 0 ? -1 : (int16_t) (pick > -0x7FFF ? pick - 1 : pick));
+					for (d = 0; d < 4; ++d)
+						dirs[d] = o.dir == d ? (dirs[d] < 0 ? 0 : (int16_t) (dirs[d] + 1))
+						                     : (dirs[d] >= 0 ? -1 : (int16_t) (dirs[d] > -0x7FFF ? dirs[d] - 1 : dirs[d]));
+					memset(&in, 0x80, sizeof in);
+					in.mouse_dx = in.mouse_dy = 0;
+					in.pick = pick;
+					in.up = dirs[0];
+					in.right = dirs[1];
+					in.down = dirs[2];
+					in.left = dirs[3];
+					if (game == 1)
+						sh_greatwall_frame(&g, &in, (uint32_t) t);
+					else if (game == 2)
+						sh_beijing_frame(&g, &in, (uint32_t) t);
+					else
+						sh_classic_frame(&g, &in, (uint32_t) t);
+					if (g.state != SH_CL_BUILDUP && g.state != SH_CL_PLAY)
+						break;
+				}
+				++total;
+				if (g.state == SH_CL_CLEARED || g.state == SH_CL_WAIT) {
+					++cleared;
+					sum += t;
+					if (t > worst)
+						worst = t;
+				}
+				if (!(g.state == SH_CL_CLEARED || g.state == SH_CL_WAIT) || seeds == 1)
+					printf("stage %2d seed %d: state %u after %ld frames, %u tiles left, plan %d at %u of %u\n", stage + 1, seed,
+					       g.state, t, g.board.left, a.plan, a.at, a.nmoves);
+				if (game == 1 && g.state == SH_CL_PLAY) {
+					// where the deal's order stopped: the pair's faces, their
+					// cells and whether play finds them free
+					unsigned i;
+
+					printf("  pair %d: faces %u %u", a.k, g.board.facelist[a.k], g.board.facelist[a.k + 1]);
+					for (i = 0; i < GW_CELLS; ++i)
+						if (g.board.cell[i].face == g.board.facelist[a.k] || g.board.cell[i].face == g.board.facelist[a.k + 1])
+							printf(" | face %u row %d col %d state %02X free %d", g.board.cell[i].face, GW_ROW(i), GW_COL(i),
+							       g.board.cell[i].state, sh_greatwall_is_free(&g, i));
+					printf("\n");
+					for (i = 0; i < 8; ++i) {
+						unsigned col;
+
+						printf("  ");
+						for (col = 0; col < GW_COLS; ++col) {
+							uint8_t f = g.board.cell[GW_CELL(i, col)].face;
+
+							printf(f == GW_WALL ? "##" : f ? "%02u" : "..", f % 100);
+						}
+						printf("\n");
+					}
+				}
+			}
+		printf("autoplay game %d: %d of %d cleared, frames mean %ld worst %ld\n", game, cleared, total,
+		       cleared ? sum / cleared : 0L, worst);
+		return cleared == total ? 0 : 1;
+	}
+	// bjplan SEEDS BUDGET: every Beijing stage dealt from SEEDS seeds and
+	// built up to play, then planned (src/bjplan.c): solved or not, the
+	// positions searched and the moves
+	if (argc >= 4 && strcmp(argv[1], "bjplan") == 0) {
+		static sh_classic_t g;
+		static sh_bjmove_t mv[SH_BJPLAN_MAX];
+		int seeds = atoi(argv[2]), stage, seed, fails = 0, total = 0;
+		unsigned long budget = strtoul(argv[3], NULL, 10), worst = 0, sum = 0;
+
+		for (stage = 0; stage < SH_BEIJING_LAYOUTS; ++stage)
+			for (seed = 0; seed < seeds; ++seed) {
+				sh_rng_t r;
+				sh_cursor_in_t in;
+				int t, n;
+
+				sh_rng_seed(&r, (int32_t) (stage * 1000 + seed));
+				sh_beijing_start(&g, sh_layout_beijing[stage], &r, 2, 0);
+				sh_beijing_register(&g);
+				sh_beijing_go(&g);
+				memset(&in, 0x80, sizeof in);
+				in.mouse_dx = in.mouse_dy = 0;
+				for (t = 0; t < 3000 && g.state != SH_CL_PLAY; ++t)
+					sh_beijing_frame(&g, &in, (uint32_t) t);
+				for (t = 0; t < 60; ++t)
+					sh_beijing_frame(&g, &in, 3000u + (unsigned) t);
+				n = sh_bjplan(&g, mv, budget);
+				++total;
+				sum += sh_bjplan_visited();
+				if (sh_bjplan_visited() > worst)
+					worst = sh_bjplan_visited();
+				if (n < 0)
+					++fails;
+				if (n < 0 || seeds == 1)
+					printf("stage %2d seed %d: %u tiles, %s, %lu positions\n", stage + 1, seed, g.board.left,
+					       n < 0 ? "NO PLAN" : "planned", sh_bjplan_visited());
+			}
+		printf("bjplan: %d of %d boards planned, positions mean %lu worst %lu\n", total - fails, total,
+		       sum / (unsigned long) total, worst);
 		return 0;
 	}
 	// bjdeal STAGE RNGDUMP GRIDDUMP: Beijing's deal from the RNG dumped

@@ -50,18 +50,27 @@ int LP_PadActive(void);
 void LP_PadMouseDelta(int32_t *dx, int32_t *dy);
 
 #ifdef LP_AUTOPILOT
-// AUTOPILOT=1: the cartridge plays the stage game's Classic from power-on
-// through the ending and the name entry, with no pad or mouse. Each scene's
-// hook sets lp_auto_pad (Loopy GAMEPAD_BTN_* bits) before its
-// LP_PadHoldFrame, which reads it in place of the pad, so every screen
-// takes the presses through its own input code -- on the console as under
-// LoopyMSE. lp_auto_done ends the presses (the run is over). The trace
-// marks the run for scripts/record_run.ps1: LP_AUTO_STAGE + n as stage n
-// begins, LP_AUTO_END once the name entry is left.
+// AUTOPILOT=1: the cartridge plays by itself from power-on, with no pad or
+// mouse: ORIGINAL MODE's three games in each of the three tile sets (nine
+// boards, the menu changing them between), then ARCADE MODE's Classic,
+// Great Wall and Beijing, each through its 30 stages, bonus games, ending
+// and name entry. Each scene's hook sets lp_auto_pad (Loopy GAMEPAD_BTN_*
+// bits) before its LP_PadHoldFrame, which reads it in place of the pad, so
+// every screen takes the presses through its own input code -- on the
+// console as under LoopyMSE. lp_auto_run is the part under way (below);
+// once it reaches LP_AUTO_RUNS nothing is pressed. The trace marks the run
+// for scripts/record_run.ps1: LP_AUTO_STAGE + n as a stage-game stage n
+// begins, LP_AUTO_PART + part as a part begins, LP_AUTO_END at the end.
 extern uint16_t lp_auto_pad;
-extern uint8_t lp_auto_done;
+extern uint8_t lp_auto_run;
+#define LP_AUTO_ORIGINAL 9      // parts 0..8: game part / 3, tile set part % 3
+#define LP_AUTO_RUNS 12         // parts 9..11: the arcade's game part - 9
 #define LP_AUTO_STAGE 0x40
+#define LP_AUTO_PART 0x70
 #define LP_AUTO_END 0xE5
+
+// The next part (the trace marks it; the end after the last).
+void LP_AutoNext(void);
 
 // `bits` on two ticks of every sixteen, else 0: a press the screens see as
 // a fresh one each time.

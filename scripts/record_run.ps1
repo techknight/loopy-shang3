@@ -88,8 +88,12 @@ try {
     }
     $t0 = Get-Date
     $end = $null
-    $seen = -1
+    $seen = 0
     $nextShot = $ShotEverySeconds
+    $parts = @('Original: Classic, tile set 1', 'Original: Classic, tile set 2', 'Original: Classic, tile set 3',
+        'Original: Great Wall, tile set 1', 'Original: Great Wall, tile set 2', 'Original: Great Wall, tile set 3',
+        'Original: Beijing, tile set 1', 'Original: Beijing, tile set 2', 'Original: Beijing, tile set 3',
+        'Arcade: Classic', 'Arcade: Great Wall', 'Arcade: Beijing')
     while (((Get-Date) - $t0).TotalSeconds -lt $MaxSeconds) {
         Start-Sleep -Seconds 5
         if ($p.HasExited) { Write-Output "the emulator exited"; break }
@@ -98,16 +102,18 @@ try {
             Shot $h ("run_{0:D5}.png" -f $el)
             $nextShot += $ShotEverySeconds
         }
+        # every marker not reported yet: a stage, a part of the run, the end
         $m = @(Markers)
-        foreach ($v in $m) {
-            if ($v -ge 0x40 -and $v -lt 0x40 + 30 -and $v - 0x40 -gt $seen) {
-                $seen = $v - 0x40
-                Write-Output ("{0,5} s: stage {1}" -f $el, ($seen + 1))
+        for (; $seen -lt $m.Count; $seen++) {
+            $v = $m[$seen]
+            if ($v -ge 0x40 -and $v -lt 0x40 + 30) {
+                Write-Output ("{0,5} s: stage {1}" -f $el, ($v - 0x40 + 1))
+            } elseif ($v -ge 0x70 -and $v -lt 0x70 + $parts.Count) {
+                Write-Output ("{0,5} s: {1}" -f $el, $parts[$v - 0x70])
+            } elseif ($v -eq 0xE5 -and -not $end) {
+                $end = Get-Date
+                Write-Output ("{0,5} s: the run ended" -f $el)
             }
-        }
-        if (-not $end -and $m -contains 0xE5) {
-            $end = Get-Date
-            Write-Output ("{0,5} s: the run ended" -f $el)
         }
         if ($end -and ((Get-Date) - $end).TotalSeconds -ge $TailSeconds) { break }
     }

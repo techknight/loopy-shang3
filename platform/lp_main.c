@@ -18,6 +18,7 @@
 #include "loopy.h"
 
 #include "lp_platform.h"
+#include "lp_pad.h"
 #include "lp_clock.h"
 #include "lp_input.h"
 #include "lp_prof.h"
@@ -124,6 +125,9 @@ int main(void)
 		LP_GameSaveLoad();
 		for (n = 0; n < LP_SCENE_FROM; ++n)
 			(void) sh_rng_next(&lp_game.rng);
+#ifdef LP_AUTOPILOT
+		LP_TRACE(LP_AUTO_PART);              // the run's first part begins
+#endif
 		while (next != LP_NEXT_HALT) {
 #ifdef LP_PROFILE
 			switch (next) {

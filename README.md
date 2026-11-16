@@ -105,11 +105,15 @@ by phase and logged to the cartridge's save (128 KB in that build). Play
 it on the console, dump the save and read it with
 `python3 tools/shprof.py SAVE`. Under LoopyMSE add `PROFFINE=0`.
 
-`scripts/build.sh AUTOPILOT=1` builds a ROM that plays arcade mode's
-Classic by itself, from power-on through all 30 stages, the bonus games,
-the ending and the name entry, with no controller: each screen's own
-input code reads the presses, so it runs the same on the console (for a
-capture card) as in LoopyMSE. A full run takes about 75 minutes.
+`scripts/build.sh AUTOPILOT=1` builds a ROM that plays by itself from
+power-on with no controller: ORIGINAL MODE's three games in each of the
+three tile sets (switched through the game's own menu), then ARCADE
+MODE's Classic, Great Wall and Beijing, each through its 30 stages, bonus
+games, ending and name entry. Each screen's own input code reads the
+presses, so it runs the same on the console (for a capture card) as in
+LoopyMSE. Classic and Great Wall follow their deal's removal order;
+Beijing is planned on the console a little each frame
+(`src/bjplan.c`). A full run takes about four and a half hours.
 `scripts/record_run.ps1` runs it in LoopyMSE and, given an OBS control
 script, records the emulator's window and sound.
 

@@ -297,19 +297,21 @@ static void Leave(void)
 
 #ifdef LP_AUTOPILOT
 // AUTOPILOT=1 (lp_pad.h): the name entry types CPU (each letter stepped
-// to with Right or Left, taken with A, then END); leaving the ranking ends
-// the run.
+// to with Right or Left, taken with A, then END); leaving the ranking
+// ends the arcade part (the last part: the run).
 static uint16_t RankAuto(void)
 {
 	static const int8_t want[3] = { 3, 16, 21 };   // sh_rank_chars: C, P, U
+	static uint8_t left;
 
 	if (rm.exiting) {
-		if (!lp_auto_done) {
-			lp_auto_done = 1;
-			LP_TRACE(LP_AUTO_END);
+		if (!left && lp_auto_run >= LP_AUTO_ORIGINAL) {
+			left = 1;
+			LP_AutoNext();
 		}
 		return 0;
 	}
+	left = 0;
 	if (!rm.nm_on || rm.t < 0x3C)
 		return 0;
 	if (rm.slot < 3 && rm.ch[rm.slot] != want[rm.slot])
