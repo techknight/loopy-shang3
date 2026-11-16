@@ -71,7 +71,11 @@ function Shot([IntPtr]$h, [string]$name) {
     }
 }
 
-if ($ctl) { python $ctl launch; python $ctl nodevices }
+if ($ctl) {
+    python $ctl launch
+    if ($LASTEXITCODE -ne 0) { throw "OBS did not start: nothing run" }
+    python $ctl nodevices
+}
 $p = Start-Process -FilePath $exe -WorkingDirectory $LoopyMSEPath `
     -ArgumentList "--verbose", "--cart", "`"$romFull`"" `
     -RedirectStandardOutput $logFull -RedirectStandardError "$logFull.err" `
@@ -84,6 +88,7 @@ try {
     if ($ctl) {
         python $ctl setup LoopyMSE.exe
         python $ctl start
+        if ($LASTEXITCODE -ne 0) { throw "OBS did not start recording" }
         $recording = $true
     }
     $t0 = Get-Date
