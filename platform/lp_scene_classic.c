@@ -147,6 +147,7 @@ static void ClearCompose(void);
 extern uint32_t dbg_ms_dissolve, dbg_ms_rest;
 #endif
 static void HudCells(void);
+static void HudFrame(void);
 static void HudBarCompose(void);
 static void PauseButtonCompose(void);
 static void StageBoardFrame(void);
@@ -994,8 +995,13 @@ static void ComposeClip(void)
 	LP_ProfSubBegin();
 	Photo();
 	TilesLeft();
-	HudCells();
+	HudFrame();
 	Board();
+	// NBG2 lies over the tile sprites: the original's Great Wall floor
+	// ends in rows 208..209 under HELP's pips (BizHawk, the arcade's
+	// Great Wall); composed before the board, the floor covered them
+	// (2026-11-16 report)
+	HudCells();
 	MessageCompose();                        // bucket 6, over the tiles
 	if (!STAGE_MODE && !lp_game.demo)
 		LP_WinBoxCompose(board_img, clip_x0, clip_y0, clip_x1, clip_y1);   // the free-mode menu, over the tiles
@@ -1304,21 +1310,34 @@ static void HudBoxes(void)
 	}
 }
 
+// The HUD's cells shown now, and the clip reaching them: the HUD lives in
+// rows 16..24 (the score row) and 200..232 (the panel and boxes); a
+// tile's recompose in between need not visit its cells.
+static int HudShown(void)
+{
+	if (!STAGE_MODE || !hud_on || (clear.hud_gone && !bonus_pal_on))      // NBG0/1/2 off from T0+141 of the clear
+		return 0;
+	return !(clip_y0 >= HUD_ROW_Y + 8 && clip_y1 <= 200);
+}
+
+// Beijing's frame, under the tiles: on the Saturn its line shows only
+// beside an empty cell (BizHawk, the arcade's Beijing).
+static void HudFrame(void)
+{
+	if (game.mode == 2 && HudShown())
+		BjFrame();
+}
+
+// The rest, over the tiles (ComposeClip).
 static void HudCells(void)
 {
 	char buf[7];
 
-	if (!STAGE_MODE || !hud_on || (clear.hud_gone && !bonus_pal_on))      // NBG0/1/2 off from T0+141 of the clear
-		return;
-	// The HUD lives in rows 16..24 (the score row) and 200..232 (the panel
-	// and boxes); a tile's recompose in between need not visit its cells.
-	if (clip_y0 >= HUD_ROW_Y + 8 && clip_y1 <= 200)
+	if (!HudShown())
 		return;
 	// The bonus game shows the score row and the timer's cells without
 	// the boxes; the totals bring the boxes back (BonusEnd_reg's NBG2
 	// ramp, seen under BizHawk).
-	if (game.mode == 2)
-		BjFrame();
 	CellRect(0x1E, 8, 25);                  // the TIME panel (Timer_reg)
 	CellRect(0x1F, 11, 27);                 // the idle lamp (TimerLamp entry 0x1F)
 	if (!bonus_pal_on || bonus_totals_on)
