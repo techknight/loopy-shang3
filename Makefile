@@ -108,9 +108,12 @@ MOUSESCRIPT ?=
 ifneq ($(MOUSESCRIPT),)
 CFLAGS += -DLP_MOUSESCRIPT=$(MOUSESCRIPT)
 endif
-# AUTOPILOT=1 compiles a replay script into the cartridge and drives the
-# game from it (platform/lp_autopilot.c); LoopyMSE's synthesised input lands
-# on a minority of frames. Implies TRACE.
+# AUTOPILOT=1: the cartridge plays arcade mode's Classic by itself, from
+# power-on through all 30 stages, the bonus games, the ending and the name
+# entry (each scene's hook presses the pad's buttons for it, lp_pad.h): no
+# pad or mouse is read. Runs the same on the console as under LoopyMSE
+# (scripts/record_run.ps1 records it). Implies TRACE: the stage and end
+# markers.
 AUTOPILOT ?= 0
 ifeq ($(AUTOPILOT),1)
 CFLAGS += -DLP_AUTOPILOT -DLP_TRACE_BOOT

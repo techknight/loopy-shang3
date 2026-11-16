@@ -49,4 +49,23 @@ int LP_PadActive(void);
 // The mouse's motion this frame, screen counts, y down.
 void LP_PadMouseDelta(int32_t *dx, int32_t *dy);
 
+#ifdef LP_AUTOPILOT
+// AUTOPILOT=1: the cartridge plays the stage game's Classic from power-on
+// through the ending and the name entry, with no pad or mouse. Each scene's
+// hook sets lp_auto_pad (Loopy GAMEPAD_BTN_* bits) before its
+// LP_PadHoldFrame, which reads it in place of the pad, so every screen
+// takes the presses through its own input code -- on the console as under
+// LoopyMSE. lp_auto_done ends the presses (the run is over). The trace
+// marks the run for scripts/record_run.ps1: LP_AUTO_STAGE + n as stage n
+// begins, LP_AUTO_END once the name entry is left.
+extern uint16_t lp_auto_pad;
+extern uint8_t lp_auto_done;
+#define LP_AUTO_STAGE 0x40
+#define LP_AUTO_END 0xE5
+
+// `bits` on two ticks of every sixteen, else 0: a press the screens see as
+// a fresh one each time.
+uint16_t LP_AutoPulse(uint16_t bits);
+#endif
+
 #endif

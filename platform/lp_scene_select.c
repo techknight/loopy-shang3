@@ -504,6 +504,23 @@ static void SelPointer(sh_cursor_in_t *in)
 		in->pick = -1;
 }
 
+#ifdef LP_AUTOPILOT
+// AUTOPILOT=1 (lp_pad.h): Classic, 1 PLAYER, START -- the defaults, steered
+// back to if anything else is lit -- each taken with A.
+static uint16_t SelAuto(void)
+{
+	if (sm.exiting || sm.password)
+		return 0;
+	if (!sm.confirmed && !sm.players_up && !sm.stage_up && sm.mode != 0)
+		return LP_AutoPulse(sm.mode == 1 ? GAMEPAD_BTN_LEFT : GAMEPAD_BTN_UP);
+	if (sm.players_up && !sm.stage_up && sm.player_sel != 0)
+		return LP_AutoPulse(GAMEPAD_BTN_UP);
+	if (sm.stage_up && sm.stage_sel != 0)
+		return LP_AutoPulse(GAMEPAD_BTN_UP);
+	return LP_AutoPulse(GAMEPAD_BTN_A);
+}
+#endif
+
 int LP_SceneSelect(void)
 {
 	sh_cursor_in_t in;
@@ -549,6 +566,9 @@ int LP_SceneSelect(void)
 		while (ticks < due) {
 			++ticks;
 			++frames;
+#ifdef LP_AUTOPILOT
+			lp_auto_pad = SelAuto();
+#endif
 			LP_PadHoldFrame();
 			LP_PadCursorIn(&in);
 			// SelMain (0x0602EAE0): the clocks, then the mode/players/stage

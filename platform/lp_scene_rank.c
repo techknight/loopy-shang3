@@ -295,6 +295,29 @@ static void Leave(void)
 #endif
 }
 
+#ifdef LP_AUTOPILOT
+// AUTOPILOT=1 (lp_pad.h): the name entry types CPU (each letter stepped
+// to with Right or Left, taken with A, then END); leaving the ranking ends
+// the run.
+static uint16_t RankAuto(void)
+{
+	static const int8_t want[3] = { 3, 16, 21 };   // sh_rank_chars: C, P, U
+
+	if (rm.exiting) {
+		if (!lp_auto_done) {
+			lp_auto_done = 1;
+			LP_TRACE(LP_AUTO_END);
+		}
+		return 0;
+	}
+	if (!rm.nm_on || rm.t < 0x3C)
+		return 0;
+	if (rm.slot < 3 && rm.ch[rm.slot] != want[rm.slot])
+		return LP_AutoPulse(rm.ch[rm.slot] < want[rm.slot] ? GAMEPAD_BTN_RIGHT : GAMEPAD_BTN_LEFT);
+	return LP_AutoPulse(GAMEPAD_BTN_A);
+}
+#endif
+
 int LP_SceneRank(void)
 {
 	sh_cursor_in_t in;
@@ -341,6 +364,9 @@ int LP_SceneRank(void)
 		while (ticks < due) {
 			++ticks;
 			++frames;
+#ifdef LP_AUTOPILOT
+			lp_auto_pad = RankAuto();
+#endif
 			LP_PadHoldFrame();
 			LP_PadCursorIn(&in);
 			// RankMain (0x0602DBBC): the clock unless a name is typed, the

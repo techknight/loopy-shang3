@@ -3353,6 +3353,158 @@ static void FlightDraw(void)
 	}
 }
 
+#ifdef LP_AUTOPILOT
+// AUTOPILOT=1 on the board: the stage game's Classic solved by its own
+// deal. sub_0604026C builds a board by taking free pairs off the full
+// layout one at a time and giving each the next pair of faces, so its
+// removal order (board.pairs, two cells a pair) is a solution: the hand
+// slides to each pair's tiles in turn and picks them, through the game's
+// own pick (the pad's A), as a player's would. The bonus game: two
+// face-down cards of one kind, read from the cards (a player would have to
+// remember them; the run never misses).
+static struct {
+	uint8_t phase;          // 0: choose and slide to the first; 1: pick it; 2: slide to the second; 3: pick it
+	uint8_t wait;
+	int16_t k;              // the next pair of board.pairs
+	int16_t x1, y1;         // the second's point, chosen with the first
+	int8_t card;            // the bonus game's first card, -1 on the board
+} ap;
+
+// The hand's slide to a tile or card: frames, and the frames after it
+// before the press (the mode reads the place the cursor wrote the frame
+// before), and after a press.
+#define AUTO_SLIDE 14
+#define AUTO_SETTLE 3
+#define AUTO_AFTER 6
+
+// A point the pick's hit test (sh_board_hit) gives the tile at cell c:
+// its area is (x0 - 8 .. x0 + 7, y0 - 12 .. y0 + 7) about the cell's
+// point, less what the tiles of the layers above cover -- the middle
+// first, then around it.
+static void AutoCellPoint(unsigned c, int *x, int *y)
+{
+	static const int8_t dx[5] = { 0, -4, 4, -7, 6 }, dy[5] = { -2, -6, 2, -10, 6 };
+	unsigned i = c - SH_GRID_ORIGIN;
+	int l = (int) (i / SH_GRID_LAYER), row = (int) ((i % SH_GRID_LAYER) / SH_GRID_COLS);
+	int col = (int) (i % SH_GRID_COLS);
+	int x0 = game.board.origin_x + col * 8 - l * 4, y0 = game.board.origin_y + row * 10 - l * 4;
+	int a, b;
+
+	for (b = 0; b < 5; ++b)
+		for (a = 0; a < 5; ++a)
+			if (sh_board_hit(&game.board, x0 + dx[a], y0 + dy[b]) == (int) c) {
+				*x = x0 + dx[a];
+				*y = y0 + dy[b];
+				return;
+			}
+	*x = x0;
+	*y = y0 - 2;
+}
+
+static int AutoTarget(int *x0, int *y0, int *x1, int *y1)
+{
+	if (bonus.active) {
+		unsigned i, j;
+
+		if (bonus.inst_up || bonus.game.ended || bonus.totals)
+			return 0;
+		// the last pair resolves first (turned back, or matched and gone:
+		// a gone card, state 3, may keep its claim)
+		for (i = 0; i < SH_BONUS_CARDS; ++i) {
+			const sh_bonus_card_t *k = &bonus.game.card[i];
+
+			if (k->state == 1 || k->state == 2 || (k->state == 0 && k->claimed))
+				return 0;
+		}
+		for (i = 0; i < SH_BONUS_CARDS; ++i) {
+			const sh_bonus_card_t *a = &bonus.game.card[i];
+
+			if (a->state != 0 || a->claimed)
+				continue;
+			for (j = i + 1; j < SH_BONUS_CARDS; ++j) {
+				const sh_bonus_card_t *b = &bonus.game.card[j];
+
+				if (b->state == 0 && !b->claimed && b->kind == a->kind) {
+					ap.card = (int8_t) i;
+					*x0 = sh_bonus_card_x(i);
+					*y0 = sh_bonus_card_y(i);
+					*x1 = sh_bonus_card_x(j);
+					*y1 = sh_bonus_card_y(j);
+					return 1;
+				}
+			}
+		}
+		return 0;
+	}
+	if (game.mode != 0 || game.state != SH_CL_PLAY || game.animating)
+		return 0;
+	while (ap.k + 1 < game.board.ntiles) {
+		unsigned a = game.board.pairs[ap.k], b = game.board.pairs[ap.k + 1];
+
+		if (game.board.cell[a].face && game.board.cell[b].face) {
+			ap.card = -1;
+			AutoCellPoint(a, x0, y0);
+			AutoCellPoint(b, x1, y1);
+			return 1;
+		}
+		ap.k += 2;
+	}
+	return 0;
+}
+
+static void AutoSlide(int x, int y)
+{
+	sh_cursor_t *c = &game.cursor;
+	int16_t keep = c->duration;
+
+	// the slide takes its length now; the game's own slides keep theirs
+	sh_cursor_duration(c, AUTO_SLIDE);
+	sh_cursor_slide_to(c, x, y);
+	sh_cursor_duration(c, keep);
+	ap.wait = AUTO_SLIDE + AUTO_SETTLE;
+}
+
+// The pad bits for this tick (lp_auto_pad).
+static uint16_t AutoBoard(void)
+{
+	sh_cursor_t *c = &game.cursor;
+	int x0, y0, x1, y1;
+
+	if (lp_game.demo || lp_game.free_mode)
+		return 0;
+	if (ap.wait) {
+		--ap.wait;
+		return 0;
+	}
+	if (menu.up || c->in.sliding || !c->in.enabled || !c->in.active || c->in.picking)
+		return 0;
+	switch (ap.phase) {
+	case 0:
+		if (!AutoTarget(&x0, &y0, &x1, &y1))
+			return 0;
+		ap.x1 = (int16_t) x1;
+		ap.y1 = (int16_t) y1;
+		AutoSlide(x0, y0);
+		ap.phase = 1;
+		return 0;
+	case 2:
+		// the first pick did not take (no selection on the board, the
+		// card not claimed): choose again
+		if (ap.card < 0 ? !game.board.player[0].selected : !bonus.game.card[ap.card].claimed) {
+			ap.phase = 0;
+			return 0;
+		}
+		AutoSlide(ap.x1, ap.y1);
+		ap.phase = 3;
+		return 0;
+	default:
+		ap.phase = (uint8_t) (ap.phase == 1 ? 2 : 0);
+		ap.wait = AUTO_AFTER;
+		return GAMEPAD_BTN_A;            // the hand arrived: the pick
+	}
+}
+#endif
+
 // The XN-110 on the board (lp_pad.c, lp_ptr.h). The hand is the
 // original's mouse cursor; the XN-110 has no Start, so the right button
 // with nothing selected is Start (the pause, the free mode's menu, a
@@ -3467,6 +3619,11 @@ int LP_SceneClassic(void)
 	// stage game too, or one started after "select" left on its first
 	// frame, before its fade-in (a 2026-11-15 scan).
 	leave_next = 0;
+#ifdef LP_AUTOPILOT
+	ap.card = -1;
+	if (STAGE_MODE && !lp_game.demo)
+		LP_TRACE(LP_AUTO_STAGE + lp_game.stage);
+#endif
 	TintReset();
 	reserve_base[PAL_WHITE - SH_PAL_TINT_BASE] = 0x7FFF;
 	// GameMain frame 0: black (colour offsets A and B at -31), no tint yet.
@@ -3604,6 +3761,9 @@ int LP_SceneClassic(void)
 		LP_ProfStep();
 #ifdef LP_DEBUG_FRAME
 		uint32_t work_t0 = LP_ClockMS();
+#endif
+#ifdef LP_AUTOPILOT
+		lp_auto_pad = AutoBoard();
 #endif
 		LP_PadHoldFrame();
 		LP_PadCursorIn(&in);

@@ -101,9 +101,17 @@ Windows drive (`/mnt/...`) is built from a copy in
 slow; the ROMs are copied back.
 
 `scripts/build.sh PROFILE=1` builds a profiling ROM: every frame is timed
-by phase and logged to the cartridge's save (32 KB in that build). Play
+by phase and logged to the cartridge's save (128 KB in that build). Play
 it on the console, dump the save and read it with
 `python3 tools/shprof.py SAVE`. Under LoopyMSE add `PROFFINE=0`.
+
+`scripts/build.sh AUTOPILOT=1` builds a ROM that plays arcade mode's
+Classic by itself, from power-on through all 30 stages, the bonus games,
+the ending and the name entry, with no controller: each screen's own
+input code reads the presses, so it runs the same on the console (for a
+capture card) as in LoopyMSE. A full run takes about 75 minutes.
+`scripts/record_run.ps1` runs it in LoopyMSE and, given an OBS control
+script, records the emulator's window and sound.
 
 `scripts/check.sh` runs everything that must pass before a commit: the
 game core under the sanitisers, the goldens, the decoders against the

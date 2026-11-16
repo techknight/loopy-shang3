@@ -538,6 +538,23 @@ static void TitleFrame(const sh_cursor_in_t *in)
 	TickersFrame();
 }
 
+#ifdef LP_AUTOPILOT
+// AUTOPILOT=1 (lp_pad.h): the intro plays out, then Start, then ARCADE
+// MODE picked with Down and A.
+static uint16_t TitleAuto(void)
+{
+	if (tm.exiting || tm.state == 0)
+		return 0;
+	if (tm.state == 1)
+		return LP_AutoPulse(GAMEPAD_BTN_START);
+	if (tm.state != 2)
+		return 0;
+	if (tm.item != 1)
+		return LP_AutoPulse(tm.item < 1 ? GAMEPAD_BTN_DOWN : GAMEPAD_BTN_UP);
+	return LP_AutoPulse(GAMEPAD_BTN_A);
+}
+#endif
+
 int LP_SceneTitle(void)
 {
 	sh_cursor_in_t in;
@@ -605,6 +622,9 @@ int LP_SceneTitle(void)
 			++ticks;
 			++frames;
 			LP_ProfStep();
+#ifdef LP_AUTOPILOT
+			lp_auto_pad = TitleAuto();
+#endif
 			LP_PadHoldFrame();
 			LP_PadCursorIn(&in);
 			LP_PtrFrame();
