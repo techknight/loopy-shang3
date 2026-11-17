@@ -228,6 +228,13 @@ static const ms_step_t ms_script[][24] = {
 	  { 700, 0, -4, 0 }, { 600, 0, 0, 0 }, { 120, 0, 0, L }, { 4000, 0, 0, 0 },
 	  { 1200, 1, 5, 0 }, { 600, 0, 0, 0 }, { 120, 0, 0, L }, { 1500, 0, 0, 0 },
 	  { 120, 0, 0, R }, { 0, 0, 0, 0 } },
+	// 3: into the options as 2; the pointer parked at the top left, then
+	// 2 px a frame right onto MUSIC TEST's number (x ~170, row y 140), one
+	// click, a wait; then down a row to SOUND TEST's with no click, a wait
+	{ { 9000, 0, 0, 0 }, { 120, 0, 0, L }, { 1500, 0, 0, 0 }, { 120, 0, 0, L }, { 1500, 0, 0, 0 },
+	  { 700, 0, -4, 0 }, { 600, 0, 0, 0 }, { 120, 0, 0, L }, { 4000, 0, 0, 0 },
+	  { 2000, -20, 20, 0 }, { 1400, 4, 0, 0 }, { 1167, 0, -4, 0 }, { 600, 0, 0, 0 },
+	  { 120, 0, 0, L }, { 3000, 0, 0, 0 }, { 233, 0, -4, 0 }, { 4000, 0, 0, 0 }, { 0, 0, 0, 0 } },
 };
 #undef L
 #undef R

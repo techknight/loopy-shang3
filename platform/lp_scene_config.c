@@ -389,9 +389,15 @@ static void ConfPointer(sh_cursor_in_t *in)
 	int k, over = -1;
 
 	if (play_next) {
+		// the frame's pick is the test's play, for ConfFrame alone: read
+		// here too it was a click on the value again, which stepped the
+		// number and asked another play, every frame -- the number spun,
+		// nothing was heard, and the "click" followed the pointer to the
+		// rows below (2026-11-16 console report)
 		play_next = 0;
 		if (in->pick != 0 && in->cancel != 0)
 			in->pick = 0;
+		return;
 	}
 	if (cm.page) {
 		if (in->pick == 0 && LP_PtrIn(40 - CROP_X, 72, 96, 152)) {
