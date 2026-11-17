@@ -1111,7 +1111,7 @@ static void Pick(sh_classic_t *g)
 			g->bj.row = (uint8_t) row;
 			g->bj.drag_x = 0;
 			g->bj.drag_y = 0;
-			Event(g, SH_EV_SE, 0x13, cell);
+			Event(g, SH_EV_SE, SH_SE_SELECT, cell);
 			Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
 			ci->picking = 1;
 			return;
@@ -1280,7 +1280,7 @@ static void Cancel(sh_classic_t *g)
 	if (g->hint_lit)
 		g->hint_req = 1;
 	Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
-	Event(g, SH_EV_SE, 0x1B, -1);
+	Event(g, SH_EV_SE, SH_SE_DESELECT, -1);
 }
 
 // sub_06048D1C: a returning block asks for the way back each frame

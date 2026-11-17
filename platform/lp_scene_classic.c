@@ -271,6 +271,15 @@ static uint16_t reserve_base[SH_PAL_TINT_N];   // each copy's colour before offs
 static uint8_t panel_lut[256];
 static unsigned pal_gen, panel_lut_gen = ~0u;   // the LUT follows the palette lazily (a board open)
 
+// The selection tint's reserve: its entries are handed out and recoloured
+// as tiles are selected, without a palette generation, so a darkening
+// table must not map onto them -- the photograph under the reset board
+// came out in tile-tint greens and yellows (Beijing, 2026-11-16 photo).
+static int TintReserve(unsigned j)
+{
+	return j >= SH_PAL_TINT_BASE && j < SH_PAL_TINT_BASE + SH_PAL_TINT_N;
+}
+
 static void PanelLutBuild(void)
 {
 	unsigned i, j;
@@ -284,6 +293,8 @@ static void PanelLutBuild(void)
 			int dr = ((cur_pal[j] >> 10) & 31) - r, dg = ((cur_pal[j] >> 5) & 31) - g, db = (cur_pal[j] & 31) - b;
 			unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
 
+			if (TintReserve(j))
+				continue;
 			if (d < bestd) {
 				bestd = d;
 				best = j;
@@ -1635,7 +1646,11 @@ static void MenuDraw(void)
 			Blit(menu.digit[secs], d->w, d->h, 195 - CROP_X + d->hx, PAUSE_Y0 - 20 + d->hy);
 	}
 	for (k = 0; k < menu.nitems; ++k) {
-		int hi = menu.sel == k && (menu.counter & 0x10) == 0 && GarcHiIndex(menu.item_def[k]) >= 0;
+		// the selected item flashes (16 frames lit, 16 not) -- except with
+		// the XN-110, where it stays lit: under the pointer the flash looked
+		// broken (a console request; the pad keeps the original's flash)
+		int hi = menu.sel == k && ((menu.counter & 0x10) == 0 || LP_PadMouse()) &&
+		         GarcHiIndex(menu.item_def[k]) >= 0;
 
 		d = &sh_garc_def[menu.item_def[k]];
 		Blit(hi ? menu.item_hi[k] : menu.item[k], d->w, d->h,
@@ -2012,14 +2027,41 @@ static void StageBoardFrame(void)
 // game, where the hand reaches (its clamp keeps it above row 0xDB); a
 // click with the hand on it is Start. The right button with nothing
 // selected does the same (BoardPointer).
+// It sits in a button of its own: a near-black face (the boards'
+// backdrop colour) inside a one-pixel gold bevel, light on the top and
+// left, dark on the bottom and right, 3 px around the word (a console
+// request: the bare word looked printed at random).
 #define PB_X 212
 #define PB_Y 206
+#define PB_PAD 3
+#define PB_BX (PB_X - PB_PAD)
+#define PB_BY (PB_Y - PB_PAD)
+#define PB_BW (40 + 2 * PB_PAD)
+#define PB_BH (16 + 2 * PB_PAD)
 static uint8_t pause_pix[40 * 16];
+static uint8_t pb_light, pb_dark;   // the bevel's entries, nearest gold in the fixed colours
 
 static void PauseButtonCompose(void)
 {
+	int x, y;
+
 	if (!STAGE_MODE || !hud_on || !LP_PadMouse() || clear.active)   // the bonus game follows a clear
 		return;
+	for (y = PB_BY; y < PB_BY + PB_BH; ++y) {
+		if (y < clip_y0 || y >= clip_y1)
+			continue;
+		for (x = PB_BX; x < PB_BX + PB_BW; ++x) {
+			uint8_t c = mask_colour;
+
+			if (x < clip_x0 || x >= clip_x1)
+				continue;
+			if (y == PB_BY || x == PB_BX)
+				c = pb_light;
+			else if (y == PB_BY + PB_BH - 1 || x == PB_BX + PB_BW - 1)
+				c = pb_dark;
+			board_img[y * LP_FB_W + x] = c;
+		}
+	}
 	Blit(pause_pix, 40, 16, PB_X, PB_Y);
 }
 
@@ -2645,6 +2687,8 @@ static void BlackLutBuild(void)
 			int dr = ((cur_pal[j] >> 10) & 31) - r, dg = ((cur_pal[j] >> 5) & 31) - g, db = (cur_pal[j] & 31) - b;
 			unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
 
+			if (TintReserve(j))
+				continue;               // reassigned in play: see PanelLutBuild
 			if (d < bestd) {
 				bestd = d;
 				best = j;
@@ -3672,7 +3716,7 @@ static void BoardPointer(sh_cursor_in_t *in)
 	if (STAGE_MODE && hud_on && in->pick == 0 && game.state == SH_CL_PLAY) {
 		int hx = (game.cursor.x >> 16) - CROP_X, hy = game.cursor.y >> 16;
 
-		if (hx >= PB_X && hx < PB_X + 40 && hy >= PB_Y && hy < PB_Y + 16) {
+		if (hx >= PB_BX && hx < PB_BX + PB_BW && hy >= PB_BY && hy < PB_BY + PB_BH) {
 			in->pick = -1;
 			in->start = 0;
 		}
@@ -3780,20 +3824,30 @@ int LP_SceneClassic(void)
 	ShadowLutBuild();
 	{
 		// The timer's track: the fixed entry
-		// nearest CRAM 0x21F (near black).
-		unsigned best = 1, bestd = ~0u;
+		// nearest CRAM 0x21F (near black). The PAUSE button's bevel: the
+		// entries nearest a light and a dark gold (the HUD's trim).
+		static const uint8_t want[3][3] = { { 1, 0, 0 }, { 30, 26, 12 }, { 18, 12, 3 } };   // r, g, b of 31 (red high)
+		uint8_t found[3];
+		unsigned k;
 
-		for (i = 1; i < SH_PAL_TILE_BASE; ++i) {
-			uint16_t c = sh_game_pal[style][pic_index][i];
-			int dr = ((c >> 10) & 31) - 1, dg = (c >> 5) & 31, db = c & 31;
-			unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
+		for (k = 0; k < 3; ++k) {
+			unsigned best = 1, bestd = ~0u;
 
-			if (d < bestd) {
-				bestd = d;
-				best = i;
+			for (i = 1; i < SH_PAL_TILE_BASE; ++i) {
+				uint16_t c = sh_game_pal[style][pic_index][i];
+				int dr = ((c >> 10) & 31) - want[k][0], dg = ((c >> 5) & 31) - want[k][1], db = (c & 31) - want[k][2];
+				unsigned d = (unsigned) (dr * dr + dg * dg + db * db);
+
+				if (d < bestd) {
+					bestd = d;
+					best = i;
+				}
 			}
+			found[k] = (uint8_t) best;
 		}
-		mask_colour = (uint8_t) best;
+		mask_colour = found[0];
+		pb_light = found[1];
+		pb_dark = found[2];
 	}
 	LP_LzUnpack(pic, &sh_st_lz[pic_index]);
 	LP_LzUnpack(tiles, &sh_tile_lz[lp_game.mode == 1 ? 3 + style : style]);   // sheet A, or B for Great Wall
@@ -4188,7 +4242,7 @@ int LP_SceneClassic(void)
 		if (LP_PadMouse() != prev_mouse) {
 			// the PAUSE button comes and goes with the mouse
 			prev_mouse = (uint8_t) LP_PadMouse();
-			ComposeRect(PB_X, PB_Y, 40, 16);
+			ComposeRect(PB_BX, PB_BY, PB_BW, PB_BH);
 		}
 		if (game.face_down != prev_face_down) {
 			// Great Wall turns every tile over under its pause and

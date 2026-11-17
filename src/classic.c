@@ -359,7 +359,7 @@ static void Picks(sh_classic_t *g, const sh_cursor_in_t *in)
 			ci->picking = 1;
 			if (g->hint_lit)
 				g->hint_req = 1;           // re-light around the new selection
-			Event(g, SH_EV_SE, 0x13, cell);
+			Event(g, SH_EV_SE, SH_SE_SELECT, cell);
 			Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
 			break;
 		case SH_PICK_MATCH:
@@ -964,7 +964,7 @@ void sh_classic_frame(sh_classic_t *g, const sh_cursor_in_t *in, uint32_t game_f
 		// (SFX 0x1B, message off; re-light if hints are lit).
 		if (in->cancel == 0 && !g->undo_req && g->board.player[0].selected) {
 			sh_board_cancel(&g->board, &g->board.player[0]);
-			Event(g, SH_EV_SE, 0x1B, -1);
+			Event(g, SH_EV_SE, SH_SE_DESELECT, -1);
 			Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);
 			if (g->hint_lit)
 				g->hint_req = 1;

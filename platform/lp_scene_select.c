@@ -216,7 +216,9 @@ static void LayerCompose(void)
 static void FrameDraw(void)
 {
 	const int16_t *md = sh_sel_mode[sm.mode];
-	int lit = ((-(int) sm.blink) & 0x18) != 0;
+	// with the XN-110's pointer the selection stays lit: blinking under
+	// the pointer looked broken (a console request, as the game's boards)
+	int lit = ((-(int) sm.blink) & 0x18) != 0 || LP_PtrOn();
 
 	if (!sm.confirmed && !sm.players_up && lit)
 		FrameAt((unsigned) md[0], md[1], md[2]);

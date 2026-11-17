@@ -1493,20 +1493,29 @@ int LP_WinBoxDirty(int *x, int *y, int *w, int *h)
 
 	if (wb.nreq == wb.last_n && memcmp(wb.req, wb.last_req, wb.nreq * sizeof(req_t)) == 0)
 		return 0;
-	for (i = 0; i < wb.nreq; ++i) {
+	// Only what changed: a request this frame that the board image does
+	// not hold, or one it holds that is gone, adds its box -- the hover
+	// bar's move between two rows is two small boxes. The whole menu's
+	// extent each time made every row change with two or three columns
+	// open recompose most of the screen (the pointer stuttered: a console
+	// report, 2026-11-16). Matched by content, so a request appearing or
+	// going does not shift the rest.
+	for (i = 0; i < wb.nreq + wb.last_n; ++i) {
+		const req_t *r = i < wb.nreq ? &wb.req[i] : &wb.last_req[i - wb.nreq];
+		const req_t *other = i < wb.nreq ? wb.last_req : wb.req;
+		unsigned n = i < wb.nreq ? wb.last_n : wb.nreq, j;
 		int x0, y0, x1, y1;
 
-		ReqBox(&wb.req[i], &x0, &y0, &x1, &y1);
+		for (j = 0; j < n; ++j)
+			if (memcmp(r, &other[j], sizeof(req_t)) == 0)
+				break;
+		if (j < n)
+			continue;                   // in both: unchanged
+		ReqBox(r, &x0, &y0, &x1, &y1);
 		if (x0 < bx0) bx0 = x0;
 		if (y0 < by0) by0 = y0;
 		if (x1 > bx1) bx1 = x1;
 		if (y1 > by1) by1 = y1;
-	}
-	if (wb.last_n) {
-		if (wb.last_x0 < bx0) bx0 = wb.last_x0;
-		if (wb.last_y0 < by0) by0 = wb.last_y0;
-		if (wb.last_x1 > bx1) bx1 = wb.last_x1;
-		if (wb.last_y1 > by1) by1 = wb.last_y1;
 	}
 	memcpy(wb.last_req, wb.req, wb.nreq * sizeof(req_t));
 	wb.last_n = wb.nreq;

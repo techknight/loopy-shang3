@@ -69,6 +69,10 @@ find something that differs, it is a bug and worth reporting.
 - The Saturn plays sampled sound effects. The Loopy's synth cannot play
   samples, so each of the 84 effects is stood in for by a short synth
   gesture written for this port.
+- Selecting a tile and dropping a selection swap sounds: the selection
+  plays the original's deselect effect and the deselect plays its
+  select (and match) effect, whose synth stand-in grew tiresome at every
+  pick. A match sounds as on the Saturn.
 - The music is the original's sequences played on the Loopy's built-in
   instruments, mapped by hand from the Saturn's tone bank. Its synth has
   four channels with limited polyphony, so dense passages lose notes.
