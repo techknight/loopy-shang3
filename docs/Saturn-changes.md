@@ -47,7 +47,9 @@ find something that differs, it is a bug and worth reporting.
   offered. The attract demo shows Classic in Qingdao's turn.
 - The Saturn's X, Y and Z buttons had shortcuts to the hint, undo and
   reset boxes; the Loopy pad has no such buttons. The options screen's
-  reset gesture is L + R + D.
+  reset gesture is L + R + D, and its footer says so. CONTROL SETUP shows
+  one player's panel, centred, listing the Loopy's buttons (A, B, C, L,
+  R) instead of both players' Saturn pads.
 - **The XN-110 mouse works every screen.** The Saturn's mouse has three
   buttons and Start; the Loopy's has two. On the board the hand is the
   original's mouse cursor: the left button picks, the right button

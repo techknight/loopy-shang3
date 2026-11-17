@@ -15,7 +15,9 @@ CG_CONF.BIN (the Conf rows):
 The port keeps the pieces as nibbles in one 8bpp blob and a 16-entry
 table per bank into the merged palette (sh_conf_bank), so any piece can
 be drawn in its own bank or the highlight's. The picture is cropped to
-columns 32..287; the footer (264 px) is scaled to 256 columns. The key-config panels' shadow (ConfBoardShadow: a
+columns 32..287; the footer's L+X+Y+Z becomes L+R+D (the Loopy's reset
+gesture, its letters cut from the footer), which leaves it 252 px wide:
+no scaling. The key-config panels' shadow (ConfBoardShadow: a
 colour-calc blend of bank 1's colour 7 over the picture, 7/32 of it)
 becomes a palette table (sh_conf_shadow). The option items
 (0x0606633C), their value-word tables, the key configurations' rows
@@ -46,6 +48,39 @@ KEYCFG = 0x060663A4         # 6 configurations x 8 rows x {s16 button def, s16 f
 KEYFN = 0x06065E4C          # 6 x {u16 pick1, pick2, alt1, alt2}: hold-counter indices
 
 
+FOOTER_DEF = 2              # PRESS BUTTONS L+X+Y+Z TO RESET SETTINGS (264 x 8)
+GLYPH_W = 6                 # its font: 6 px a letter, shading included (T and Y 7)
+
+
+def _footer_loopy(px, w, h):
+    """The footer's L+X+Y+Z as the Loopy's gesture, L+R+D (the pad has no
+    X, Y or Z; the port's reset is L + R + D): the letters cut from the
+    footer itself -- R from PRESS, D from an O with B's straight stem
+    column (the font's D is its O with square left corners) -- and the
+    line 13 px shorter, 251 px, so it fits the screen without being
+    squeezed. Returns (pixels, width)."""
+    def glyph(x0):
+        return [px[y * w + x0:y * w + x0 + GLYPH_W] for y in range(h)]
+
+    # where the letters are (columns): the gesture L + X + Y + Z spans
+    # 93..135 (Y 7 wide), its + signs at 99, 111 and 124; PRESS's R at 6
+    # is RESET's at 168; TO's O at 151 is BUTTONS's at 67; B at 41
+    gesture, end = 93, 136
+    assert glyph(99) == glyph(111) == glyph(124), 'the footer\'s + signs moved'
+    r, o, b = glyph(6), glyph(151), glyph(41)
+    assert r == glyph(168), 'the footer\'s R moved'
+    assert o == glyph(67), 'the footer\'s O moved'
+    d = [b[y][:1] + o[y][1:] for y in range(h)]
+    letters = [glyph(gesture), glyph(99), r, glyph(99), d]
+    out = bytearray()
+    for y in range(h):
+        out += bytes(px[y * w:y * w + gesture])
+        for g in letters:
+            out += bytes(g[y])
+        out += bytes(px[y * w + end:y * w + w])
+    return bytes(out), w - (end - gesture) + len(letters) * GLYPH_W
+
+
 def _c_array(ctype, name, dims, values, fmt, per_line=12):
     out = [f'static const {ctype} {name}{dims} = {{']
     line = []
@@ -72,6 +107,9 @@ def extract(store):
         px = bytearray()
         for b in raw:
             px += bytes(((b >> 4) & 15, b & 15))
+        if i == FOOTER_DEF:
+            px, w = _footer_loopy(px, w, h)
+            hx = -(w // 2)
         if w > OUT_W:
             # the footer (264 px centred on x 160) scaled to the screen's
             # 256 columns by nearest sampling, its hot spot with it

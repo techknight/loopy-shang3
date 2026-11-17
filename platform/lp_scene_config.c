@@ -184,42 +184,57 @@ static void DrawOptions(void)
 // sub_0602D040(pad): the panel at (x0, 72), TYPE and the letter, the eight
 // rows from the configuration, the blinking arrows (the outer ones sit
 // outside the cropped columns).
-static void DrawColumn(int pad)
+// The Loopy's key page: the original shows both players' columns, each
+// with the Saturn pad's eight rows (A, B, C, X, Y, Z, L, R). The port is
+// one player on a pad without X, Y or Z (and has no shortcuts for them),
+// so one column, centred, with the rows of the buttons the Loopy has --
+// A, B, C, L, R, centred in the panel's eight-row space -- and the
+// configuration's arrows on both sides (a 2026-11-16 report).
+#define KEYS_X0 (160 - 48)              // the panel (96 wide), centred
+#define KEYS_Y0 72
+
+static int LoopyButton(unsigned def)
 {
-	int x0 = pad == 0 ? 40 : 184;
-	unsigned cfg = lp_game.option[LP_OPT_KEYS_P1 + pad];
-	int k;
+	return def != DEF_LETTER_A + 7 && def != DEF_LETTER_A + 8 && def != DEF_LETTER_A + 9;   // X, Y, Z (69..71)
+}
+
+static void DrawColumn(void)
+{
+	int x0 = KEYS_X0;
+	unsigned cfg = lp_game.option[LP_OPT_KEYS_P1];
+	int k, n = 0, y;
 
 	if (cfg >= 6)
 		cfg = 0;
-	Sprite(DEF_PANEL, x0, 72, sh_conf_def[DEF_PANEL].bank, AT_TOPLEFT);
-	Sprite(DEF_TYPE, x0 + 24, 72, sh_conf_def[DEF_TYPE].bank, AT_TOPLEFT);
-	Sprite(DEF_LETTER_A + cfg, x0 + 64, 72, sh_conf_def[DEF_LETTER_A + cfg].bank, AT_TOPLEFT);
+	Sprite(DEF_PANEL, x0, KEYS_Y0, sh_conf_def[DEF_PANEL].bank, AT_TOPLEFT);
+	Sprite(DEF_TYPE, x0 + 24, KEYS_Y0, sh_conf_def[DEF_TYPE].bank, AT_TOPLEFT);
+	Sprite(DEF_LETTER_A + cfg, x0 + 64, KEYS_Y0, sh_conf_def[DEF_LETTER_A + cfg].bank, AT_TOPLEFT);
+	for (k = 0; k < 8; ++k)
+		if (LoopyButton((unsigned) sh_conf_keycfg[cfg][k][0]))
+			++n;
+	y = KEYS_Y0 + 16 + (8 - n) * 8;
 	for (k = 0; k < 8; ++k) {
 		unsigned b = (unsigned) sh_conf_keycfg[cfg][k][0], fn = (unsigned) sh_conf_keycfg[cfg][k][1];
 
-		Sprite(b, x0 + 16, 88 + 16 * k, sh_conf_def[b].bank, AT_TOPLEFT);
-		Sprite(fn, x0 + 32, 88 + 16 * k, sh_conf_def[fn].bank, AT_TOPLEFT);
+		if (!LoopyButton(b))
+			continue;
+		Sprite(b, x0 + 16, y, sh_conf_def[b].bank, AT_TOPLEFT);
+		Sprite(fn, x0 + 32, y, sh_conf_def[fn].bank, AT_TOPLEFT);
+		y += 16;
 	}
 	if (frames & 0x18) {
-		// the outer pair (x 24 and 284) lies outside the cropped columns
-		if (pad == 1)
-			Sprite(DEF_ARROW_L, x0 - 16, 140, sh_conf_def[DEF_ARROW_L].bank, AT_TOPLEFT);
-		if (pad == 0)
-			Sprite(DEF_ARROW_R, x0 + 100, 140, sh_conf_def[DEF_ARROW_R].bank, AT_TOPLEFT);
+		Sprite(DEF_ARROW_L, x0 - 16, 140, sh_conf_def[DEF_ARROW_L].bank, AT_TOPLEFT);
+		Sprite(DEF_ARROW_R, x0 + 100, 140, sh_conf_def[DEF_ARROW_R].bank, AT_TOPLEFT);
 	}
 }
 
-// sub_0602CF64: the shadows, the title, PLAYER 1 / 2, the two columns.
+// sub_0602CF64: the shadow, the title, PLAYER 1, the column.
 static void DrawKeys(void)
 {
-	Shadow(40, 68);
-	Shadow(184, 68);
+	Shadow(KEYS_X0, KEYS_Y0 - 4);
 	Sprite(DEF_CONTROL, 160, 20, sh_conf_def[DEF_CONTROL].bank, AT_HOTSPOT);
-	Sprite(DEF_PLAYER1, 56, 52, SH_CONF_HIGHLIGHT_BANK, AT_TOPLEFT);
-	Sprite(DEF_PLAYER1 + 1, 200, 52, SH_CONF_HIGHLIGHT_BANK, AT_TOPLEFT);
-	DrawColumn(0);
-	DrawColumn(1);
+	Sprite(DEF_PLAYER1, KEYS_X0 + 16, 52, SH_CONF_HIGHLIGHT_BANK, AT_TOPLEFT);
+	DrawColumn();
 }
 
 // A repeat counter: -1 while neither key is held, else counting; acts on
@@ -400,7 +415,7 @@ static void ConfPointer(sh_cursor_in_t *in)
 		return;
 	}
 	if (cm.page) {
-		if (in->pick == 0 && LP_PtrIn(40 - CROP_X, 72, 96, 152)) {
+		if (in->pick == 0 && LP_PtrIn(KEYS_X0 - CROP_X, KEYS_Y0, 96, 152)) {
 			in->pick = -1;
 			in->right = 0;
 		}
