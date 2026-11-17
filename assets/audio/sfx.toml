@@ -26,9 +26,13 @@
 # [extra.NAME]: gestures the game has no effect id for, exported as
 # SH_SFX_<NAME> (the timer's warning beep).
 #
-# Not designed (index 0xFF, silent): 0x51/0x52 (a debug toggle), 0x53 (a
-# dead hook), the ConfMain sound test's other ids, and everything only the
-# dropped two-player and non-Classic modes reach.
+# Every one of the 84 ids has a gesture (2026-11-16): the effects once
+# left undesigned were not only the sound test's -- the tile sets' special
+# tiles play 16, 22, 73..77 and 82 at their removal (the face table's
+# byte +8), and the title's PRESS START plays 1. The ids no ported screen
+# plays (the sound test's alone, the two-player modes', the debug toggle
+# 0x51) follow their numbers like the rest, so the sound test has no
+# silent numbers.
 
 # ---- menus and boxes ---------------------------------------------------
 
@@ -405,6 +409,454 @@ steps = [
     {at = 0, note = 55, gate = 400},
     {at = 704, note = 60, gate = 1000},
     {at = 712, op = "layer", note = 60},
+]
+
+# ---- the tile voices the first designs left silent -------------------
+
+[sfx.16]
+for = "tile voice (set 2)"
+why = "744 ms, instant, low D2 settling to C2 (74/66 Hz): a low bass note sliding down a step"
+program = 87
+priority = "ambient"
+steps = [
+    {at = 0, note = 38, gate = 280},
+    {at = 288, note = 36, gate = 456},
+]
+
+[sfx.22]
+for = "tile voice (set 0)"
+why = "856 ms, 208 ms swell, A#4 held then C5 (462/522 Hz): a held note stepping up at the end"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 70, gate = 600},
+    {at = 608, note = 72, gate = 248},
+]
+
+[sfx.73]
+for = "tile voice (set 0)"
+why = "1280 ms, 328 ms swell, unpitched and very bright (zero crossings 2770/s): a high kit wash, struck again"
+program = 39
+priority = "ambient"
+steps = [
+    {at = 0, note = 73, gate = 560},
+    {at = 600, note = 81, gate = 680},
+]
+
+[sfx.74]
+for = "tile voice (set 0)"
+why = "1152 ms, slow 800 ms swell, ending on E6 (1333 Hz): a soft E5 opening up to E6"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 76, gate = 640},
+    {at = 704, note = 88, gate = 448},
+]
+
+[sfx.75]
+for = "tile voice (set 0)"
+why = "1672 ms, instant and loud, B2 at the start, E6 at the end (121/1333 Hz): a low note, then a long high one"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 47, gate = 600},
+    {at = 704, note = 88, gate = 968},
+]
+
+[sfx.76]
+for = "tile voice (set 0)"
+why = "608 ms, 360 ms swell, B6 falling to G5 (2000/800 Hz): two plucks dropping"
+program = 96
+priority = "ambient"
+steps = [
+    {at = 0, note = 95, gate = 248},
+    {at = 304, note = 79, gate = 304},
+]
+
+[sfx.77]
+for = "tile voice (set 0)"
+why = "1064 ms, quiet, G5 then C#4 rising to E4 (800/279/333 Hz): a high note, then a low pair climbing"
+program = 90
+priority = "ambient"
+steps = [
+    {at = 0, note = 79, gate = 248},
+    {at = 304, note = 61, gate = 344},
+    {at = 656, note = 64, gate = 408},
+]
+
+[sfx.82]
+for = "tile voice (set 2); also the debug toggle's off sound (pad routine)"
+why = "240 ms, bright, F#6 throughout (1500 Hz): one high pluck"
+program = 96
+priority = "ambient"
+steps = [{at = 0, note = 90, gate = 240}]
+
+# ---- the rest: the title's PRESS START, and the ids no ported screen
+# ---- plays but the sound test (designed from their numbers alone)
+
+[sfx.0x01]
+for = "PRESS START taken (TitleMain)"
+why = "912 ms, 184 ms swell, D4 then G3 (293/197 Hz): a piano D4, then G3 and G4 struck together"
+program = 1
+priority = "ui"
+steps = [
+    {at = 0, note = 62, gate = 200},
+    {at = 208, note = 55, gate = 704},
+    {at = 216, note = 67, gate = 696},
+]
+
+[sfx.0x00]
+for = "sound test only"
+why = "848 ms, 256 ms swell, F#5 at the start, then a low D2 drone (750/73 Hz)"
+program = 90
+priority = "ui"
+steps = [
+    {at = 0, note = 78, gate = 240},
+    {at = 248, note = 38, gate = 600},
+]
+
+[sfx.0x03]
+for = "sound test only"
+why = "168 ms, low and noisy around B1 (62 Hz): a kick"
+program = 39
+priority = "ui"
+steps = [{at = 0, note = 36, gate = 160}]
+
+[sfx.0x04]
+for = "sound test only"
+why = "128 ms, E4 rising through G4 to F5: three quick plucks"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 64, gate = 40},
+    {at = 40, note = 67, gate = 40},
+    {at = 80, note = 77, gate = 48},
+]
+
+[sfx.0x05]
+for = "sound test only"
+why = "136 ms, C4 rising through E4 to D5: three quick plucks"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 60, gate = 40},
+    {at = 40, note = 64, gate = 40},
+    {at = 80, note = 74, gate = 56},
+]
+
+[sfx.0x0A]
+for = "sound test only"
+why = "632 ms, 208 ms swell, a steady A2 (110 Hz): one bass note"
+program = 87
+priority = "ui"
+steps = [{at = 0, note = 45, gate = 632}]
+
+[sfx.0x11]
+for = "sound test only"
+why = "752 ms, low C2 sinking toward A#1 (66/58 Hz; the synth's floor is C2): a held low bass"
+program = 87
+priority = "ui"
+steps = [{at = 0, note = 36, gate = 752}]
+
+[sfx.0x12]
+for = "sound test only"
+why = "552 ms, instant, noisy, A2 then C2-D2: a tom, then a kick"
+program = 39
+priority = "ui"
+steps = [
+    {at = 0, note = 45, gate = 248},
+    {at = 256, note = 36, gate = 296},
+]
+
+[sfx.0x14]
+for = "sound test only"
+why = "120 ms, bright, E6 falling to C#6 (1333/1091 Hz): two high plucks"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 88, gate = 56},
+    {at = 56, note = 85, gate = 64},
+]
+
+[sfx.0x17]
+for = "sound test only"
+why = "888 ms, instant, A#4 then C5 (462/522 Hz): a pluck stepping up"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 70, gate = 600},
+    {at = 608, note = 72, gate = 280},
+]
+
+[sfx.0x18]
+for = "sound test only"
+why = "472 ms, a noisy start, then C5 settling to B4"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 72, gate = 200},
+    {at = 208, note = 71, gate = 264},
+]
+
+[sfx.0x19]
+for = "sound test only"
+why = "624 ms, 216 ms swell, A#4 (462 Hz): one held note"
+program = 90
+priority = "ui"
+steps = [{at = 0, note = 70, gate = 624}]
+
+[sfx.0x1A]
+for = "sound test only"
+why = "896 ms, 216 ms swell, C5 at the start, C4 at the end: an octave drop"
+program = 90
+priority = "ui"
+steps = [
+    {at = 0, note = 72, gate = 400},
+    {at = 408, note = 60, gate = 488},
+]
+
+[sfx.0x1C]
+for = "sound test only"
+why = "488 ms, instant, unpitched, noisy: one long kit hit"
+program = 39
+priority = "ui"
+steps = [{at = 0, note = 56, gate = 488}]
+
+[sfx.0x1E]
+for = "sound test only"
+why = "928 ms, F5 rising through B5 to D7 (706/1000/2400 Hz; the synth's top is C7): three plucks climbing"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 77, gate = 296},
+    {at = 304, note = 83, gate = 296},
+    {at = 608, note = 94, gate = 320},
+]
+
+[sfx.0x1F]
+for = "sound test only"
+why = "1312 ms, 424 ms swell, B6 falling to A2 and D#2: a synth sweep down"
+program = 108
+priority = "ui"
+steps = [
+    {at = 0, note = 95, gate = 400},
+    {at = 408, note = 45, gate = 400},
+    {at = 816, note = 39, gate = 496},
+]
+
+[sfx.0x20]
+for = "sound test only"
+why = "1712 ms, slow 752 ms swell, F#6 to D6, then F2 at the end"
+program = 108
+priority = "ui"
+steps = [
+    {at = 0, note = 90, gate = 600},
+    {at = 608, note = 86, gate = 496},
+    {at = 1112, note = 41, gate = 600},
+]
+
+[sfx.0x21]
+for = "sound test only"
+why = "760 ms, A2 at the start, then F#6 and D7 (112/1500/2400 Hz): a low pluck leaping up twice"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 45, gate = 248},
+    {at = 256, note = 90, gate = 248},
+    {at = 512, note = 96, gate = 248},
+]
+
+[sfx.0x22]
+for = "sound test only"
+why = "1272 ms, 440 ms swell, E5, E3, then B6 at the end: a synth phrase dipping and leaping"
+program = 108
+priority = "ui"
+steps = [
+    {at = 0, note = 76, gate = 400},
+    {at = 408, note = 52, gate = 440},
+    {at = 856, note = 95, gate = 416},
+]
+
+[sfx.0x23]
+for = "sound test only"
+why = "1424 ms, 592 ms swell, A#2 rising to F#6 (116/1500 Hz): a low synth note, then a high one"
+program = 108
+priority = "ui"
+steps = [
+    {at = 0, note = 46, gate = 696},
+    {at = 704, note = 90, gate = 720},
+]
+
+[sfx.0x24]
+for = "sound test only"
+why = "544 ms, noisy, B3 rising through E4 to B4: three plucks climbing"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 59, gate = 176},
+    {at = 184, note = 64, gate = 176},
+    {at = 368, note = 71, gate = 176},
+]
+
+[sfx.0x25]
+for = "sound test only"
+why = "80 ms, D#3 rising to C4: two short bass notes"
+program = 87
+priority = "ui"
+steps = [
+    {at = 0, note = 51, gate = 40},
+    {at = 40, note = 60, gate = 40},
+]
+
+[sfx.0x26]
+for = "sound test only"
+why = "128 ms, A#3 rising to D#4: two short bass notes"
+program = 87
+priority = "ui"
+steps = [
+    {at = 0, note = 58, gate = 64},
+    {at = 64, note = 63, gate = 64},
+]
+
+[sfx.0x27]
+for = "sound test only"
+why = "408 ms, 216 ms swell, unpitched, noisy: a high kit hit"
+program = 39
+priority = "ui"
+steps = [{at = 0, note = 81, gate = 408}]
+
+[sfx.0x28]
+for = "sound test only"
+why = "1136 ms, 248 ms swell, unpitched until D7 (2400 Hz) at the end: a synth note rising to the top"
+program = 108
+priority = "ui"
+steps = [
+    {at = 0, note = 84, gate = 696},
+    {at = 704, note = 96, gate = 432},
+]
+
+[sfx.0x29]
+for = "sound test only"
+why = "224 ms, quiet, noisy, A6 in the middle: a high kit hit"
+program = 39
+priority = "ui"
+steps = [{at = 0, note = 87, gate = 224}]
+
+[sfx.0x2A]
+for = "sound test only"
+why = "96 ms, noisy: a short kit hit"
+program = 39
+priority = "ui"
+steps = [{at = 0, note = 52, gate = 96}]
+
+[sfx.0x2B]
+for = "sound test only"
+why = "40 ms, quiet, G5 (800 Hz): a tick"
+program = 96
+priority = "ui"
+steps = [{at = 0, note = 79, gate = 40}]
+
+[sfx.0x2C]
+for = "sound test only"
+why = "288 ms, very quiet, noisy: a soft high kit hit"
+program = 39
+priority = "ui"
+steps = [{at = 0, note = 96, gate = 288}]
+
+[sfx.0x2F]
+for = "sound test only"
+why = "872 ms, instant, a steady F2 (88 Hz): one long bass note"
+program = 87
+priority = "ui"
+steps = [{at = 0, note = 41, gate = 872}]
+
+[sfx.0x30]
+for = "sound test only"
+why = "152 ms, E4, a low C2, then E5: three quick bass notes"
+program = 87
+priority = "ui"
+steps = [
+    {at = 0, note = 64, gate = 48},
+    {at = 48, note = 36, gate = 48},
+    {at = 96, note = 76, gate = 56},
+]
+
+[sfx.0x31]
+for = "sound test only"
+why = "160 ms, very quiet, A2 at the end: a soft kick"
+program = 39
+priority = "ui"
+steps = [{at = 0, note = 36, gate = 160}]
+
+[sfx.0x33]
+for = "sound test only"
+why = "104 ms, instant, E4 settling to D4: two quick plucks"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 64, gate = 48},
+    {at = 48, note = 62, gate = 56},
+]
+
+[sfx.0x35]
+for = "sound test only"
+why = "64 ms, instant, E5 settling to D5: two ticks"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 76, gate = 32},
+    {at = 32, note = 74, gate = 32},
+]
+
+[sfx.0x48]
+for = "sound test only"
+why = "1336 ms, slow 736 ms swell, unpitched: a long kit wash, struck again at the peak"
+program = 39
+priority = "ui"
+steps = [
+    {at = 0, note = 56, gate = 696},
+    {at = 704, op = "layer", note = 56},
+]
+
+[sfx.0x4E]
+for = "sound test only"
+why = "16 ms tick at A#5, as 0x07"
+program = 96
+priority = "ui"
+steps = [{at = 0, note = 82, gate = 16}]
+
+[sfx.0x4F]
+for = "sound test only"
+why = "24 ms, unpitched: a kit tick"
+program = 39
+priority = "ui"
+steps = [{at = 0, note = 62, gate = 24}]
+
+[sfx.0x50]
+for = "sound test only"
+why = "696 ms, 168 ms swell, B4 then noise: one held note"
+program = 90
+priority = "ui"
+steps = [{at = 0, note = 71, gate = 696}]
+
+[sfx.0x51]
+for = "the debug toggle's on sound (pad routine; no ported screen)"
+why = "192 ms, D6 settling to C#6 (1200/1091 Hz): two high plucks"
+program = 96
+priority = "ui"
+steps = [
+    {at = 0, note = 86, gate = 96},
+    {at = 96, note = 85, gate = 96},
+]
+
+[sfx.0x53]
+for = "sound test only (a dead hook calls it)"
+why = "1584 ms, slow 816 ms swell, A#4 falling to C4 (469/256 Hz): a held note, then a lower one"
+program = 90
+priority = "ui"
+steps = [
+    {at = 0, note = 70, gate = 800},
+    {at = 808, note = 60, gate = 776},
 ]
 
 # ---- gestures without an effect id ------------------------------------
