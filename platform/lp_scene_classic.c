@@ -2040,6 +2040,7 @@ static void StageBoardFrame(void)
 #define PB_BH (16 + 2 * PB_PAD)
 static uint8_t pause_pix[40 * 16];
 static uint8_t pb_light, pb_dark;   // the bevel's entries, nearest gold in the fixed colours
+static uint8_t pb_ink0, pb_ink1 = 16;   // the word's first and past-last inked rows in its art
 
 static void PauseButtonCompose(void)
 {
@@ -2062,7 +2063,10 @@ static void PauseButtonCompose(void)
 			board_img[y * LP_FB_W + x] = c;
 		}
 	}
-	Blit(pause_pix, 40, 16, PB_X, PB_Y);
+	// the word's inked rows centred in the button (the art's 16 rows are
+	// not: the letters sat high)
+	Blit(pause_pix + pb_ink0 * 40, 40, pb_ink1 - pb_ink0,
+	     PB_X, PB_BY + (PB_BH - (pb_ink1 - pb_ink0)) / 2);
 }
 
 // The timer's bar: the track (TimerMask: character 65, an 8x8 cell,
@@ -3863,6 +3867,25 @@ int LP_SceneClassic(void)
 	if (STAGE_MODE) {
 		LP_LzUnpack(garc_bar, &sh_garc_lz[31]);
 		LP_LzUnpack(pause_pix, &sh_garc_lz[5]);   // the mouse's PAUSE button
+		{
+			int r, c, any;
+
+			pb_ink0 = 16;
+			pb_ink1 = 0;
+			for (r = 0; r < 16; ++r) {
+				for (any = 0, c = 0; c < 40; ++c)
+					any |= pause_pix[r * 40 + c];
+				if (any) {
+					if (r < pb_ink0)
+						pb_ink0 = (uint8_t) r;
+					pb_ink1 = (uint8_t) (r + 1);
+				}
+			}
+			if (pb_ink1 <= pb_ink0) {
+				pb_ink0 = 0;
+				pb_ink1 = 16;
+			}
+		}
 		StageBoardInit();
 		LP_LzUnpack(scorefx_pix, &sh_scorefx_lz);
 		memset(scorefx, 0, sizeof scorefx);
@@ -4143,7 +4166,12 @@ int LP_SceneClassic(void)
 		// their result the next frame -- here the same frame), and the
 		// selected item's flash / the seconds.
 		if (menu.up) {
-			int16_t before = menu.counter, sel_before = menu.sel;
+			// the selection the board image last showed: the pointer moves
+			// it earlier in the frame (BoardPointer), so a snapshot taken
+			// here missed the change and the new item lit only at the
+			// blink's next turn -- a delay under the mouse (2026-11-18)
+			static int16_t sel_drawn = -1;
+			int16_t before = menu.counter, sel_before = sel_drawn;
 			int16_t secs_before = (int16_t) (menu.countdown / 60);
 			int result = MenuFrame(&in);
 
@@ -4178,6 +4206,7 @@ int LP_SceneClassic(void)
 					else
 						ComposeRect(PAUSE_X - CROP_X - 56, PAUSE_Y0 - 2, 112, 24);
 				}
+				sel_drawn = menu.sel;
 				if (menu.kind == MENU_CONTINUE && menu.countdown / 60 != secs_before)
 					ComposeRect(195 - 4 - CROP_X, PAUSE_Y0 - 28, 16, 16);
 			}
