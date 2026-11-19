@@ -112,6 +112,9 @@ int main(void)
 #ifdef LP_SCENE_classic
 		next = LP_NEXT_CLASSIC;
 #endif
+#ifdef LP_SCENE_end
+		next = LP_NEXT_END;                  // the ending (its timing checks)
+#endif
 		lp_game.mode = LP_GAME;
 		lp_game.stage = LP_STAGE;
 #ifdef LP_MODE_stage

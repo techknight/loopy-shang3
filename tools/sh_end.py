@@ -123,6 +123,44 @@ def _squeeze_cols(line, w_in, w_out, h):
     return [c for c in range(w_in) if c not in dropped]
 
 
+YEAR_SHIFT = 8              # a character: the history's years moved in from the edge
+YEAR_GAP = 16               # a line's first word moves only with this much space after it
+
+
+def _years_in(line, w=256, h=16):
+    """The history's years one character (8 px) to the right: narrowed to
+    256 columns the lines start at column 0, and a CRT's overscan cuts the
+    first digit (a console report). A line whose first word starts at the
+    edge and has YEAR_GAP blank columns after it (the years, before their
+    text) has that word moved; the role labels that start there run into
+    their names and stay."""
+    ink = [any(line[r * w + x] for r in range(h)) for x in range(w)]
+    if not any(ink) or ink.index(True) > 4:
+        return bytes(line)
+    end, x = 0, ink.index(True)
+    while x < w:
+        if ink[x]:
+            end = x
+            x += 1
+            continue
+        g = x
+        while g < w and not ink[g]:
+            g += 1
+        if g - x >= 6 or g >= w:
+            break
+        x = g
+    g = end + 1
+    while g < w and not ink[g]:
+        g += 1
+    if g - end - 1 < YEAR_GAP:
+        return bytes(line)
+    out = bytearray(line)
+    for r in range(h):
+        word = line[r * w:r * w + end + 1]
+        out[r * w:r * w + end + 1 + YEAR_SHIFT] = bytes(YEAR_SHIFT) + word
+    return bytes(out)
+
+
 def _words(f, off, n):
     return [struct.unpack('>I', f[off + 4 * i:off + 4 * i + 4])[0] for i in range(n)]
 
@@ -223,7 +261,7 @@ def extract(store):
         out = bytearray()
         for r in range(16):
             out += bytes(line[r * 296 + c] for c in keep)
-        lines.append(bytes(out))
+        lines.append(_years_in(out))
     crawl1 = []
     a = CRAWL1
     while True:

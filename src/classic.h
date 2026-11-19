@@ -90,12 +90,10 @@ typedef struct {
 } sh_face_info_t;
 #define SH_EVENTS_MAX 8
 
-// The sounds of a tile selected and a selection dropped. The original
-// plays 0x13 (also the match's) and 0x1B; the port swaps them, its
-// gesture for 0x13 being too tinny to hear at every pick (a console
-// request, 2026-11-16). The match keeps 0x13.
-#define SH_SE_SELECT 0x1B
-#define SH_SE_DESELECT 0x13
+// The sounds of a tile selected (0x13, also the match's) and a selection
+// dropped (0x1B), as the original plays them.
+#define SH_SE_SELECT 0x13
+#define SH_SE_DESELECT 0x1B
 
 typedef struct {
 	sh_board_t board;

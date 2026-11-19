@@ -29,6 +29,7 @@
 #include "sh_assets.h"
 #include "sh_game.h"
 #include "sh_end.h"
+#include "lp_prof.h"
 
 int LP_SoundUp(void);
 
@@ -41,7 +42,7 @@ enum { DEF_CANDLE_0 = 0, DEF_DOOR = 5, DEF_FIN = 6 };
 // Two picture-sized buffers: A holds the stage photograph (320 wide), then
 // the hall; B the congratulation picture, then the credits' line ring.
 static uint8_t buf_a[SH_ST_W * SH_ST_H];
-static uint8_t buf_b[SH_ST_W * SH_ST_H];
+static uint8_t buf_b[SH_ST_W * SH_ST_H] __attribute__((aligned(4)));   // BlitLine reads words
 static uint8_t layer[LP_FB_W * LP_FB_H];           // the composed background the frame restores from
 static uint8_t spr_pix[SH_END_RAW];
 static uint16_t cur_pal[256];
@@ -160,6 +161,44 @@ LP_RAMFUNC static void Blit(const uint8_t *src, int w, int h, int sx, int sy)
 	LP_FbTouch(sx + x0, sy + y0, x1 - x0, y1 - y0);
 }
 
+// A credits line (256 wide at column 0, 4-byte aligned rows) into the
+// frame, 0 skipped: mostly blank, so a word of four zeros is passed in one
+// read. The plain Blit's byte loop over the ~15 lines on screen was the
+// bulk of the ending's 112 ms frames (2026-11-18 console profile).
+LP_RAMFUNC static void BlitLine(const uint8_t *src, int sy)
+{
+	int y0 = sy < 0 ? -sy : 0;
+	int y1 = sy + SH_END_LINE_H > LP_FB_H ? LP_FB_H - sy : SH_END_LINE_H;
+	int r, c, top = -1, bot = -1;
+	uint8_t *fb = LP_Fb();
+
+	for (r = y0; r < y1; ++r) {
+		const uint32_t *s = (const uint32_t *) (src + r * SH_END_LINE_W);
+		uint8_t *d = fb + (sy + r) * LP_FB_W;
+
+		for (c = 0; c < SH_END_LINE_W / 4; ++c) {
+			uint32_t v = s[c];
+
+			if (!v)
+				continue;
+			if (top < 0)
+				top = r;
+			bot = r;
+			{
+				const uint8_t *p = (const uint8_t *) &s[c];
+				uint8_t *q = d + c * 4;
+
+				if (p[0]) q[0] = p[0];
+				if (p[1]) q[1] = p[1];
+				if (p[2]) q[2] = p[2];
+				if (p[3]) q[3] = p[3];
+			}
+		}
+	}
+	if (top >= 0)
+		LP_FbTouch(0, sy + top, SH_END_LINE_W, bot - top + 1);
+}
+
 // The same through the dither at `ratio` (0..32).
 static void BlitDither(const uint8_t *src, int w, int h, int sx, int sy, int ratio)
 {
@@ -241,6 +280,15 @@ static void Leaf(int xh, int yh0, int yh1, int xe, int ye0, int ye1, int mirror)
 	uint8_t *fb = LP_Fb();
 	int tx0 = xh < xe ? xh : xe, tx1 = xh < xe ? xe : xh;
 
+	// Closed (the angle 0, all through the credits): the leaf is the
+	// door's art 1:1 -- the right leaf's mirror and its leftward step
+	// cancel -- so the plain blit. Scaled column by column it was most of
+	// the ending's frame (2026-11-18 profile: the credits at ~9 fps).
+	if (n == d->w - 1 && ye0 == yh0 && ye1 == yh1 && yh1 - yh0 + 1 == d->h &&
+	    (step > 0) == !mirror) {
+		Blit(src, d->w, d->h, step > 0 ? xh : xh - n, yh0);
+		return;
+	}
 	for (i = 0; i <= n; ++i) {
 		int x = xh + i * step;
 		int sx = n ? i * (d->w - 1) / n : 0;
@@ -524,6 +572,7 @@ static void Draw(void)
 
 		Scaled(DEF_FIN, X0 - CROP_X, Y0, X1 - CROP_X, Y1);
 	}
+	LP_ProfMark(LP_PH_DRAW);
 	if (em.state >= 2) {
 		for (k = 0; k < LINE_RING; ++k) {
 			int y;
@@ -531,10 +580,13 @@ static void Draw(void)
 			if (em.line_def[k] <= 0)
 				continue;
 			y = (em.line_row[k] - em.scroll) & 0x1FF;
-			if (y < LP_FB_H)
+			if (y < LP_FB_H && em.cred_level >= 32)
+				BlitLine(buf_b + k * LINE_BYTES, y);
+			else if (y < LP_FB_H)
 				BlitDither(buf_b + k * LINE_BYTES, SH_END_LINE_W, SH_END_LINE_H, 0, y, em.cred_level);
 		}
 	}
+	LP_ProfMark(LP_PH_SCROLL);           // the profile's S column: the credits
 }
 
 int LP_SceneEnd(void)
@@ -584,6 +636,7 @@ int LP_SceneEnd(void)
 
 			++ticks;
 			++frames;
+			LP_ProfStep();
 			LP_PadHoldFrame();
 			LP_PadCursorIn(&in);
 			EndFrame(&in);
@@ -598,7 +651,9 @@ int LP_SceneEnd(void)
 		}
 		if (pal_dirty)
 			Palette();
+		LP_ProfMark(LP_PH_LOGIC);
 		LP_FbClear();
+		LP_ProfMark(LP_PH_CLEAR);
 		Draw();
 		LP_VideoPresent();
 		if (em.exiting && !fade_a.active && !fade_b.active) {
