@@ -28,7 +28,8 @@ controller port, one palette per screen and no sampled sound, so:
   size; the screen shows the middle 256 columns and the interface is
   re-laid out to fit.
 - **One player.** The Saturn's two-player modes are simultaneous, two
-  cursors on one board, so they are not offered.
+  cursors on one board. The select screen shows them as the Saturn does
+  with one pad plugged in: Golden Tile greyed out, 2 PLAYERS unavailable.
 - **Synth sound.** Each of the 84 sampled effects is stood in for by a
   short synth gesture written for the port; the music is the original's
   sequences on the Loopy's built-in instruments.
@@ -63,7 +64,8 @@ difference a player can see.
   On Ubuntu or Debian, `sudo apt install build-essential python3 curl
   rsync`; on macOS, `brew install make python` (Apple's make is too old;
   the scripts use `gmake`). On Windows, clone and build from a WSL2
-  shell: a native Windows build has not been done.
+  shell: Wonderful's Windows (MSYS2) packages carry no `sh-elf-gcc`, so
+  there is no native Windows build.
 - The [Wonderful Toolchain](https://wonderful.asie.pl/)'s `sh-elf-gcc`;
   `scripts/setup-toolchain.sh` installs it (into `~/wonderful` on Linux
   and WSL, `WONDERFUL_TOOLCHAIN=/opt/wonderful` for a system-wide copy;
@@ -174,7 +176,8 @@ mouse's screens.
   | `SPLASH` | `1` | The Sticker Shock screen at power-on; `0` leaves it out. |
 
 - **One player.** The Loopy has one controller port; the Saturn's
-  two-player modes, all simultaneous, are not ported.
+  two-player modes, all simultaneous, are not ported, and the select
+  screen greys them out as the Saturn does without a second pad.
 - **The pad or the XN-110 mouse.** Every screen works with either.
 
 ## Layout

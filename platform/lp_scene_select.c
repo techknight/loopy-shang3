@@ -7,8 +7,9 @@
 // START or PASSWORD, the password entry -- over CG_SEL's picture. The
 // static parts (plates, panels, texts, the lit picture) are composed into
 // a layer the framebuffer restores from; the blinking parts draw each
-// frame. One controller port: 2 PLAYERS and Golden Tile stay unavailable, and
-// only Classic is ported (the debt register).
+// frame. One controller port: the screen is the Saturn's with no second
+// pad (sub_06023AA4(2) == 0) -- Golden Tile greyed, 2 PLAYERS red, both
+// and Qingdao refused with SFX 0x2E.
 
 #include <string.h>
 

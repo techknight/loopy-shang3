@@ -44,8 +44,12 @@ find something that differs, it is a bug and worth reporting.
 
 - **Single player only.** Every two-player mode on the Saturn is
   simultaneous (two cursors on one board), and the Loopy has one
-  controller port, so the 1P/2P choice, Golden Tile and Qingdao are not
-  offered. The attract demo shows Classic in Qingdao's turn.
+  controller port. The select screen therefore always looks as the
+  Saturn's does with one pad plugged in: Golden Tile (a two-player-only
+  game) is greyed out, 2 PLAYERS is shown unavailable on the players
+  plate, and Qingdao (each game's two-player rules) cannot be chosen;
+  picking any of them plays the Saturn's refusal sound. The attract demo
+  shows Classic in Golden Tile's turn.
 - The Saturn's X, Y and Z buttons had shortcuts to the hint, undo and
   reset boxes; the Loopy pad has no such buttons. The options screen's
   reset gesture is L + R + D, and its footer says so. CONTROL SETUP shows
