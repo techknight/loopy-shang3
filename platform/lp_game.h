@@ -46,7 +46,10 @@ typedef struct {
 	uint8_t game_over;     // GameMain +0x67
 	uint16_t stage;        // 0x0609E5B8: the stage index 0..29
 	uint16_t furthest[4];  // 0x060A0E58[mode]: the furthest stage reached
-	int32_t score;         // the P1 score carried from stage to stage
+	int32_t score;         // the P1 score carried from stage to stage (0x060A24B4)
+	uint8_t help, back;    // the HELP / BACK stocks carried likewise (0x060A24B8 / BA)
+	int32_t top;           // the TOP score carried likewise (0x060A24C4)
+	uint8_t carried;       // these hold a game's values (else the first stage's reset)
 	sh_rng_t rng;          // the game's one generator (sub_06024188)
 	lp_rank_t rank[3][5];  // the ranking tables 0x060A0DA4 (saved)
 	uint8_t new_rank;      // 0x0609E4BB: the rank + 1 of the game's new entry, 0 = none

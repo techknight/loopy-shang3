@@ -3776,8 +3776,22 @@ int LP_SceneClassic(void)
 	pic_index = bonus_stage ? SH_ST_COUNT : sh_stage_pic[stage];
 	sh_timer_init(&timer, lp_game.option[LP_OPT_TIME]);   // 0x060A0D96: 2 = three minutes
 	sh_score_init(&score);
+	// GameMain_reg (0x060327E8..): a game's first stage -- re-entered
+	// (0x0609E59D, set by the title, the select and the pause's ORIGINAL
+	// MODE, cleared below) -- starts the carried values afresh: the score
+	// 0, HELP and BACK 3 each, the TOP score the mode's ranking table's
+	// first entry. Each later stage takes what the last one left
+	// (sub_060336F8 at its end, sub_0603376E after the registration).
+	// The port never reset them: a new game began with the last one's
+	// score, and the stocks went back to 2 each stage (2026-11-18 report).
+	if (lp_game.reentered || !lp_game.carried) {
+		lp_game.score = 0;
+		lp_game.help = lp_game.back = 3;
+		lp_game.top = (int32_t) lp_game.rank[lp_game.mode < 3 ? lp_game.mode : 0][0].score;
+		lp_game.carried = 1;
+	}
 	score.value = lp_game.score;         // the carried score (sub_0603EBC4's registration)
-	sh_topscore_init(&top, (int32_t) lp_game.rank[0][0].score);   // the mode's ranking table, entry 0
+	sh_topscore_init(&top, lp_game.top);
 	for (i = 0; i < 148; ++i) {
 		faces[i].points = sh_tile_face[style][i].points;
 		faces[i].time = sh_tile_face[style][i].time;
@@ -3796,6 +3810,10 @@ int LP_SceneClassic(void)
 	pic_index = sh_free_pic[lp_game.free_pic < 21 ? lp_game.free_pic : 0];
 	crop_x = lp_game.mode == 2 ? 27 : 34;
 	}
+	// GameMain_reg 0x06032850: the re-entered flag is spent on the game it
+	// started (both modes) -- so the map after a stage, as the original's,
+	// offers no stage select, and the next stage carries its values
+	lp_game.reentered = 0;
 	// The scene change the free mode's menu (or the pause's ORIGINAL
 	// MODE) asked for belongs to the scene that asked: cleared in the
 	// stage game too, or one started after "select" left on its first
@@ -4044,6 +4062,12 @@ int LP_SceneClassic(void)
 					sh_beijing_register(&game);
 				else
 					sh_classic_register(&game);
+				if (STAGE_MODE) {
+					// sub_0603376E: the carried stocks over the boxes'
+					// registration values
+					game.help = lp_game.help < game.box_max ? lp_game.help : game.box_max;
+					game.back = lp_game.back < game.box_max ? lp_game.back : game.box_max;
+				}
 				demo.msg_on = 1;                 // GameMain +0x6C (sub_06032A40)
 			}
 			if (gm_frame == (STAGE_MODE ? 0x6E + 0x1E : 0x64) + 0x32) {
@@ -4645,7 +4669,12 @@ int LP_SceneClassic(void)
 		// stage advanced (sub_0603339E: 0x0609E5B8 += 1), the map next;
 		// stage 29 the ending; the ranking's name entry after a game over.
 		if (clear.exit_on && !fade_a.active && !fade_b.active) {
+			// sub_060336F8: the score, the stocks and the TOP score
+			// carried into the next stage
 			lp_game.score = score.value;
+			lp_game.help = game.help;
+			lp_game.back = game.back;
+			lp_game.top = top.value;
 			lp_game.stage = (uint16_t) (stage + 1);
 			// sub_060333B2: the stage advanced, the ending (EndMain_reg)
 			return stage >= 29 ? LP_NEXT_END : LP_NEXT_MAP;
