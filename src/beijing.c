@@ -631,6 +631,12 @@ static int Status(sh_classic_t *g)
 	return Tests(g);
 }
 
+int sh_beijing_status(sh_classic_t *g)
+{
+	g->changed = 1;
+	return Status(g);
+}
+
 // --- hints (sub_06047C5E) -----------------------------------------------------------
 
 static unsigned HintAny(const sh_classic_t *g, unsigned t, unsigned mask)

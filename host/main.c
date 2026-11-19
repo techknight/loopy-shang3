@@ -1197,6 +1197,55 @@ int main(int argc, char **argv)
 		       cleared ? sum / cleared : 0L, worst);
 		return cleared == total ? 0 : 1;
 	}
+	// menuclose GAME SEEDS: the free mode's GAME dealt from SEEDS seeds,
+	// played to its first frames, the menu opened (Start) and closed as the
+	// scene closes it (sh_classic_menu_closed), then 120 frames -- under
+	// the sanitisers (a 2026-11-16 console freeze: Great Wall's frame after
+	// the menu's game change)
+	if (argc >= 4 && strcmp(argv[1], "menuclose") == 0) {
+		static sh_classic_t g;
+		int game = atoi(argv[2]), seeds = atoi(argv[3]), seed;
+
+		for (seed = 0; seed < seeds; ++seed) {
+			sh_rng_t r;
+			sh_cursor_in_t in;
+			long t;
+			int stage = seed % 30;
+
+			sh_rng_seed(&r, (int32_t) (seed * 7919 + 13));
+			if (game == 1) {
+				sh_greatwall_start(&g, sh_layout_greatwall[stage], &r, 2, 1);
+				sh_greatwall_register(&g);
+				sh_greatwall_go(&g);
+			} else if (game == 2) {
+				sh_beijing_start(&g, sh_layout_beijing[stage], &r, 2, 1);
+				sh_beijing_register(&g);
+				sh_beijing_go(&g);
+			} else {
+				sh_classic_start(&g, sh_layout_classic[stage], &r, 2, 1);
+				sh_classic_register(&g);
+				sh_classic_go(&g);
+			}
+			memset(&in, 0x80, sizeof in);
+			in.mouse_dx = in.mouse_dy = 0;
+			for (t = 0; t < 4000 && g.state != SH_CL_PLAY; ++t)
+				game == 1 ? sh_greatwall_frame(&g, &in, (uint32_t) t) : game == 2 ? sh_beijing_frame(&g, &in, (uint32_t) t)
+				          : sh_classic_frame(&g, &in, (uint32_t) t);
+			in.start = 0;                    // Start: the menu
+			game == 1 ? sh_greatwall_frame(&g, &in, 5000) : game == 2 ? sh_beijing_frame(&g, &in, 5000) : sh_classic_frame(&g, &in, 5000);
+			in.start = -1;
+			if (g.state != SH_CL_MENU) {
+				printf("seed %d: no menu (state %u)\n", seed, g.state);
+				continue;
+			}
+			sh_classic_menu_closed(&g);
+			for (t = 0; t < 120; ++t)
+				game == 1 ? sh_greatwall_frame(&g, &in, 5001u + (unsigned) t) : game == 2 ? sh_beijing_frame(&g, &in, 5001u + (unsigned) t)
+				          : sh_classic_frame(&g, &in, 5001u + (unsigned) t);
+		}
+		printf("menuclose game %d: %d deals survived\n", game, seeds);
+		return 0;
+	}
 	// bjplan SEEDS BUDGET: every Beijing stage dealt from SEEDS seeds and
 	// built up to play, then planned (src/bjplan.c): solved or not, the
 	// positions searched and the moves

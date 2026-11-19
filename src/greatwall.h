@@ -57,6 +57,10 @@ void sh_greatwall_debug_clear(sh_classic_t *g);
 // shared part (the tint, the cursor, the flags) is sh_free_state's.
 void sh_greatwall_restart(sh_classic_t *g, int same);
 static inline void sh_greatwall_faces(sh_classic_t *g, const sh_face_info_t *faces) { g->faces = faces; }
+// sub_060434FC on the board as it rests (the free mode's menu closing):
+// 0 no free tile, 1 no pair among the free tiles, -1 moves remain (or
+// something still falls or dies).
+int sh_greatwall_status(sh_classic_t *g);
 // sub_060432B6's test for one cell.
 int sh_greatwall_is_free(const sh_classic_t *g, unsigned c);
 void sh_greatwall_debug_stuck(sh_classic_t *g);

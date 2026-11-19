@@ -822,7 +822,16 @@ int sh_free_state(sh_classic_t *g, const sh_cursor_in_t *in)
 		// message off, else state 4.
 		if (!g->menu_open) {
 			g->changed = 1;
-			g->status = sh_board_status(&g->board);
+			// each game's own test: Classic's counts kinds 0..35, and Great
+			// Wall's wall (kind 36) wrote past its table -- the stack broke
+			// and the console froze when the menu changed the game from
+			// Great Wall (2026-11-18 report; a host replay found it)
+			if (g->mode == 1)
+				g->status = sh_greatwall_status(g);
+			else if (g->mode == 2)
+				g->status = sh_beijing_status(g);
+			else
+				g->status = sh_board_status(&g->board);
 			if (g->status < 0) {
 				g->state = SH_CL_PLAY;
 				Event(g, SH_EV_MESSAGE, (uint8_t) -1, 0);

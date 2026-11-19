@@ -664,6 +664,12 @@ static int Status(sh_classic_t *g)
 	return 1;
 }
 
+int sh_greatwall_status(sh_classic_t *g)
+{
+	g->changed = 1;
+	return Status(g);
+}
+
 // --- dying tiles (the drawer's counts, sub_06042A58) -----------------------------
 
 static int SeqStep(sh_tile_t *t, const uint8_t (*seq)[2])

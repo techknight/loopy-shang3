@@ -24,6 +24,10 @@ for game in 0 1 2; do
 	out="$(./shhost autoplay "$game" 1)" || { echo "$out"; exit 1; }
 	echo "$out" | tail -n 1
 done
+echo "== the free mode's menu closing over each game's board (under the sanitisers)"
+for game in 0 1 2; do
+	./shhost menuclose "$game" 30
+done
 
 echo "== decoders against the disc"
 python3 tools/sh_gfx.py --selftest

@@ -67,6 +67,10 @@ void sh_beijing_snapshot(sh_classic_t *g);
 int sh_beijing_scatter_end(sh_classic_t *g);
 void sh_beijing_debug_stuck(sh_classic_t *g);
 static inline void sh_beijing_faces(sh_classic_t *g, const sh_face_info_t *faces) { g->faces = faces; }
+// sub_060471E0's tests on the board as it rests (the free mode's menu
+// closing): -2 a slide match, -1 a direct pair, 0 empty, 1 no move, -3
+// something still slides or dies.
+int sh_beijing_status(sh_classic_t *g);
 // sub_06048E8E for one cell: the directions it can slide in, bit 1 << dir.
 unsigned sh_beijing_slidable(const sh_classic_t *g, int c);
 
