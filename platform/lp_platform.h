@@ -35,7 +35,7 @@ void LP_PadSample(void);
 // Drive the MIDI transmitter. Called from the timer interrupt every 2ms,
 // which is both the time base for the engine pulse train and the byte clock
 // for SCI1; see lp_sound.c.
-void LP_SoundTick(void);
+void LP_SoundTick(unsigned ticks);
 
 // Boot-time checkpoint trace.
 //

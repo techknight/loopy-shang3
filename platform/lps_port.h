@@ -166,6 +166,19 @@ void lps_host_bios(int what, int a, int b);
 	} while (0)
 #endif
 
+/* May a second byte go out this tick? Only where the transmit-empty flag
+ * can be read (the console: LP_ClockCalibrate's probe), with a wait
+ * bounded at a bit time; 0 keeps one byte a tick -- the emulator, the host
+ * build and the byte-exact model (tools/lps_model.py). */
+#ifndef LPS_PORT_TX_MORE
+#if LPS_HOST
+#define LPS_PORT_TX_MORE() 0
+#else
+int LP_MidiTxMore(void);
+#define LPS_PORT_TX_MORE() LP_MidiTxMore()
+#endif
+#endif
+
 #ifndef LPS_PORT_BIOS_CHANNELS
 #define LPS_PORT_BIOS_CHANNELS(m) bios_soundChannels(m)
 #endif

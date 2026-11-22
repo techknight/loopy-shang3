@@ -473,4 +473,12 @@ void LPS_MidiTxTick(void)
 
 	LPS_PORT_TX(queue[queue_tail]);
 	queue_tail = (uint8_t) ((queue_tail + 1) & QMASK);
+	/* A second byte where the port can take it behind the one shifting
+	 * out (LPS_PORT_TX_MORE). At one byte a tick a chord reaches the synth
+	 * as a strum: Shanghai's songs averaged 10 ms late, a fifth of the
+	 * notes over a frame; at two, 4 ms and under 1%. */
+	if (queue_tail != queue_head && LPS_PORT_TX_MORE()) {
+		LPS_PORT_TX(queue[queue_tail]);
+		queue_tail = (uint8_t) ((queue_tail + 1) & QMASK);
+	}
 }

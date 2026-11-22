@@ -83,6 +83,7 @@ int main(void)
 	LP_InputInit();
 	LP_SoundInit();
 	LP_ClockInit();
+	LP_ClockCalibrate();                 // console: ITU2's time, two MIDI bytes a tick
 	LP_TRACE(3);
 	LP_ProfInit();                       // PROFILE=1: the frame-time log in SRAM
 

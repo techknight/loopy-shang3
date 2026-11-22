@@ -13,6 +13,12 @@
 // Start the hardware clock. Safe to call more than once.
 void LP_ClockInit(void);
 
+// After LP_ClockInit: on a console, time from the free-running ITU2 (no
+// tick lost to merged interrupts) and two MIDI bytes a tick.
+void LP_ClockCalibrate(void);
+int LP_ClockOnCounter(void);
+int LP_MidiTxMore(void);
+
 // Milliseconds since LP_ClockInit(). Counts real elapsed time whatever the
 // CPU is doing, which is the whole point -- see lp_clock.c.
 uint32_t LP_ClockMS(void);

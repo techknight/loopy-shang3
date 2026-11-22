@@ -76,23 +76,87 @@
 #define TIER_IMIEA       0x01
 #define TSR_IMFA         0x01
 
-static volatile uint32_t clock_ticks; // TICK_MS units since init
+// Ticks that cannot be lost (loopy-maniac's finding, loopy-shamus's code):
+// the compare flag is one bit, and while the BIOS holds interrupts off --
+// the vblank wait above all -- two compare matches can merge into one
+// handler run. Counting runs then loses time, and both the game's 60 Hz
+// pacing and the music's tempo run slow by however much is lost, varying
+// with what is on the screen.
+//
+// So on a console the handler reads the delta of a second, free-running
+// counter (ITU2 at the same F_CPU/8: no compare, no clear, no interrupt of
+// its own) and turns it into ticks; a late or merged run reads a bigger
+// delta and loses nothing, short of a run held off a whole 16-bit wrap
+// (32 ms). Under LoopyMSE the interrupts queue rather than merge and its
+// ITU counters do not count, so it keeps counting runs. LP_ClockCalibrate
+// decides which.
+#define ITU2_START   0x04 // TSTR bit 2
+#define SCI_TDRE     0x80
+
+static volatile uint32_t clock_ticks; // TICK_MS units of time since init
+static volatile uint8_t hw_mode;      // 0 runs counted, 1 ITU2 origin due, 2 ITU2 deltas
+static uint16_t tcnt_prev;            // ITU2 at the last handler run
+static uint16_t hw_rem;               // ITU2 counts short of a whole tick
+static volatile uint32_t hw_counts;   // ITU2 counts taken, for LP_ClockFine
+static uint8_t tx_fast;               // SCI transmit-empty is readable: two MIDI bytes a tick
+
+static inline uint32_t IrqBlock(void)
+{
+	uint32_t sr, masked;
+
+	__asm__ __volatile__ ("stc sr,%0" : "=r" (sr));
+	masked = sr | 0x000000F0u;
+	__asm__ __volatile__ ("ldc %0,sr" : : "r" (masked));
+	return sr;
+}
+
+static inline void IrqRestore(uint32_t sr)
+{
+	__asm__ __volatile__ ("ldc %0,sr" : : "r" (sr));
+}
 
 __attribute__((interrupt_handler))
 void LP_ClockISR(void)
 {
 	static uint8_t pad_div;
+	unsigned n = 1;
 
 	// The flag must be read as 1 before it can be written back as 0.
 	(void) ITU_TSR1;
 	ITU_TSR1 = (uint8_t) ~TSR_IMFA;
 
-	++clock_ticks;
+	if (hw_mode) {
+		uint16_t t = ITU_TCNT2;
 
-	// Feed the MIDI transmitter. Deliberately O(1) with no polling: this
-	// handler runs 500 times a second and must never approach TICK_MS.
-	// See lp_sound.c.
-	LP_SoundTick();
+		if (hw_mode == 1) {
+			// The first run takes the origin half a tick into the
+			// remainder, so the handler's own latency jitter cannot
+			// flip a run between zero ticks and two.
+			hw_rem = TICK_COUNTS / 2;
+			hw_mode = 2;
+		} else {
+			uint16_t d = (uint16_t) (t - tcnt_prev);
+			uint32_t r = (uint32_t) hw_rem + d;
+
+			hw_counts += d;
+			// Usually once; a merged run goes round again (no divide:
+			// that would be a libgcc call in the handler).
+			n = 0;
+			while (r >= TICK_COUNTS) {
+				r -= TICK_COUNTS;
+				++n;
+			}
+			hw_rem = (uint16_t) r;
+		}
+		tcnt_prev = t;
+	}
+
+	clock_ticks += n;
+
+	// Feed the MIDI transmitter and step the sequencer by the time that
+	// passed. Deliberately O(1): this handler runs 500 times a second and
+	// must never approach TICK_MS. See lp_sound.c.
+	LP_SoundTick(n);
 
 	// Sample the gamepad here too, every fifth tick. This is the only
 	// place that keeps running while the main loop is busy redrawing,
@@ -132,6 +196,82 @@ void LP_ClockInit(void)
 	ITU_TSTR |= ITU1_START;
 }
 
+// Decide whether this is a console (loopy-maniac's two-stage probe, as
+// loopy-shamus runs it):
+//
+// 1. Does the debug SCI's transmit-empty flag rise after a write? On the
+//    console within a character time; LoopyMSE up to 0.3 reads its SCI as
+//    0 forever. (One 0x55 goes out of the debug port, where nothing
+//    listens.) Where it rises, the MIDI port's does too, and the
+//    transmitter may load a second byte behind the one shifting out.
+// 2. LoopyMSE 0.5 raises TDRE as well, so then start ITU2 and watch it
+//    count: the console's moves within a few reads, LoopyMSE's reads 0 --
+//    and a clock on a counter that never moves would stand the game still.
+void LP_ClockCalibrate(void)
+{
+	unsigned long spin;
+	uint16_t t0;
+	uint32_t sr;
+
+	// SCI0 transmit only at 38400 baud (16 MHz / (32 * 13)), as
+	// serial.c's set-up muxes its pin
+	PFC_PBCR1 = (uint16_t) ((PFC_PBCR1 & 0xFFF0) | 0x000A);
+	SCI_SMR0 = 0x00;
+	SCI_BRR0 = 12;
+	SCI_SCR0 = 0x20;
+	(void) SCI_SSR0;
+	SCI_SSR0 = SCI_TDRE;
+	SCI_TDR0 = 0x55;
+	SCI_SSR0 &= (uint8_t) ~SCI_TDRE;
+	for (spin = 0; spin < 50000UL; spin++)
+		if (SCI_SSR0 & SCI_TDRE)
+			break;
+	if (spin >= 50000UL)
+		return;
+	tx_fast = 1;
+
+	ITU_TSTR &= (uint8_t) ~ITU2_START;
+	ITU_TCR2 = TCR_CLOCK_DIV8;
+	ITU_TSTR |= ITU2_START;
+	t0 = ITU_TCNT2;
+	for (spin = 0; spin < 4096UL; spin++)
+		if ((uint16_t) (ITU_TCNT2 - t0) != 0)
+			break;
+	if (spin >= 4096UL) {
+		ITU_TSTR &= (uint8_t) ~ITU2_START;
+		return;
+	}
+	// The next handler run takes its origin; clock_ticks carries on, so
+	// the clock is continuous across the switch.
+	sr = IrqBlock();
+	hw_counts = clock_ticks * (uint32_t) TICK_COUNTS;   // LP_ClockFine continues too
+	hw_mode = 1;
+	IrqRestore(sr);
+}
+
+int LP_ClockOnCounter(void)
+{
+	return hw_mode != 0;
+}
+
+// The MIDI transmitter's second byte of a tick (lps_port.h's
+// LPS_PORT_TX_MORE): may the next byte go into SCI1's TDR now? Only where
+// the flag can be read (else one byte a tick, as always); the byte just
+// written moves into the shift register within a bit time (32 us), so the
+// wait is bounded at about that. It then waits in TDR while the first
+// shifts: two bytes take 640 us of the tick's 2 ms.
+int LP_MidiTxMore(void)
+{
+	unsigned spin;
+
+	if (!tx_fast)
+		return 0;
+	for (spin = 0; spin < 96; spin++)
+		if (SCI_SSR1 & SCI_TDRE)
+			return 1;
+	return 0;
+}
+
 uint32_t LP_ClockMS(void)
 {
 	// Resolution is TICK_MS, not 1ms. That is deliberate: reading TCNT for
@@ -153,6 +293,15 @@ uint32_t LP_ClockFine(void)
 	uint16_t c;
 	uint8_t pending;
 
+	// On the free-running counter: the counts the handler has taken plus
+	// what ITU2 has counted since (ITU1's ticks no longer line up with it).
+	if (hw_mode == 2) {
+		uint32_t sr = IrqBlock();
+
+		t = hw_counts + (uint16_t) (ITU_TCNT2 - tcnt_prev);
+		IrqRestore(sr);
+		return t;
+	}
 	// A consistent pair, and the compare-match flag: when it is up the
 	// counter has wrapped and the handler has not yet counted it. The
 	// flag is read on both sides of the counter, and the read retried if
