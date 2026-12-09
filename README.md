@@ -96,7 +96,10 @@ and, as a release build (no arguments), files the two ROMs under
 - `release/Shanghai - Triple-Threat (USA) (v1.0) (Aftermarket) (Unl).bin`
 - `release/LittleEndian-for-MAME/`, the same name, little-endian
 
-A build with any switch is a test build and leaves `release/` alone.
+A release build ends by saying whether its ROM is byte-identical to the
+released one of that version (`tools/sh_releases.txt` lists their
+SHA-1s). A build with any switch is a test build and leaves `release/`
+alone.
 
 The first build extracts and converts the disc's assets, about a minute;
 later builds are incremental. Arguments go on to make

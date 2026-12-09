@@ -94,3 +94,14 @@ done
 cp "$SRC/LoopyShanghai.bin" "$SRC/release/$NAME"
 cp "$SRC/LoopyShanghai-little-endian.bin" "$LE/$NAME"
 echo "release/$NAME (and release/LittleEndian-for-MAME/)"
+
+# Whether this is the released ROM, byte for byte (tools/sh_releases.txt).
+SUM="$(sha1sum "$SRC/LoopyShanghai.bin" | cut -d' ' -f1)"
+REL="$(awk -v s="$SUM" '$2 == s { print $1; exit }' "$SRC/tools/sh_releases.txt")"
+if [ -n "$REL" ]; then
+    echo "Identical to the released $REL ROM (sha1 $SUM)."
+elif grep -q "^$VER " "$SRC/tools/sh_releases.txt"; then
+    echo "Not identical to the released $VER ROM (sha1 $SUM). That is expected"
+    echo "if the source has changed since $VER. If it has not, the likely"
+    echo "cause is a compiler other than the releases' sh-elf-gcc $GCC_RELEASE."
+fi
