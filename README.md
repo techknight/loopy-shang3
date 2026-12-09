@@ -6,6 +6,8 @@ A port of **Shanghai: Triple Threat** (Sega Saturn, 1995) to the Casio
 Loopy: the USA release's three solitaires, Classic, Great Wall and
 Beijing, each in the arcade mode's stages and in the free mode.
 
+![The arcade mode's map at stage 1](docs/map.png) ![A Classic layout partly cleared](docs/gameplay.png)
+
 The ROM this builds boots as the Saturn does -- the logos, the title,
 ORIGINAL MODE, ARCADE MODE and OPTIONS -- and runs the game's own deals,
 rules, timers and screens from there: the map and its passwords, the
@@ -16,8 +18,9 @@ the game core is built and run under the sanitisers, and its deals are
 compared tile for tile with the original's under emulation.
 
 Nothing from the game is in this repository: no code, art, tile layouts,
-tables, music or sound. Everything is extracted at build time from a
-disc image you supply.
+tables, music or sound, apart from the two screenshots of the port
+running above. Everything is extracted at build time from a disc image
+you supply.
 
 ## What is different
 
@@ -192,7 +195,7 @@ mouse's screens.
     tools/      disc reader, extractor, SH-2 disassembler, linker scripts
     assets/     hand-made inputs only (instrument map, HUD layout, crops)
     test/       goldens: hashes only, and replay inputs
-    docs/       what differs from the Saturn; the Sticker Shock badge
+    docs/       what differs from the Saturn; the badge and screenshots
     scripts/    build, check, emulator run and capture, hooks
 
 ## Licence

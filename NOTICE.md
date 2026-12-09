@@ -3,8 +3,15 @@
 This port is licensed **GPL-2.0-or-later**; the full text is in `LICENSE`.
 
 Nothing from Shanghai: Triple Threat -- code, art, layouts, tables, music or
-sound -- is in this repository. Every such thing is extracted at build time
-from a Saturn disc image the user supplies (see README.md).
+sound -- is in this repository, apart from two screenshots of the port
+running (`docs/map.png`, `docs/gameplay.png`), shown to illustrate it. Every
+such thing is extracted at build time from a Saturn disc image the user
+supplies (see README.md).
+
+Shanghai is a trademark of Activision; Shanghai: Triple Threat is Sunsoft's
+and Activision's. Sega Saturn is a trademark of Sega; Loopy is a trademark
+of Casio Computer Co., Ltd. This port is not affiliated with or endorsed by
+any of them.
 
 ## Third-party code
 

@@ -39,5 +39,7 @@ __pycache__/
 /shhost.exe
 /shhost.dSYM/
 
-# Dev screenshots (none are committed)
+# Dev screenshots (none are committed but for the README's two)
 *.png
+!/docs/map.png
+!/docs/gameplay.png
